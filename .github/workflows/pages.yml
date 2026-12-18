@@ -60,7 +60,17 @@ jobs:
           rm -rf dist
           wasm-bindgen --out-dir dist --out-name genso-battle --target web --no-typescript \
             target/wasm32-unknown-unknown/wasm-release/genso-battle.wasm
-          wasm-opt -Oz --all-features -o dist/genso-battle_bg.wasm dist/genso-battle_bg.wasm
+          # Enable only standard Wasm 2.0 features used by rustc/wasm-bindgen;
+          # --all-features enables unshipped proposals (e.g. compact-imports) that browsers reject.
+          wasm-opt -Oz \
+            --enable-bulk-memory \
+            --enable-multivalue \
+            --enable-mutable-globals \
+            --enable-nontrapping-float-to-int \
+            --enable-reference-types \
+            --enable-sign-ext \
+            -o dist/genso-battle_bg.wasm dist/genso-battle_bg.wasm
+          node -e 'const fs = require("fs"); WebAssembly.compile(fs.readFileSync("dist/genso-battle_bg.wasm")).catch((e) => { console.error(e); process.exit(1); });'
           cp web/index.html icon.png dist/
           cp -r assets dist/assets
           touch dist/.nojekyll
