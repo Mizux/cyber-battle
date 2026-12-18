@@ -118,14 +118,99 @@ impl GameAssets {
     pub fn full_portrait(&self, job_id: JobId) -> Handle<Image> {
         self.full_portraits[&job_id].clone()
     }
+
+    #[cfg(test)]
+    pub fn all_untyped_handles(&self) -> Vec<bevy::asset::UntypedHandle> {
+        let mut out: Vec<bevy::asset::UntypedHandle> = vec![
+            self.font_exo2.clone().untyped(),
+            self.font_garamond.clone().untyped(),
+            self.font_cinzel.clone().untyped(),
+            self.title_logo.clone().untyped(),
+            self.city_bg.clone().untyped(),
+            self.grid_sprite.clone().untyped(),
+            self.guide_sprite.clone().untyped(),
+            self.cell_highlight.clone().untyped(),
+            self.ui_icons.clone().untyped(),
+            self.sword_icon.clone().untyped(),
+            self.gun_icon.clone().untyped(),
+            self.spear_icon.clone().untyped(),
+            self.staff_icon.clone().untyped(),
+            self.click_icon.clone().untyped(),
+            self.drag_icon.clone().untyped(),
+            self.clock_icon.clone().untyped(),
+            self.letter_z_icon.clone().untyped(),
+            self.arrow_right.clone().untyped(),
+            self.red_panel.clone().untyped(),
+            self.red_panel_border.clone().untyped(),
+            self.bright_red_panel_transparent.clone().untyped(),
+            self.light_blue_panel_transparent.clone().untyped(),
+            self.unit_square_bg_player.clone().untyped(),
+            self.unit_square_bg_enemy.clone().untyped(),
+            self.unit_square_bg_2x2.clone().untyped(),
+            self.unit_player_border.clone().untyped(),
+            self.enemy_border.clone().untyped(),
+            self.enemy_border_2x2.clone().untyped(),
+            self.unit_glow.clone().untyped(),
+            self.unit_circle_gradient.clone().untyped(),
+            self.hp_bar_bg.clone().untyped(),
+            self.hp_bar_player.clone().untyped(),
+            self.hp_bar_enemy.clone().untyped(),
+            self.big_bar_bg.clone().untyped(),
+            self.big_bar_yellow.clone().untyped(),
+            self.pincer_highlight_corner.clone().untyped(),
+            self.vfx_hit_cross.clone().untyped(),
+            self.vfx_hit_simple.clone().untyped(),
+            self.vfx_chomp.clone().untyped(),
+            self.vfx_gun.clone().untyped(),
+            self.vfx_sweep.clone().untyped(),
+            self.vfx_spotlight.clone().untyped(),
+            self.vfx_star_02.clone().untyped(),
+            self.vfx_circle_01.clone().untyped(),
+            self.vfx_spark_all.clone().untyped(),
+            self.music_battle.clone().untyped(),
+            self.sfx_button.clone().untyped(),
+            self.sfx_ceramic_place.clone().untyped(),
+            self.sfx_ceramic_drag_1.clone().untyped(),
+            self.sfx_ceramic_drag_2.clone().untyped(),
+            self.sfx_ceramic_drag_3.clone().untyped(),
+            self.sfx_casino_place10.clone().untyped(),
+            self.sfx_casino_shove1.clone().untyped(),
+            self.sfx_casino_shove2.clone().untyped(),
+            self.sfx_youkai_death.clone().untyped(),
+            self.sfx_pot_break_2.clone().untyped(),
+            self.sfx_sword_hit.clone().untyped(),
+            self.sfx_gun_hit.clone().untyped(),
+            self.sfx_spear_hit.clone().untyped(),
+            self.sfx_staff_hit.clone().untyped(),
+            self.sfx_chomp.clone().untyped(),
+            self.sfx_wind_whoosh.clone().untyped(),
+            self.sfx_magic_heal.clone().untyped(),
+            self.sfx_spell_1.clone().untyped(),
+            self.sfx_bells.clone().untyped(),
+            self.sfx_trap.clone().untyped(),
+        ];
+        for h in &self.pincer_highlights {
+            out.push(h.clone().untyped());
+        }
+        for h in self.portraits.values() {
+            out.push(h.clone().untyped());
+        }
+        for h in self.full_portraits.values() {
+            out.push(h.clone().untyped());
+        }
+        out
+    }
 }
 
 pub struct GameAssetsPlugin;
 
 impl Plugin for GameAssetsPlugin {
-    fn build(&self, app: &mut App) {
-        // Initialize eagerly via FromWorld so `GameAssets` exists before the initial
-        // `StateTransition` (`OnEnter(AppState::Title)` runs before `PreStartup` in Bevy 0.20).
+    fn build(&self, _app: &mut App) {}
+
+    fn finish(&self, app: &mut App) {
+        // Initialize eagerly in `finish()` so all asset loaders (Image, Font, Audio) are already
+        // registered AND `GameAssets` exists before the initial `StateTransition` (`OnEnter(Title)`
+        // runs before `PreStartup` in Bevy 0.20).
         app.init_resource::<GameAssets>();
     }
 }

@@ -366,3 +366,137 @@ fn all_job_portrait_assets_exist() {
     assert_eq!(Direction::Down.next_clockwise(), Direction::Left);
     assert_eq!(Direction::Left.next_clockwise(), Direction::Up);
 }
+
+#[test]
+fn headless_app_boots_and_runs_all_states_without_panic() {
+    use std::time::Duration;
+
+    use bevy::app::TerminalCtrlCHandlerPlugin;
+    use bevy::asset::LoadState;
+    use bevy::core_pipeline::CorePipelinePlugin;
+    use bevy::gilrs::GilrsPlugin;
+    use bevy::gizmos_render::GizmoRenderPlugin;
+    use bevy::image::{CompressedImageFormats, ImageLoader};
+    use bevy::log::LogPlugin;
+    use bevy::post_process::PostProcessPlugin;
+    use bevy::render::pipelined_rendering::PipelinedRenderingPlugin;
+    use bevy::render::RenderPlugin;
+    use bevy::sprite_render::SpriteRenderPlugin;
+    use bevy::ui_render::UiRenderPlugin;
+    use bevy::winit::WinitPlugin;
+
+    use crate::assets::{GameAssets, GameAssetsPlugin};
+    use crate::audio::AudioManagerPlugin;
+    use crate::battle::BattlePlugin;
+    use crate::state::{AppState, NavigationContext, SceneTransitionPlugin};
+    use crate::ui::GameUiPlugin;
+
+    let save_data = SaveData::default();
+    let localization = Localization::new(save_data.locale);
+
+    let mut app = App::new();
+    app.add_plugins(
+        DefaultPlugins
+            .set(WindowPlugin {
+                primary_window: None,
+                exit_condition: bevy::window::ExitCondition::DontExit,
+                ..default()
+            })
+            .set(ImagePlugin::default_linear())
+            .disable::<LogPlugin>()
+            .disable::<TerminalCtrlCHandlerPlugin>()
+            .disable::<WinitPlugin>()
+            .disable::<RenderPlugin>()
+            .disable::<PipelinedRenderingPlugin>()
+            .disable::<CorePipelinePlugin>()
+            .disable::<PostProcessPlugin>()
+            .disable::<SpriteRenderPlugin>()
+            .disable::<UiRenderPlugin>()
+            .disable::<GizmoRenderPlugin>()
+            .disable::<GilrsPlugin>(),
+    )
+    // Register ImageLoader explicitly since RenderPlugin/TexturePlugin is disabled in headless tests.
+    .register_asset_loader(ImageLoader::new(CompressedImageFormats::empty()))
+    .insert_resource(ClearColor(crate::theme::SCREEN_BG))
+    .insert_resource(save_data)
+    .insert_resource(localization)
+    .init_state::<AppState>()
+    .add_systems(Startup, crate::setup_camera)
+    .add_plugins((
+        GameAssetsPlugin,
+        AudioManagerPlugin,
+        SceneTransitionPlugin,
+        GameUiPlugin,
+        BattlePlugin,
+    ));
+
+    app.finish();
+    app.cleanup();
+
+    // Boot frame (triggers OnEnter(AppState::Title), Startup, and Update)
+    app.update();
+    app.update();
+
+    // Exercise every AppState transition (including both chapters) and run multiple Update ticks!
+    for target in [
+        AppState::Settings,
+        AppState::Credits,
+        AppState::PreBattle,
+        AppState::Squad,
+        AppState::ChangeUnit,
+        AppState::ViewUnit,
+        AppState::ScriptCutscene,
+        AppState::DialogueCutscene,
+        AppState::Battle, // Tutorial
+        AppState::PostBattleScriptCutscene,
+        AppState::PostBattleDialogueCutscene,
+        AppState::SupportSelection,
+        AppState::SupportDialogueCutscene,
+        AppState::Title,
+    ] {
+        app.world_mut().resource_mut::<NextState<AppState>>().set(target);
+        for _ in 0..5 {
+            app.update();
+        }
+    }
+
+    // Also enter Battle with GreavesOfClay
+    app.world_mut().resource_mut::<NavigationContext>().selected_chapter =
+        ChapterId::GreavesOfClay;
+    app.world_mut()
+        .resource_mut::<NextState<AppState>>()
+        .set(AppState::Battle);
+    for _ in 0..10 {
+        app.update();
+    }
+
+    // Wait briefly for async asset loading and verify EVERY asset in `GameAssets` loads cleanly.
+    let handles = app.world().resource::<GameAssets>().all_untyped_handles();
+    assert!(handles.len() >= 90);
+
+    for _ in 0..300 {
+        app.update();
+        let server = app.world().resource::<AssetServer>();
+        let all_done = handles.iter().all(|h| {
+            matches!(
+                server.get_load_state(h.id()),
+                Some(LoadState::Loaded | LoadState::Failed(_))
+            )
+        });
+        if all_done {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+
+    let server = app.world().resource::<AssetServer>();
+    for h in &handles {
+        let state = server.get_load_state(h.id());
+        assert!(
+            matches!(state, Some(LoadState::Loaded)),
+            "Asset {:?} failed to load: {:?}",
+            h.path(),
+            state
+        );
+    }
+}
