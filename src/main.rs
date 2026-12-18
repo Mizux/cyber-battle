@@ -10,6 +10,7 @@ mod ui;
 #[cfg(test)]
 mod tests;
 
+use bevy::asset::AssetMetaCheck;
 use bevy::camera::ScalingMode;
 use bevy::prelude::*;
 use bevy::window::WindowResolution;
@@ -29,6 +30,11 @@ fn main() {
     App::new()
         .add_plugins(
             DefaultPlugins
+                .set(AssetPlugin {
+                    // Static web hosts (e.g. GitHub Pages) return 404 for missing `.meta` sidecars.
+                    meta_check: AssetMetaCheck::Never,
+                    ..default()
+                })
                 .set(WindowPlugin {
                     primary_window: Some(Window {
                         title: "Genso Battle".to_string(),
@@ -37,6 +43,9 @@ fn main() {
                             theme::WINDOW_HEIGHT as u32,
                         ),
                         resizable: true,
+                        canvas: Some("#bevy".to_string()),
+                        fit_canvas_to_parent: true,
+                        prevent_default_event_handling: true,
                         ..default()
                     }),
                     ..default()

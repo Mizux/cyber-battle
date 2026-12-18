@@ -14,6 +14,22 @@ To run the test suite:
 cargo test
 ```
 
+## Web Build (WebAssembly / GitHub Pages)
+
+Install the WASM target and `wasm-bindgen-cli` (matching the `wasm-bindgen` version in `Cargo.lock`):
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo build --profile wasm-release --target wasm32-unknown-unknown
+wasm-bindgen --out-dir dist --out-name genso-battle --target web --no-typescript \
+  target/wasm32-unknown-unknown/wasm-release/genso-battle.wasm
+cp web/index.html icon.png dist/
+cp -r assets dist/assets
+```
+
+Then serve `dist/` with any static HTTP server (e.g. `python3 -m http.server --directory dist`).
+Pushes to `main` also build and deploy this static bundle automatically via `.github/workflows/pages.yml` (enable **Settings → Pages → Source: GitHub Actions** in your repository).
+
 ## License
 
 The source code files (`.rs`) belonging to this project are licensed under the MIT license.

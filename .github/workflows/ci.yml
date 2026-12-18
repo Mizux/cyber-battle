@@ -15,12 +15,13 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  RUSTFLAGS: -Dwarnings
 
 jobs:
   build-and-test:
     name: Build & Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    env:
+      RUSTFLAGS: -Dwarnings
     strategy:
       fail-fast: false
       matrix:
@@ -53,3 +54,26 @@ jobs:
 
       - name: Run tests
         run: cargo test --locked -- --nocapture
+
+  wasm-check:
+    name: Check WebAssembly Build
+    runs-on: ubuntu-latest
+    env:
+      RUSTFLAGS: '-Dwarnings --cfg getrandom_backend="wasm_js"'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Rust toolchain (wasm32)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: wasm-check
+
+      - name: Check WASM target
+        run: cargo check --locked --target wasm32-unknown-unknown

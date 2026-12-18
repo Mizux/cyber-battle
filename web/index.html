@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Genso Battle</title>
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background-color: #0c082a;
+        color: #ffffff;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      #game-container {
+        position: relative;
+        width: min(100vw, 75vh);
+        height: min(100vh, 133.3333vw);
+        background-color: #35082a;
+        box-shadow: 0 0 36px rgba(0, 0, 0, 0.75);
+      }
+
+      #bevy {
+        display: block;
+        width: 100%;
+        height: 100%;
+        outline: none;
+        touch-action: none;
+      }
+
+      #loading {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background-color: #35082a;
+        text-align: center;
+        padding: 24px;
+        z-index: 10;
+      }
+
+      #loading.hidden {
+        display: none;
+      }
+
+      .spinner {
+        width: 40px;
+        height: 40px;
+        border: 4px solid rgba(255, 255, 255, 0.2);
+        border-top-color: #ee3046;
+        border-radius: 50%;
+        animation: spin 0.9s linear infinite;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      #error-msg {
+        color: #ff9aa2;
+        max-width: 90%;
+        font-size: 0.9rem;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="game-container">
+      <div id="loading">
+        <div class="spinner" id="spinner"></div>
+        <div id="status">Loading Genso Battle...</div>
+        <div id="error-msg"></div>
+      </div>
+      <canvas id="bevy"></canvas>
+    </div>
+
+    <script>
+      // Auto-resume suspended WebAudio AudioContexts on first user gesture.
+      (function () {
+        const audioContexts = [];
+        const OrigAudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!OrigAudioContext) return;
+
+        function WrappedAudioContext(...args) {
+          const ctx = new OrigAudioContext(...args);
+          audioContexts.push(ctx);
+          return ctx;
+        }
+        WrappedAudioContext.prototype = OrigAudioContext.prototype;
+        window.AudioContext = WrappedAudioContext;
+        if (window.webkitAudioContext) {
+          window.webkitAudioContext = WrappedAudioContext;
+        }
+
+        function resumeAudio() {
+          for (const ctx of audioContexts) {
+            if (ctx.state === "suspended") {
+              ctx.resume().catch(() => {});
+            }
+          }
+        }
+        for (const evt of ["pointerdown", "keydown", "touchstart"]) {
+          window.addEventListener(evt, resumeAudio, { passive: true });
+        }
+      })();
+    </script>
+
+    <script type="module">
+      import init from "./genso-battle.js";
+
+      const loading = document.getElementById("loading");
+      const status = document.getElementById("status");
+      const spinner = document.getElementById("spinner");
+      const errorMsg = document.getElementById("error-msg");
+      const canvas = document.getElementById("bevy");
+
+      canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+      init()
+        .then(() => {
+          loading.classList.add("hidden");
+        })
+        .catch((err) => {
+          const msg = String(err || "");
+          // winit on web throws a control-flow sentinel exception after starting the event loop.
+          if (msg.includes("Using exceptions for control flow")) {
+            loading.classList.add("hidden");
+            return;
+          }
+          spinner.style.display = "none";
+          status.textContent = "Failed to start Genso Battle";
+          errorMsg.textContent = msg;
+          console.error(err);
+        });
+    </script>
+  </body>
+</html>

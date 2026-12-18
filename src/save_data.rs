@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
 use bevy::prelude::*;
@@ -70,13 +71,42 @@ impl Default for SaveData {
 }
 
 impl SaveData {
+    #[cfg(not(target_arch = "wasm32"))]
     fn save_path() -> PathBuf {
         PathBuf::from("save-data.json")
     }
 
+    #[cfg(target_arch = "wasm32")]
+    const STORAGE_KEY: &'static str = "genso-battle-save-data";
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn load_raw() -> Option<String> {
+        std::fs::read_to_string(Self::save_path()).ok()
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn load_raw() -> Option<String> {
+        web_sys::window()?
+            .local_storage()
+            .ok()??
+            .get_item(Self::STORAGE_KEY)
+            .ok()?
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn save_raw(json: &str) {
+        let _ = std::fs::write(Self::save_path(), json);
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn save_raw(json: &str) {
+        if let Some(storage) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
+            let _ = storage.set_item(Self::STORAGE_KEY, json);
+        }
+    }
+
     pub fn load_or_default() -> Self {
-        let path = Self::save_path();
-        if let Ok(contents) = std::fs::read_to_string(&path)
+        if let Some(contents) = Self::load_raw()
             && let Ok(mut data) = serde_json::from_str::<SaveData>(&contents)
         {
             if data.unlocked_chapters.is_empty() {
@@ -90,7 +120,7 @@ impl SaveData {
 
     pub fn save_to_disk(&self) {
         if let Ok(json) = serde_json::to_string_pretty(self) {
-            let _ = std::fs::write(Self::save_path(), json);
+            Self::save_raw(&json);
         }
     }
 

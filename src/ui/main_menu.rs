@@ -38,6 +38,7 @@ enum TitleButton {
     Start,
     Settings,
     Credits,
+    #[allow(dead_code)]
     Quit,
 }
 
@@ -162,6 +163,7 @@ fn spawn_title_screen(
                     false,
                     TitleButton::Credits,
                 );
+                #[cfg(not(target_arch = "wasm32"))]
                 spawn_themed_button(btns, &assets, loc.tr("QUIT"), 240.0, false, TitleButton::Quit);
             });
         });

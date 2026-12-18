@@ -1,5 +1,6 @@
 # Rust / Cargo
 /target/
+/dist/
 save-data*.json
 
 # Development & raw art source files
