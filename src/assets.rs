@@ -1,0 +1,318 @@
+use std::collections::HashMap;
+
+use bevy::prelude::*;
+
+use crate::data::enums::WeaponType;
+use crate::data::jobs::{get_job_def, JobId};
+
+#[derive(Resource)]
+#[allow(dead_code)]
+pub struct GameAssets {
+    // Fonts
+    pub font_exo2: Handle<Font>,
+    pub font_garamond: Handle<Font>,
+    pub font_cinzel: Handle<Font>,
+
+    // Portraits & full portraits
+    pub portraits: HashMap<JobId, Handle<Image>>,
+    pub full_portraits: HashMap<JobId, Handle<Image>>,
+
+    // UI sprites
+    pub title_logo: Handle<Image>,
+    pub city_bg: Handle<Image>,
+    pub grid_sprite: Handle<Image>,
+    pub guide_sprite: Handle<Image>,
+    pub cell_highlight: Handle<Image>,
+    pub ui_icons: Handle<Image>,
+    pub sword_icon: Handle<Image>,
+    pub gun_icon: Handle<Image>,
+    pub spear_icon: Handle<Image>,
+    pub staff_icon: Handle<Image>,
+    pub click_icon: Handle<Image>,
+    pub drag_icon: Handle<Image>,
+    pub clock_icon: Handle<Image>,
+    pub letter_z_icon: Handle<Image>,
+    pub arrow_right: Handle<Image>,
+
+    // Panels & borders
+    pub red_panel: Handle<Image>,
+    pub red_panel_border: Handle<Image>,
+    pub bright_red_panel_transparent: Handle<Image>,
+    pub light_blue_panel_transparent: Handle<Image>,
+    pub unit_square_bg_player: Handle<Image>,
+    pub unit_square_bg_enemy: Handle<Image>,
+    pub unit_square_bg_2x2: Handle<Image>,
+    pub unit_player_border: Handle<Image>,
+    pub enemy_border: Handle<Image>,
+    pub enemy_border_2x2: Handle<Image>,
+    pub unit_glow: Handle<Image>,
+    pub unit_circle_gradient: Handle<Image>,
+
+    // Bars
+    pub hp_bar_bg: Handle<Image>,
+    pub hp_bar_player: Handle<Image>,
+    pub hp_bar_enemy: Handle<Image>,
+    pub big_bar_bg: Handle<Image>,
+    pub big_bar_yellow: Handle<Image>,
+
+    // Pincer highlights (index 0 => 3 units .. index 5 => 8 units)
+    pub pincer_highlights: [Handle<Image>; 6],
+    pub pincer_highlight_corner: Handle<Image>,
+
+    // VFX textures & atlas layouts
+    pub vfx_hit_cross: Handle<Image>,
+    pub vfx_hit_cross_layout: Handle<TextureAtlasLayout>,
+    pub vfx_hit_simple: Handle<Image>,
+    pub vfx_hit_simple_layout: Handle<TextureAtlasLayout>,
+    pub vfx_chomp: Handle<Image>,
+    pub vfx_chomp_layout: Handle<TextureAtlasLayout>,
+    pub vfx_gun: Handle<Image>,
+    pub vfx_gun_layout: Handle<TextureAtlasLayout>,
+    pub vfx_sweep: Handle<Image>,
+    pub vfx_sweep_layout: Handle<TextureAtlasLayout>,
+    pub vfx_spotlight: Handle<Image>,
+    pub vfx_star_02: Handle<Image>,
+    pub vfx_circle_01: Handle<Image>,
+    pub vfx_spark_all: Handle<Image>,
+    pub vfx_spark_layout: Handle<TextureAtlasLayout>,
+    pub ui_icons_layout: Handle<TextureAtlasLayout>,
+
+    // Audio
+    pub music_battle: Handle<AudioSource>,
+    pub sfx_button: Handle<AudioSource>,
+    pub sfx_ceramic_place: Handle<AudioSource>,
+    pub sfx_ceramic_drag_1: Handle<AudioSource>,
+    pub sfx_ceramic_drag_2: Handle<AudioSource>,
+    pub sfx_ceramic_drag_3: Handle<AudioSource>,
+    pub sfx_casino_place10: Handle<AudioSource>,
+    pub sfx_casino_shove1: Handle<AudioSource>,
+    pub sfx_casino_shove2: Handle<AudioSource>,
+    pub sfx_youkai_death: Handle<AudioSource>,
+    pub sfx_pot_break_2: Handle<AudioSource>,
+    pub sfx_sword_hit: Handle<AudioSource>,
+    pub sfx_gun_hit: Handle<AudioSource>,
+    pub sfx_spear_hit: Handle<AudioSource>,
+    pub sfx_staff_hit: Handle<AudioSource>,
+    pub sfx_chomp: Handle<AudioSource>,
+    pub sfx_wind_whoosh: Handle<AudioSource>,
+    pub sfx_magic_heal: Handle<AudioSource>,
+    pub sfx_spell_1: Handle<AudioSource>,
+    pub sfx_bells: Handle<AudioSource>,
+    pub sfx_trap: Handle<AudioSource>,
+}
+
+impl GameAssets {
+    pub fn weapon_icon(&self, weapon: WeaponType) -> Handle<Image> {
+        match weapon {
+            WeaponType::Sword => self.sword_icon.clone(),
+            WeaponType::Gun => self.gun_icon.clone(),
+            WeaponType::Spear => self.spear_icon.clone(),
+            WeaponType::Staff => self.staff_icon.clone(),
+        }
+    }
+
+    pub fn portrait(&self, job_id: JobId) -> Handle<Image> {
+        self.portraits[&job_id].clone()
+    }
+
+    pub fn full_portrait(&self, job_id: JobId) -> Handle<Image> {
+        self.full_portraits[&job_id].clone()
+    }
+}
+
+pub struct GameAssetsPlugin;
+
+impl Plugin for GameAssetsPlugin {
+    fn build(&self, app: &mut App) {
+        // Initialize eagerly via FromWorld so `GameAssets` exists before the initial
+        // `StateTransition` (`OnEnter(AppState::Title)` runs before `PreStartup` in Bevy 0.20).
+        app.init_resource::<GameAssets>();
+    }
+}
+
+impl FromWorld for GameAssets {
+    fn from_world(world: &mut World) -> Self {
+        let asset_server = world.resource::<AssetServer>().clone();
+        let mut layouts = world.resource_mut::<Assets<TextureAtlasLayout>>();
+        build_game_assets(&asset_server, &mut layouts)
+    }
+}
+
+fn build_game_assets(
+    asset_server: &AssetServer,
+    layouts: &mut Assets<TextureAtlasLayout>,
+) -> GameAssets {
+    let all_jobs = [
+        JobId::EagleSpirit,
+        JobId::OtterSpirit,
+        JobId::Saki,
+        JobId::WolfSpirit,
+        JobId::Yachie,
+        JobId::Yuuma,
+        JobId::Dracorin,
+        JobId::HaniwaOrbling,
+        JobId::TrainingBoss,
+        JobId::TrainingOrbling,
+    ];
+
+    let mut portraits = HashMap::new();
+    let mut full_portraits = HashMap::new();
+    for job_id in all_jobs {
+        let def = get_job_def(job_id);
+        portraits.insert(job_id, asset_server.load(def.portrait));
+        full_portraits.insert(job_id, asset_server.load(def.full_portrait));
+    }
+
+    // Build exact sprite sheet TextureAtlasLayouts matching Godot `.tscn` AtlasTextures
+    // hit_cross.png: 7 frames of 512x512 in 3 cols x 3 rows
+    let vfx_hit_cross_layout = layouts.add(TextureAtlasLayout::from_grid(
+        UVec2::new(512, 512),
+        3,
+        3,
+        None,
+        None,
+    ));
+    // hit_simple.png: 6 frames of 512x512 in 3 cols x 2 rows
+    let vfx_hit_simple_layout = layouts.add(TextureAtlasLayout::from_grid(
+        UVec2::new(512, 512),
+        3,
+        2,
+        None,
+        None,
+    ));
+    // chomp.png: 4 cols x 4 rows of 256x256 (frames 0..12 plus frame 13 at (256,768) => index 13)
+    let vfx_chomp_layout = layouts.add(TextureAtlasLayout::from_grid(
+        UVec2::new(256, 256),
+        4,
+        4,
+        None,
+        None,
+    ));
+    // gun.png: 6 frames of 256x256 in 3 cols x 2 rows
+    let vfx_gun_layout = layouts.add(TextureAtlasLayout::from_grid(
+        UVec2::new(256, 256),
+        3,
+        2,
+        None,
+        None,
+    ));
+    // sweep.png: 8 frames of 256x256 in 3 cols x 3 rows
+    let vfx_sweep_layout = layouts.add(TextureAtlasLayout::from_grid(
+        UVec2::new(256, 256),
+        3,
+        3,
+        None,
+        None,
+    ));
+    // spark_all_512.png: 2x2 grid of 256x256
+    let vfx_spark_layout = layouts.add(TextureAtlasLayout::from_grid(
+        UVec2::new(256, 256),
+        2,
+        2,
+        None,
+        None,
+    ));
+    // ui_icons.png: 64x64 tiles (6 cols x 3 rows)
+    let ui_icons_layout = layouts.add(TextureAtlasLayout::from_grid(
+        UVec2::new(64, 64),
+        6,
+        3,
+        None,
+        None,
+    ));
+
+    let assets = GameAssets {
+        font_exo2: asset_server.load("fonts/Exo2-Regular.ttf"),
+        font_garamond: asset_server.load("fonts/EBGaramond-Regular.ttf"),
+        font_cinzel: asset_server.load("fonts/CinzelDecorative-Bold.ttf"),
+
+        portraits,
+        full_portraits,
+
+        title_logo: asset_server.load("ui/title.png"),
+        city_bg: asset_server.load("ui/city_bg.png"),
+        grid_sprite: asset_server.load("ui/grid.png"),
+        guide_sprite: asset_server.load("ui/guide.png"),
+        cell_highlight: asset_server.load("ui/cell_highlight.png"),
+        ui_icons: asset_server.load("ui/ui_icons.png"),
+        sword_icon: asset_server.load("ui/sword.png"),
+        gun_icon: asset_server.load("ui/gun.png"),
+        spear_icon: asset_server.load("ui/spear.png"),
+        staff_icon: asset_server.load("ui/staff.png"),
+        click_icon: asset_server.load("ui/click.png"),
+        drag_icon: asset_server.load("ui/drag.png"),
+        clock_icon: asset_server.load("ui/clock.png"),
+        letter_z_icon: asset_server.load("ui/letter_z.png"),
+        arrow_right: asset_server.load("ui/arrow_right.png"),
+
+        red_panel: asset_server.load("ui/red_panel.png"),
+        red_panel_border: asset_server.load("ui/red_panel_border.png"),
+        bright_red_panel_transparent: asset_server.load("ui/bright_red_panel_transparent.png"),
+        light_blue_panel_transparent: asset_server.load("ui/light_blue_panel_transparent.png"),
+        unit_square_bg_player: asset_server.load("ui/unit_square_bg_2.png"),
+        unit_square_bg_enemy: asset_server.load("enemies/unit_square_bg.png"),
+        unit_square_bg_2x2: asset_server.load("ui/unit_square_bg_2x2.png"),
+        unit_player_border: asset_server.load("ui/unit_player_border.png"),
+        enemy_border: asset_server.load("ui/enemy_border.png"),
+        enemy_border_2x2: asset_server.load("ui/enemy_border_2x2.png"),
+        unit_glow: asset_server.load("ui/unit_glow.png"),
+        unit_circle_gradient: asset_server.load("ui/unit_circle_gradient.png"),
+
+        hp_bar_bg: asset_server.load("ui/hp_bar_bg.png"),
+        hp_bar_player: asset_server.load("ui/red_bar_progress.png"),
+        hp_bar_enemy: asset_server.load("ui/hp_bar_progress.png"),
+        big_bar_bg: asset_server.load("ui/big_bar_progress_bg.png"),
+        big_bar_yellow: asset_server.load("ui/yellow_bar_progress_big.png"),
+
+        pincer_highlights: [
+            asset_server.load("pincer_highlights/pincer_highlight_1.png"),
+            asset_server.load("pincer_highlights/pincer_highlight_2.png"),
+            asset_server.load("pincer_highlights/pincer_highlight_3.png"),
+            asset_server.load("pincer_highlights/pincer_highlight_4.png"),
+            asset_server.load("pincer_highlights/pincer_highlight_5.png"),
+            asset_server.load("pincer_highlights/pincer_highlight_6.png"),
+        ],
+        pincer_highlight_corner: asset_server.load("pincer_highlights/pincer_highlight_corner.png"),
+
+        vfx_hit_cross: asset_server.load("vfx/hit_cross.png"),
+        vfx_hit_cross_layout,
+        vfx_hit_simple: asset_server.load("vfx/hit_simple.png"),
+        vfx_hit_simple_layout,
+        vfx_chomp: asset_server.load("vfx/chomp.png"),
+        vfx_chomp_layout,
+        vfx_gun: asset_server.load("vfx/gun.png"),
+        vfx_gun_layout,
+        vfx_sweep: asset_server.load("vfx/sweep.png"),
+        vfx_sweep_layout,
+        vfx_spotlight: asset_server.load("vfx/spotlight_4.png"),
+        vfx_star_02: asset_server.load("vfx/star_02.png"),
+        vfx_circle_01: asset_server.load("vfx/kenney/circle_01.png"),
+        vfx_spark_all: asset_server.load("vfx/kenney/spark_all_512.png"),
+        vfx_spark_layout,
+        ui_icons_layout,
+
+        music_battle: asset_server.load("music/Unlocated_Hell.mp3"),
+        sfx_button: asset_server.load("sfx/chess_place_2.wav"),
+        sfx_ceramic_place: asset_server.load("sfx/ceramic_place_1.wav"),
+        sfx_ceramic_drag_1: asset_server.load("sfx/ceramic_drag_1.wav"),
+        sfx_ceramic_drag_2: asset_server.load("sfx/ceramic_drag_2.wav"),
+        sfx_ceramic_drag_3: asset_server.load("sfx/ceramic_drag_3.wav"),
+        sfx_casino_place10: asset_server.load("sfx/casino/place10.wav"),
+        sfx_casino_shove1: asset_server.load("sfx/casino/shove1.wav"),
+        sfx_casino_shove2: asset_server.load("sfx/casino/shove2.wav"),
+        sfx_youkai_death: asset_server.load("sfx/youkai_death.wav"),
+        sfx_pot_break_2: asset_server.load("sfx/pot_break_2.wav"),
+        sfx_sword_hit: asset_server.load("sfx/sfx_whitewidow_attack_impact.wav"),
+        sfx_gun_hit: asset_server.load("sfx/gun_with_ricochet.wav"),
+        sfx_spear_hit: asset_server.load("sfx/sfx_f2general_attack_impact_3.wav"),
+        sfx_staff_hit: asset_server.load("sfx/sfx_neutral_sunelemental_impact.wav"),
+        sfx_chomp: asset_server.load("sfx/sfx_f4_general_attack_impact_2_delay.wav"),
+        sfx_wind_whoosh: asset_server.load("sfx/wind_whoosh.wav"),
+        sfx_magic_heal: asset_server.load("sfx/magic_heal.wav"),
+        sfx_spell_1: asset_server.load("sfx/spell_1.wav"),
+        sfx_bells: asset_server.load("sfx/bells.wav"),
+        sfx_trap: asset_server.load("sfx/sfx_neutral_beastsaberspinetiger_attack_impact.wav"),
+    };
+
+    assets
+}

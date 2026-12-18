@@ -1,0 +1,368 @@
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
+
+use bevy::prelude::*;
+use rand::rngs::StdRng;
+use rand::SeedableRng;
+
+use crate::battle::ai::{decide_enemy_action, EnemyAiState, EnemyDecision};
+use crate::battle::grid::{
+    board_local_to_cell, board_local_to_world, cell_to_board_local, cell_to_world,
+    world_to_board_local, BattleGrid, UnitId,
+};
+use crate::battle::logic::{
+    apply_skill_to_unit, build_navigation_graph, find_aoe_target_cells, find_path, find_pincers,
+    inflict_status_effect_type, populate_chains, push_unit_from_cell, UnitData,
+};
+use crate::data::chapters::{get_battle_def, ChapterId, EnemyArchetype};
+use crate::data::enums::{
+    Attribute, Direction, PincerOrientation, StatusEffectType, WeaponType,
+};
+use crate::data::jobs::{get_job_def, JobId};
+use crate::data::skills::{get_skill_def, SkillId};
+use crate::data::stats::{
+    calculate_damage, get_weapon_type_advantage, Stats, DRACORIN_STATS, HANIWA_ORBLING_STATS,
+    TRAINING_BOSS_STATS, TRAINING_ORBLING_STATS,
+};
+use crate::data::status_effects::StatusEffectId;
+use crate::localization::{Locale, Localization};
+use crate::save_data::SaveData;
+
+#[test]
+fn stats_match_godot_formulas_exactly() {
+    let orbling = Stats::from_template(&HANIWA_ORBLING_STATS, 10);
+    assert_eq!(orbling.health, 1188);
+    assert_eq!(orbling.attack, 59);
+    assert_eq!(orbling.defense, 36);
+    assert_eq!(orbling.spiritual_attack, 1);
+    assert_eq!(orbling.spiritual_defense, 99);
+
+    let dracorin = Stats::from_template(&DRACORIN_STATS, 10);
+    assert_eq!(dracorin.health, 1620);
+    assert_eq!(dracorin.attack, 72);
+    assert_eq!(dracorin.defense, 46);
+    assert_eq!(dracorin.spiritual_attack, 2);
+    assert_eq!(dracorin.spiritual_defense, 144);
+
+    let training = Stats::from_template(&TRAINING_ORBLING_STATS, 5);
+    assert_eq!(training.health, 150);
+    assert_eq!(training.attack, 5);
+    assert_eq!(training.defense, 5);
+
+    let boss = Stats::from_template(&TRAINING_BOSS_STATS, 10);
+    assert_eq!(boss.health, 15000);
+    assert_eq!(boss.attack, 50);
+    assert_eq!(boss.defense, 40);
+    assert_eq!(boss.spiritual_attack, 10);
+    assert_eq!(boss.spiritual_defense, 60);
+}
+
+#[test]
+fn weapon_triangle_and_damage_formula() {
+    assert_eq!(get_weapon_type_advantage(WeaponType::Sword, WeaponType::Gun), 2.0);
+    assert_eq!(get_weapon_type_advantage(WeaponType::Gun, WeaponType::Spear), 2.0);
+    assert_eq!(get_weapon_type_advantage(WeaponType::Spear, WeaponType::Sword), 2.0);
+    assert_eq!(get_weapon_type_advantage(WeaponType::Sword, WeaponType::Spear), 0.8);
+    assert_eq!(get_weapon_type_advantage(WeaponType::Sword, WeaponType::Sword), 1.0);
+    assert_eq!(get_weapon_type_advantage(WeaponType::Staff, WeaponType::Sword), 1.0);
+
+    let saki = Stats::from_template(get_job_def(JobId::Saki).stats, 10); // Gun, ATK=70
+    let dracorin = Stats::from_template(&DRACORIN_STATS, 10); // Spear, DEF=46
+    // Gun beats Spear -> 2.0x: int(1.57 * 1.0 * 70 * 70 / 46 * 2.0) = int(334.478) = 334
+    let dmg = calculate_damage(&saki, &dracorin, 1.0, WeaponType::Gun, Attribute::None);
+    assert_eq!(dmg, 334);
+}
+
+#[test]
+fn coordinate_roundtrip() {
+    for y in 0..8 {
+        for x in 0..6 {
+            let c = IVec2::new(x, y);
+            let world = cell_to_world(c);
+            let local = world_to_board_local(world);
+            assert!((local - cell_to_board_local(c)).length() < 0.001);
+            assert_eq!(board_local_to_cell(local), c);
+            assert!((board_local_to_world(local) - world).length() < 0.001);
+        }
+    }
+}
+
+#[test]
+fn horizontal_vertical_corner_and_2x2_pincers_with_chains() {
+    let mut grid = BattleGrid::new();
+    let mut units = HashMap::new();
+
+    // Horizontal pincer: P1 at (1,3), E1 at (2,3), E2 at (3,3), P2 at (4,3), chained P3 at (4,1)
+    let p1 = UnitId(1);
+    let p2 = UnitId(2);
+    let p3 = UnitId(3);
+    let e1 = UnitId(10);
+    let e2 = UnitId(11);
+
+    let u_p1 = UnitData::new_player(p1, JobId::Yachie, 10, IVec2::new(1, 3));
+    let u_p2 = UnitData::new_player(p2, JobId::Saki, 10, IVec2::new(4, 3));
+    let u_p3 = UnitData::new_player(p3, JobId::OtterSpirit, 10, IVec2::new(4, 1));
+    let ai_spec = EnemyArchetype::HaniwaOrbling.ai_spec();
+    let u_e1 = UnitData::new_enemy(e1, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(2, 3), 1, &ai_spec);
+    let u_e2 = UnitData::new_enemy(e2, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(3, 3), 1, &ai_spec);
+
+    for u in [&u_p1, &u_p2, &u_p3, &u_e1, &u_e2] {
+        grid.set_unit(u.cell, Some(u.id));
+        units.insert(u.id, u.clone());
+    }
+
+    let mut pincers = find_pincers(&grid, &units, p1);
+    assert_eq!(pincers.len(), 1);
+    assert_eq!(pincers[0].orientation, PincerOrientation::Horizontal);
+    assert_eq!(pincers[0].pincering_units, [p1, p2]);
+    assert_eq!(pincers[0].pincered_units, vec![e1, e2]);
+    assert_eq!(pincers[0].size(&units), 4);
+
+    populate_chains(&grid, &units, &mut pincers[0]);
+    let chains = pincers[0].complete_chains();
+    assert!(chains[1].contains(&p3), "P3 at (4,1) should chain vertically with P2 at (4,3)");
+
+    // Top-left corner pincer: E3 at (0,0), P4 at (1,0), P5 at (0,1)
+    let p4 = UnitId(4);
+    let p5 = UnitId(5);
+    let e3 = UnitId(12);
+    for u in [
+        UnitData::new_player(p4, JobId::Yuuma, 10, IVec2::new(1, 0)),
+        UnitData::new_player(p5, JobId::WolfSpirit, 10, IVec2::new(0, 1)),
+        UnitData::new_enemy(e3, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(0, 0), 1, &ai_spec),
+    ] {
+        grid.set_unit(u.cell, Some(u.id));
+        units.insert(u.id, u);
+    }
+
+    let corner_pincers = find_pincers(&grid, &units, p4);
+    assert_eq!(corner_pincers.len(), 2);
+    // Leading pincer (containing active_unit p4) must come FIRST!
+    assert_eq!(corner_pincers[0].orientation, PincerOrientation::TopLeftCorner);
+    assert_eq!(corner_pincers[0].pincered_units, vec![e3]);
+
+    // 2x2 Boss pincer test: Boss occupies (2,5),(3,5),(2,6),(3,6), players at (1,5) and (4,5)
+    let mut bgrid = BattleGrid::new();
+    let mut bunits = HashMap::new();
+    let bp1 = UnitId(1);
+    let bp2 = UnitId(2);
+    let boss_id = UnitId(99);
+    let boss_ai = EnemyArchetype::TestBoss.ai_spec();
+    let boss = UnitData::new_enemy(boss_id, EnemyArchetype::TestBoss, 10, IVec2::new(2, 5), 1, &boss_ai);
+    for c in BattleGrid::cells_in_2x2_area(boss.cell) {
+        bgrid.set_unit(c, Some(boss_id));
+    }
+    let up1 = UnitData::new_player(bp1, JobId::Yachie, 10, IVec2::new(1, 5));
+    let up2 = UnitData::new_player(bp2, JobId::Saki, 10, IVec2::new(4, 5));
+    bgrid.set_unit(up1.cell, Some(bp1));
+    bgrid.set_unit(up2.cell, Some(bp2));
+    bunits.insert(bp1, up1);
+    bunits.insert(bp2, up2);
+    bunits.insert(boss_id, boss);
+
+    let bpincers = find_pincers(&bgrid, &bunits, bp1);
+    assert_eq!(bpincers.len(), 1);
+    assert_eq!(bpincers[0].pincered_units, vec![boss_id]);
+    assert_eq!(bpincers[0].size(&bunits), 4); // 2 players + 1 boss + 1 size_modifier for 2x2!
+}
+
+#[test]
+fn aoe_shapes_and_pusher() {
+    let mut grid = BattleGrid::new();
+    let mut units = HashMap::new();
+    let mut rng = StdRng::seed_from_u64(42);
+
+    let p1 = UnitId(1);
+    let u1 = UnitData::new_player(p1, JobId::Yachie, 10, IVec2::new(2, 3));
+    grid.set_unit(u1.cell, Some(p1));
+    units.insert(p1, u1.clone());
+
+    // AreaX(1) around (2,3) => 3x3 = 9 cells (without filtering)
+    let circle = find_aoe_target_cells(
+        &u1,
+        u1.cell,
+        get_skill_def(SkillId::CircleSlash),
+        &grid,
+        &units,
+        &[],
+        &[],
+        &[p1],
+        &[],
+        false,
+        &mut rng,
+    );
+    assert_eq!(circle.len(), 9);
+
+    // RowsX(1) at y=3 => full 6-wide row
+    let row = find_aoe_target_cells(
+        &u1,
+        u1.cell,
+        get_skill_def(SkillId::SweepRow),
+        &grid,
+        &units,
+        &[],
+        &[],
+        &[p1],
+        &[],
+        false,
+        &mut rng,
+    );
+    assert_eq!(row.len(), 6);
+
+    // Pusher test: push unit at (2,3) coming from (1,3) -> moves right to (3,3)
+    let pushed = push_unit_from_cell(&mut grid, &mut units, IVec2::new(1, 3), IVec2::new(2, 3));
+    assert_eq!(pushed, Some((p1, IVec2::new(3, 3))));
+    assert_eq!(grid.unit_at(IVec2::new(2, 3)), None);
+    assert_eq!(grid.unit_at(IVec2::new(3, 3)), Some(p1));
+}
+
+#[test]
+fn status_effects_buffs_poison_sleep_and_cure() {
+    let mut rng = StdRng::seed_from_u64(7);
+    let caster = UnitData::new_player(UnitId(1), JobId::OtterSpirit, 10, IVec2::new(0, 0));
+    let mut target = UnitData::new_player(UnitId(2), JobId::Yachie, 10, IVec2::new(1, 0));
+    let base_atk = target.base_stats.attack;
+    let base_def = target.base_stats.defense;
+
+    // Apply Morale (+20% ATK & +20% DEF for 3 turns)
+    let res = apply_skill_to_unit(&caster.current_stats, &mut target, get_skill_def(SkillId::Morale), &mut rng);
+    assert_eq!(res.added_status_effects.len(), 2);
+    assert_eq!(target.current_stats.attack, base_atk + (base_atk as f32 * 0.2) as i32);
+    assert_eq!(target.current_stats.defense, base_def + (base_def as f32 * 0.2) as i32);
+
+    // Apply Sleep directly -> cannot act -> attacked -> wakes up!
+    target.status_effects.push(crate::data::status_effects::ActiveStatusEffect::new(
+        StatusEffectId::Sleep,
+        &caster.current_stats,
+        false,
+    ));
+    assert!(!target.can_act());
+    target.on_attacked();
+    assert!(target.can_act());
+
+    // Poison ticks for 3 turns and expires
+    target.status_effects.push(crate::data::status_effects::ActiveStatusEffect::new(
+        StatusEffectId::Poison,
+        &caster.current_stats,
+        false,
+    ));
+    let hp_before = target.current_stats.health;
+    let (dmg, expired) = inflict_status_effect_type(&mut target, StatusEffectType::Poison, &mut rng);
+    assert!(dmg > 0);
+    assert!(!expired);
+    assert_eq!(target.current_stats.health, hp_before - dmg);
+
+    // Antidote cures Poison immediately
+    let cure = apply_skill_to_unit(&caster.current_stats, &mut target, get_skill_def(SkillId::Antidote), &mut rng);
+    assert_eq!(cure.removed_status_types, vec![StatusEffectType::Poison]);
+    assert!(!target.has_status_effect(StatusEffectType::Poison));
+}
+
+#[test]
+fn ai_pathfinding_and_coordinated_pincer() {
+    let mut grid = BattleGrid::new();
+    let mut units = HashMap::new();
+    let mut ai_states = HashMap::new();
+    let mut rng = StdRng::seed_from_u64(99);
+
+    // Player at (2,3); Enemy 1 at (1,3) already on left; Enemy 2 at (4,2) should find path to (3,3) to pincer!
+    let p1 = UnitId(1);
+    let e1 = UnitId(10);
+    let e2 = UnitId(11);
+    let ai_spec = EnemyArchetype::HaniwaOrbling.ai_spec();
+
+    let up1 = UnitData::new_player(p1, JobId::Yachie, 10, IVec2::new(2, 3));
+    let ue1 = UnitData::new_enemy(e1, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(1, 3), 2, &ai_spec);
+    let ue2 = UnitData::new_enemy(e2, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(4, 2), 0, &ai_spec);
+
+    for u in [&up1, &ue1, &ue2] {
+        grid.set_unit(u.cell, Some(u.id));
+        units.insert(u.id, u.clone());
+    }
+    let mut st2 = EnemyAiState::new(ai_spec.clone());
+    st2.selected_action = Some(1); // Action2 = Pincer
+    ai_states.insert(e1, EnemyAiState::new(ai_spec));
+    ai_states.insert(e2, st2);
+
+    let nav = build_navigation_graph(&grid, &units, &ue2, ue2.current_stats.movement_range);
+    let path = find_path(&grid, &units, &nav, &ue2, IVec2::new(3, 3), &HashSet::new());
+    assert_eq!(path.first().copied(), Some(IVec2::new(4, 2)));
+    assert_eq!(path.last().copied(), Some(IVec2::new(3, 3)));
+
+    let decision = decide_enemy_action(
+        e2,
+        &grid,
+        &units,
+        &mut ai_states,
+        &[e1, e2],
+        &[p1],
+        &[],
+        &mut rng,
+    );
+    match decision {
+        EnemyDecision::Move { path, .. } => {
+            assert_eq!(path.last().copied(), Some(IVec2::new(3, 3)));
+        }
+        other => panic!("Expected Move to pincer cell (3,3), got {other:?}"),
+    }
+}
+
+#[test]
+fn localization_save_data_and_chapters() {
+    let mut loc = Localization::new(Locale::En);
+    assert_eq!(loc.tr("START"), "Start");
+    assert_eq!(loc.tr("GREAVES_OF_CLAY"), "Greaves of Clay");
+    loc.set_locale(Locale::Es);
+    assert_eq!(loc.tr("START"), "Comenzar");
+    assert_eq!(loc.tr("GREAVES_OF_CLAY"), "Grebas de Arcilla");
+
+    let mut save = SaveData::default();
+    assert_eq!(save.jobs.len(), 9);
+    assert_eq!(save.active_units, vec![0, 1, 2, 3, 4, 5]);
+    save.swap_jobs(Some(0), 6);
+    assert_eq!(save.active_units[0], 6);
+    save.remove_job(6);
+    assert_eq!(save.active_units.len(), 5);
+    save.swap_jobs(None, 0);
+    assert_eq!(save.active_units.len(), 6);
+
+    let tut = get_battle_def(ChapterId::Tutorial);
+    assert_eq!(tut.phases.len(), 5);
+    assert_eq!(tut.player_units_count, 3);
+    let goc = get_battle_def(ChapterId::GreavesOfClay);
+    assert_eq!(goc.phases.len(), 5);
+    let total_enemies: usize = goc.phases.iter().map(|p| p.len()).sum();
+    assert_eq!(total_enemies, 19);
+}
+
+#[test]
+fn all_job_portrait_assets_exist() {
+    for job_id in [
+        JobId::EagleSpirit,
+        JobId::OtterSpirit,
+        JobId::Saki,
+        JobId::WolfSpirit,
+        JobId::Yachie,
+        JobId::Yuuma,
+        JobId::Dracorin,
+        JobId::HaniwaOrbling,
+        JobId::TrainingBoss,
+        JobId::TrainingOrbling,
+    ] {
+        let def = get_job_def(job_id);
+        assert!(
+            Path::new("assets").join(def.portrait).exists(),
+            "Missing portrait: {}",
+            def.portrait
+        );
+        assert!(
+            Path::new("assets").join(def.full_portrait).exists(),
+            "Missing full portrait: {}",
+            def.full_portrait
+        );
+    }
+    assert_eq!(Direction::Up.next_clockwise(), Direction::Right);
+    assert_eq!(Direction::Right.next_clockwise(), Direction::Down);
+    assert_eq!(Direction::Down.next_clockwise(), Direction::Left);
+    assert_eq!(Direction::Left.next_clockwise(), Direction::Up);
+}
