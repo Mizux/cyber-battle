@@ -1,10 +1,22 @@
 # Genso Battle
 
-Touhou Project fangame with Terra Battle-inspired mechanics for Godot 3.5.1, [available on itch.io](https://illusorybread.itch.io/genso-battle).
+Touhou Project fangame with Terra Battle-inspired mechanics built with Rust and [Bevy](https://bevyengine.org/) (ported from the original Godot 3.5.1 release, [available on itch.io](https://illusorybread.itch.io/genso-battle)).
+
+## Running
+
+```bash
+cargo run
+```
+
+To run the test suite:
+
+```bash
+cargo test
+```
 
 ## License
 
-The source code files (.gd, .tres) files belonging to this project are licensed under the MIT license.
+The source code files (`.rs`) belonging to this project are licensed under the MIT license.
 
 The license for the assets varies, please see the following subsections for more information.
 
@@ -33,7 +45,6 @@ Additional graphics:
 - [Florentine24](https://lospec.com/palette-list/florentine24) palette by Haboo.
 - Fonts from Google Fonts: Cinzel Decorative, EB Garamond, Exo 2 (licenses included next to the font files).
 - [Kenney Particles Pack](https://www.kenney.nl/assets/particle-pack).
-- [Antialiased Line2D addon](https://github.com/godot-extended-libraries/godot-antialiased-line2d) copyright © 2022-present Hugo Locurcio and contributors.
 
 All other original graphics are licensed under the [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) license.
 

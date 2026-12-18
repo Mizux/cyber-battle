@@ -1,9 +1,0 @@
-[gd_scene load_steps=2 format=2]
-
-[ext_resource path="res://skills/effects/static_skill_effect.tscn" type="PackedScene" id=1]
-
-[node name="EmptyStaticSkillEffect" instance=ExtResource( 1 )]
-animation_packed_scene = null
-
-[node name="SkillSound" parent="." index="1"]
-stream = null
