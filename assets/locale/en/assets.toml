@@ -1,0 +1,41 @@
+# ==============================================================================
+# Chapters
+# ==============================================================================
+[chapters]
+TUTORIAL = "Tutorial"
+GREAVES_OF_CLAY = "Greaves of Clay"
+
+# ==============================================================================
+# Playable Characters & Jobs
+# ==============================================================================
+[characters]
+YUUMA = "Yuuma"
+YACHIE = "Yachie"
+SAKI = "Saki"
+EAGLE_SPIRIT = "Eagle Spirit"
+OTTER_SPIRIT = "Otter Spirit"
+WOLF_SPIRIT = "Wolf Spirit"
+
+# ==============================================================================
+# Enemy Archetypes
+# ==============================================================================
+[enemies]
+HANIWA_ORBLING = "Haniwa Orbling"
+DRACORIN = "Dracorin"
+TRAINING_BOSS = "Mayumi"
+TRAINING_ORBLING = "Training Orbling"
+
+# ==============================================================================
+# Skills & Abilities
+# ==============================================================================
+[skills]
+CIRCLE_SLASH = "Circle Slash"
+SWEEP_ROW = "Sweep Row"
+MORALE = "Morale"
+ANTIDOTE = "Antidote"
+ESCAPE = "Escape"
+
+[supports]
+YACHIE_SAKI = "Yachie & Saki"
+YACHIE_YUUMA = "Yachie & Yuuma"
+SAKI_YUUMA = "Saki & Yuuma"

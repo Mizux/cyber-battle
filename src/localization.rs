@@ -3,7 +3,10 @@ use std::collections::HashMap;
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
-const TEXT_CSV: &str = include_str!("../text/text.csv");
+const MENU_EN: &str = include_str!("../assets/locale/en/menu.toml");
+const ASSETS_EN: &str = include_str!("../assets/locale/en/assets.toml");
+const MENU_ES: &str = include_str!("../assets/locale/es/menu.toml");
+const ASSETS_ES: &str = include_str!("../assets/locale/es/assets.toml");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum Locale {
@@ -47,21 +50,45 @@ impl Localization {
         let mut en = HashMap::new();
         let mut es = HashMap::new();
 
-        let mut reader = csv::ReaderBuilder::new()
-            .has_headers(true)
-            .from_reader(TEXT_CSV.as_bytes());
-
-        for record in reader.records().flatten() {
-            if let (Some(k), Some(v_en), Some(v_es)) =
-                (record.get(0), record.get(1), record.get(2))
-            {
-                // Godot keeps first or overwrites duplicate keys; both duplicates in text.csv have identical values.
-                en.insert(k.to_string(), v_en.to_string());
-                es.insert(k.to_string(), v_es.to_string());
-            }
-        }
+        Self::load_toml_str(MENU_EN, &mut en);
+        Self::load_toml_str(ASSETS_EN, &mut en);
+        Self::load_toml_str(MENU_ES, &mut es);
+        Self::load_toml_str(ASSETS_ES, &mut es);
 
         Self { locale, en, es }
+    }
+
+    fn load_toml_str(content: &str, map: &mut HashMap<String, String>) {
+        let Ok(value) = content.parse::<toml::Value>() else {
+            warn!("Failed to parse TOML localization content");
+            return;
+        };
+        Self::flatten_value(&value, None, map);
+    }
+
+    fn flatten_value(value: &toml::Value, prefix: Option<&str>, map: &mut HashMap<String, String>) {
+        match value {
+            toml::Value::Table(table) => {
+                for (k, v) in table {
+                    let next_prefix = match prefix {
+                        Some(p) => format!("{p}.{k}"),
+                        None => k.clone(),
+                    };
+                    if let toml::Value::String(s) = v {
+                        map.insert(k.clone(), s.clone());
+                        map.insert(next_prefix, s.clone());
+                    } else {
+                        Self::flatten_value(v, Some(&next_prefix), map);
+                    }
+                }
+            }
+            toml::Value::String(s) => {
+                if let Some(p) = prefix {
+                    map.insert(p.to_string(), s.clone());
+                }
+            }
+            _ => {}
+        }
     }
 
     pub fn tr<'a>(&'a self, key: &'a str) -> &'a str {
@@ -70,6 +97,14 @@ impl Localization {
             Locale::Es => &self.es,
         };
         map.get(key).map(|s| s.as_str()).unwrap_or(key)
+    }
+
+    pub fn keys(&self, locale: Locale) -> impl Iterator<Item = &String> {
+        let map = match locale {
+            Locale::En => &self.en,
+            Locale::Es => &self.es,
+        };
+        map.keys()
     }
 
     pub fn set_locale(&mut self, locale: Locale) {

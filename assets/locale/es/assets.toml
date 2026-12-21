@@ -1,0 +1,41 @@
+# ==============================================================================
+# Capítulos
+# ==============================================================================
+[chapters]
+TUTORIAL = "Tutorial"
+GREAVES_OF_CLAY = "Grebas de Arcilla"
+
+# ==============================================================================
+# Personajes jugables y espíritus
+# ==============================================================================
+[characters]
+YUUMA = "Yuuma"
+YACHIE = "Yachie"
+SAKI = "Saki"
+EAGLE_SPIRIT = "Espíritu Águila"
+OTTER_SPIRIT = "Espíritu Nutria"
+WOLF_SPIRIT = "Espíritu Lobo"
+
+# ==============================================================================
+# Enemigos
+# ==============================================================================
+[enemies]
+HANIWA_ORBLING = "Orblin Haniwa"
+DRACORIN = "Dracorin"
+TRAINING_BOSS = "Mayumi"
+TRAINING_ORBLING = "Orblin de Entrenamiento"
+
+# ==============================================================================
+# Habilidades
+# ==============================================================================
+[skills]
+CIRCLE_SLASH = "Corte Circular"
+SWEEP_ROW = "Barrer Fila"
+MORALE = "Moral"
+ANTIDOTE = "Antídoto"
+ESCAPE = "Escapar"
+
+[supports]
+YACHIE_SAKI = "Yachie y Saki"
+YACHIE_YUUMA = "Yachie y Yuuma"
+SAKI_YUUMA = "Saki y Yuuma"

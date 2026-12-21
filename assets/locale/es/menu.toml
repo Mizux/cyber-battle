@@ -1,0 +1,29 @@
+# ==============================================================================
+# Menú principal y navegación
+# ==============================================================================
+START = "Comenzar"
+SETTINGS = "Configuración"
+CREDITS = "Créditos"
+RETURN = "Volver"
+RETURN_TO_MAIN_MENU = "Volver al Menú Principal"
+
+# ==============================================================================
+# Prebatalla y gestión de escuadrón
+# ==============================================================================
+BATTLES = "Batallas"
+SQUAD = "Escuadrón"
+SQUAD_DESCRIPTION = "Organiza tu escuadrón de batalla activo"
+ADD_UNIT = "Añadir Unidad"
+CHANGE = "Cambiar"
+CHOOSE = "Elegir"
+REMOVE = "Quitar"
+SKIP = "Saltar"
+
+# Escenas de apoyo
+POST_BATTLE = "Postbatalla"
+CHOOSE_A_PAIR = "Elige una Pareja"
+
+DRAG_MODE = "Modo de Arrastre"
+MUSIC_VOLUME = "Volumen de Música"
+SFX_VOLUME = "Volumen de Efectos"
+LANGUAGE = "Idioma"

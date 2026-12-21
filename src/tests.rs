@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use bevy::prelude::*;
@@ -333,6 +333,54 @@ fn localization_save_data_and_chapters() {
     assert_eq!(goc.phases.len(), 5);
     let total_enemies: usize = goc.phases.iter().map(|p| p.len()).sum();
     assert_eq!(total_enemies, 19);
+}
+
+#[test]
+fn toml_localization_files_key_parity() {
+    fn extract_keys(content: &str) -> BTreeSet<String> {
+        let val: toml::Value = content.parse().expect("Failed to parse TOML");
+        let mut keys = BTreeSet::new();
+        fn recurse(v: &toml::Value, prefix: &str, keys: &mut BTreeSet<String>) {
+            if let toml::Value::Table(table) = v {
+                for (k, child) in table {
+                    let next = if prefix.is_empty() {
+                        k.clone()
+                    } else {
+                        format!("{prefix}.{k}")
+                    };
+                    if let toml::Value::Table(_) = child {
+                        recurse(child, &next, keys);
+                    } else {
+                        keys.insert(next);
+                    }
+                }
+            }
+        }
+        recurse(&val, "", &mut keys);
+        keys
+    }
+
+    let menu_en = std::fs::read_to_string("assets/locale/en/menu.toml")
+        .expect("Missing assets/locale/en/menu.toml");
+    let menu_es = std::fs::read_to_string("assets/locale/es/menu.toml")
+        .expect("Missing assets/locale/es/menu.toml");
+    let assets_en = std::fs::read_to_string("assets/locale/en/assets.toml")
+        .expect("Missing assets/locale/en/assets.toml");
+    let assets_es = std::fs::read_to_string("assets/locale/es/assets.toml")
+        .expect("Missing assets/locale/es/assets.toml");
+
+    let menu_en_keys = extract_keys(&menu_en);
+    let menu_es_keys = extract_keys(&menu_es);
+    assert_eq!(menu_en_keys, menu_es_keys, "Discrepancy between en/menu.toml and es/menu.toml");
+
+    let assets_en_keys = extract_keys(&assets_en);
+    let assets_es_keys = extract_keys(&assets_es);
+    assert_eq!(assets_en_keys, assets_es_keys, "Discrepancy between en/assets.toml and es/assets.toml");
+
+    let loc = Localization::new(Locale::En);
+    let en_keys: HashSet<_> = loc.keys(Locale::En).cloned().collect();
+    let es_keys: HashSet<_> = loc.keys(Locale::Es).cloned().collect();
+    assert_eq!(en_keys, es_keys, "Runtime Localization has mismatched keys between English and Spanish");
 }
 
 #[test]
