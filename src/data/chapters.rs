@@ -35,6 +35,14 @@ impl ChapterId {
             _ => None,
         }
     }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        match key {
+            "tutorial" => Some(ChapterId::Tutorial),
+            "greaves_of_clay" => Some(ChapterId::GreavesOfClay),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
