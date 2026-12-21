@@ -256,6 +256,35 @@ fn status_effects_buffs_poison_sleep_and_cure() {
     let cure = apply_skill_to_unit(&caster.current_stats, &mut target, get_skill_def(SkillId::Antidote), &mut rng);
     assert_eq!(cure.removed_status_types, vec![StatusEffectType::Poison]);
     assert!(!target.has_status_effect(StatusEffectType::Poison));
+
+    // Burn deals damage over 3 turns, is not cured by Antidote, and expires after 3 ticks
+    let burn_effect = crate::data::status_effects::ActiveStatusEffect::new(
+        StatusEffectId::Burn,
+        &caster.current_stats,
+        false,
+    );
+    assert_eq!(burn_effect.status_effect_type(), StatusEffectType::Burn);
+    assert!(!burn_effect.def().is_buff());
+    assert!(StatusEffectType::Burn.has_turn_delay());
+    let mut loc = Localization::new(Locale::En);
+    assert!(burn_effect.description(&loc).starts_with("Burn"));
+    loc.set_locale(Locale::Es);
+    assert!(burn_effect.description(&loc).starts_with("Quemadura"));
+
+    target.status_effects.push(burn_effect);
+    let cure_burn = apply_skill_to_unit(&caster.current_stats, &mut target, get_skill_def(SkillId::Antidote), &mut rng);
+    assert!(cure_burn.removed_status_types.is_empty());
+    assert!(target.has_status_effect(StatusEffectType::Burn));
+
+    for tick in 1..=3 {
+        let hp_before = target.current_stats.health;
+        let (dmg, expired) =
+            inflict_status_effect_type(&mut target, StatusEffectType::Burn, &mut rng);
+        assert!(dmg > 0);
+        assert_eq!(target.current_stats.health, hp_before - dmg);
+        assert_eq!(expired, tick == 3);
+    }
+    assert!(!target.has_status_effect(StatusEffectType::Burn));
 }
 
 #[test]

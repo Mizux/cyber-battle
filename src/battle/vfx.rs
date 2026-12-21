@@ -695,7 +695,7 @@ pub fn update_vfx_systems(
     let _ = assets;
 }
 
-/// Emits ongoing status effect particles on alive units (Poison, Sleep, Paralyze, Regenerate).
+/// Emits ongoing status effect particles on alive units (Burn, Poison, Sleep, Paralyze, Regenerate).
 pub fn emit_status_effect_particles(
     mut commands: Commands,
     time: Res<Time>,
@@ -730,6 +730,32 @@ pub fn emit_status_effect_particles(
             }
             spawned_kinds.push(kind);
             match kind {
+                StatusParticleKind::Burn => {
+                    let off = Vec2::new(rng.random_range(-24.0..24.0), rng.random_range(-20.0..12.0));
+                    commands.spawn((
+                        DespawnOnExit(AppState::Battle),
+                        Sprite {
+                            image: assets.vfx_spotlight.clone(),
+                            color: Color::srgba(1.0, 0.42, 0.08, 0.95),
+                            ..default()
+                        },
+                        Transform::from_translation((world_pos + off).extend(12.0))
+                            .with_scale(Vec3::splat(0.18)),
+                        SimpleParticle {
+                            velocity: Vec2::new(rng.random_range(-14.0..14.0), rng.random_range(26.0..52.0)),
+                            gravity: Vec2::new(0.0, 70.0),
+                            damping: 0.0,
+                            elapsed: 0.0,
+                            lifetime: 0.85,
+                            start_color: Color::srgba(1.0, 0.42, 0.08, 0.95),
+                            end_color: Color::srgba(1.0, 0.82, 0.15, 0.0),
+                            start_scale: 0.16,
+                            peak_scale: 0.42,
+                            end_scale: 0.0,
+                            angular_vel: 0.0,
+                        },
+                    ));
+                }
                 StatusParticleKind::Poison => {
                     let off = Vec2::new(rng.random_range(-16.0..16.0), rng.random_range(-12.0..12.0));
                     commands.spawn((

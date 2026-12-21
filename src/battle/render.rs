@@ -554,8 +554,11 @@ pub fn sync_unit_visuals(
             *idx = (*idx + 1) % unit.status_effects.len();
 
             match se_def.icon {
-                crate::data::status_effects::StatusEffectIcon::Texture(_) => {
-                    sprite.image = assets.letter_z_icon.clone();
+                crate::data::status_effects::StatusEffectIcon::Texture(path) => {
+                    sprite.image = match path {
+                        "ui/burn.png" => assets.burn_icon.clone(),
+                        _ => assets.letter_z_icon.clone(),
+                    };
                     sprite.texture_atlas = None;
                     icon.active = true;
                     icon.fade_elapsed = 0.0;

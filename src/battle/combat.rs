@@ -1324,7 +1324,7 @@ pub fn step_battle_state_machine(
                     }
                 }
                 match eff_type {
-                    StatusEffectType::Poison => {
+                    StatusEffectType::Poison | StatusEffectType::Burn => {
                         sfx_writer.write(PlaySfxEvent::new(assets.sfx_spell_1.clone()));
                     }
                     StatusEffectType::Regenerate => {

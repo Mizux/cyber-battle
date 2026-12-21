@@ -43,3 +43,14 @@ SUMMON = "Invocar"
 YACHIE_SAKI = "Yachie y Saki"
 YACHIE_YUUMA = "Yachie y Yuuma"
 SAKI_YUUMA = "Saki y Yuuma"
+
+# ==============================================================================
+# Efectos de estado
+# ==============================================================================
+[status_effects]
+BURN = "Quemadura"
+POISON = "Veneno"
+PARALYZE = "Paralizar"
+CONFUSE = "Confundir"
+DEMORALIZE = "Desmoralizar"
+REGENERATE = "Regenerar"

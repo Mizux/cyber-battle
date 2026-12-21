@@ -43,3 +43,14 @@ SUMMON = "Summon"
 YACHIE_SAKI = "Yachie & Saki"
 YACHIE_YUUMA = "Yachie & Yuuma"
 SAKI_YUUMA = "Saki & Yuuma"
+
+# ==============================================================================
+# Status Effects
+# ==============================================================================
+[status_effects]
+BURN = "Burn"
+POISON = "Poison"
+PARALYZE = "Paralyze"
+CONFUSE = "Confuse"
+DEMORALIZE = "Demoralize"
+REGENERATE = "Regenerate"

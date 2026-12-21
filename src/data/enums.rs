@@ -61,6 +61,7 @@ pub enum StatusEffectType {
     #[default]
     None,
     Poison,
+    Burn,
     Sleep,
     Paralyze,
     Confuse,
@@ -71,9 +72,10 @@ pub enum StatusEffectType {
 }
 
 impl StatusEffectType {
-    pub const ALL: [StatusEffectType; 9] = [
+    pub const ALL: [StatusEffectType; 10] = [
         StatusEffectType::None,
         StatusEffectType::Poison,
+        StatusEffectType::Burn,
         StatusEffectType::Sleep,
         StatusEffectType::Paralyze,
         StatusEffectType::Confuse,
@@ -87,6 +89,7 @@ impl StatusEffectType {
         match self {
             StatusEffectType::None => "NONE",
             StatusEffectType::Poison => "POISON",
+            StatusEffectType::Burn => "BURN",
             StatusEffectType::Sleep => "SLEEP",
             StatusEffectType::Paralyze => "PARALYZE",
             StatusEffectType::Confuse => "CONFUSE",
@@ -98,7 +101,10 @@ impl StatusEffectType {
     }
 
     pub fn has_turn_delay(self) -> bool {
-        matches!(self, StatusEffectType::Poison | StatusEffectType::Regenerate)
+        matches!(
+            self,
+            StatusEffectType::Poison | StatusEffectType::Burn | StatusEffectType::Regenerate
+        )
     }
 }
 

@@ -32,6 +32,7 @@ pub struct GameAssets {
     pub drag_icon: Handle<Image>,
     pub clock_icon: Handle<Image>,
     pub letter_z_icon: Handle<Image>,
+    pub burn_icon: Handle<Image>,
     pub arrow_right: Handle<Image>,
 
     // Panels & borders
@@ -139,6 +140,7 @@ impl GameAssets {
             self.drag_icon.clone().untyped(),
             self.clock_icon.clone().untyped(),
             self.letter_z_icon.clone().untyped(),
+            self.burn_icon.clone().untyped(),
             self.arrow_right.clone().untyped(),
             self.red_panel.clone().untyped(),
             self.red_panel_border.clone().untyped(),
@@ -328,6 +330,7 @@ fn build_game_assets(
         drag_icon: asset_server.load("ui/drag.png"),
         clock_icon: asset_server.load("ui/clock.png"),
         letter_z_icon: asset_server.load("ui/letter_z.png"),
+        burn_icon: asset_server.load("ui/burn.png"),
         arrow_right: asset_server.load("ui/arrow_right.png"),
 
         red_panel: asset_server.load("ui/red_panel.png"),

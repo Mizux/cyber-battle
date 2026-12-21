@@ -7,6 +7,7 @@ use super::stats::Stats;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum StatusEffectId {
+    Burn,
     Demoralize,
     Paralyze,
     Poison,
@@ -26,6 +27,7 @@ pub enum StatusEffectIcon {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StatusParticleKind {
     None,
+    Burn,
     Poison,
     Paralyze,
     Regenerate,
@@ -105,6 +107,7 @@ impl StatusEffectDef {
 
 pub fn get_status_effect_def(id: StatusEffectId) -> &'static StatusEffectDef {
     match id {
+        StatusEffectId::Burn => &BURN,
         StatusEffectId::Demoralize => &DEMORALIZE,
         StatusEffectId::Paralyze => &PARALYZE,
         StatusEffectId::Poison => &POISON,
@@ -114,6 +117,18 @@ pub fn get_status_effect_def(id: StatusEffectId) -> &'static StatusEffectDef {
         StatusEffectId::DefenseBonus => &DEFENSE_BONUS,
     }
 }
+
+pub const BURN: StatusEffectDef = StatusEffectDef {
+    id: StatusEffectId::Burn,
+    status_effect_type: StatusEffectType::Burn,
+    duration_turns: 3,
+    icon: StatusEffectIcon::Texture("ui/burn.png"),
+    particles: StatusParticleKind::Burn,
+    modified_stat: StatsType::None,
+    modified_stat_percentage: 0.0,
+    modified_status_effect: StatusEffectType::None,
+    modified_status_effect_vulnerability: 0.0,
+};
 
 pub const DEMORALIZE: StatusEffectDef = StatusEffectDef {
     id: StatusEffectId::Demoralize,
@@ -235,7 +250,9 @@ pub struct ActiveStatusEffect {
 impl ActiveStatusEffect {
     pub fn new(id: StatusEffectId, inflicting_stats: &Stats, is_equipped: bool) -> Self {
         let base_damage = match id {
-            StatusEffectId::Poison => (inflicting_stats.spiritual_attack as f32 * 1.5) as i32,
+            StatusEffectId::Poison | StatusEffectId::Burn => {
+                (inflicting_stats.spiritual_attack as f32 * 1.5) as i32
+            }
             StatusEffectId::Regenerate => -((inflicting_stats.spiritual_attack as f32 * 1.5) as i32),
             _ => 0,
         };
@@ -304,7 +321,7 @@ impl ActiveStatusEffect {
 
     pub fn calculate_damage(&self, rng: &mut impl Rng) -> i32 {
         match self.id {
-            StatusEffectId::Poison | StatusEffectId::Regenerate => {
+            StatusEffectId::Poison | StatusEffectId::Burn | StatusEffectId::Regenerate => {
                 let factor: f32 = rng.random_range(0.9..=1.1);
                 (self.base_damage as f32 * factor) as i32
             }
