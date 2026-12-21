@@ -548,12 +548,12 @@ fn all_job_portrait_assets_exist() {
     assert_eq!(Direction::Left.next_clockwise(), Direction::Up);
 }
 
-#[test]
-fn headless_app_boots_and_runs_all_states_without_panic() {
-    use std::time::Duration;
-
+fn build_headless_test_app(
+    save_data: SaveData,
+    primary_window: Option<Window>,
+    manual_dt: Option<std::time::Duration>,
+) -> App {
     use bevy::app::TerminalCtrlCHandlerPlugin;
-    use bevy::asset::LoadState;
     use bevy::core_pipeline::CorePipelinePlugin;
     use bevy::gilrs::GilrsPlugin;
     use bevy::gizmos_render::GizmoRenderPlugin;
@@ -563,23 +563,23 @@ fn headless_app_boots_and_runs_all_states_without_panic() {
     use bevy::render::pipelined_rendering::PipelinedRenderingPlugin;
     use bevy::render::RenderPlugin;
     use bevy::sprite_render::SpriteRenderPlugin;
+    use bevy::time::TimeUpdateStrategy;
     use bevy::ui_render::UiRenderPlugin;
     use bevy::winit::WinitPlugin;
 
-    use crate::assets::{GameAssets, GameAssetsPlugin};
+    use crate::assets::GameAssetsPlugin;
     use crate::audio::AudioManagerPlugin;
     use crate::battle::BattlePlugin;
-    use crate::state::{AppState, NavigationContext, SceneTransitionPlugin};
+    use crate::state::{AppState, SceneTransitionPlugin};
     use crate::ui::GameUiPlugin;
 
-    let save_data = SaveData::default();
     let localization = Localization::new(save_data.locale);
 
     let mut app = App::new();
     app.add_plugins(
         DefaultPlugins
             .set(WindowPlugin {
-                primary_window: None,
+                primary_window,
                 exit_condition: bevy::window::ExitCondition::DontExit,
                 ..default()
             })
@@ -611,12 +611,747 @@ fn headless_app_boots_and_runs_all_states_without_panic() {
         BattlePlugin,
     ));
 
+    if let Some(dt) = manual_dt {
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(dt));
+    }
+
     app.finish();
     app.cleanup();
 
-    // Boot frame (triggers OnEnter(AppState::Title), Startup, and Update)
+    // Boot frames (triggers OnEnter(AppState::Title), Startup, and Update)
     app.update();
     app.update();
+
+    // Since RenderPlugin is disabled in headless tests, mirror `bevy_render`'s camera_system
+    // so `Camera::viewport_to_world_2d` / `world_to_viewport` work accurately from PrimaryWindow.
+    let window_info = app
+        .world_mut()
+        .query_filtered::<&Window, With<bevy::window::PrimaryWindow>>()
+        .single(app.world())
+        .ok()
+        .map(|w| {
+            (
+                UVec2::new(w.physical_width(), w.physical_height()),
+                w.scale_factor(),
+                Vec2::new(w.width(), w.height()),
+            )
+        });
+    if let Some((physical_size, scale_factor, logical_size)) = window_info {
+        use bevy::camera::RenderTargetInfo;
+
+        let mut cam_q = app
+            .world_mut()
+            .query_filtered::<(&mut Camera, &mut Projection), With<Camera2d>>();
+        if let Ok((mut camera, mut projection)) = cam_q.single_mut(app.world_mut()) {
+            camera.computed.target_info = Some(RenderTargetInfo {
+                physical_size,
+                scale_factor,
+            });
+            projection.update(logical_size.x, logical_size.y);
+            camera.computed.clip_from_view = projection.get_clip_from_view();
+        }
+    }
+
+    app
+}
+
+fn cell_viewport_pos(app: &mut App, cell: IVec2) -> Vec2 {
+    let mut cam_q = app
+        .world_mut()
+        .query_filtered::<(&Camera, &GlobalTransform), With<Camera2d>>();
+    let (camera, cam_tf) = cam_q
+        .single(app.world())
+        .expect("Camera2d should exist in headless battle test");
+    camera
+        .world_to_viewport(cam_tf, cell_to_world(cell).extend(0.0))
+        .expect("Camera viewport should be initialized from PrimaryWindow")
+}
+
+#[test]
+fn tutorial_swap_prompt_and_all_ui_keys_are_localized() {
+    use crate::battle::hud::TutorialSwapPromptText;
+    use crate::data::enums::{AreaOfEffect, StatsType, SupportPair};
+    use crate::state::{AppState, NavigationContext};
+
+    let mut loc = Localization::new(Locale::En);
+
+    // 1. Specifically verify the Tutorial Phase 4 swap prompt in both EN and ES.
+    assert!(loc.has_key(Locale::En, "TUTORIAL_SWAP_PROMPT"));
+    assert!(loc.has_key(Locale::Es, "TUTORIAL_SWAP_PROMPT"));
+    let en_prompt = loc.tr("TUTORIAL_SWAP_PROMPT");
+    assert_ne!(en_prompt, "TUTORIAL_SWAP_PROMPT");
+    assert!(
+        en_prompt.starts_with("All but one units have been disabled."),
+        "Unexpected EN tutorial prompt: {en_prompt:?}"
+    );
+    assert!(en_prompt.contains("line up your units for a pincer."));
+
+    loc.set_locale(Locale::Es);
+    let es_prompt = loc.tr("TUTORIAL_SWAP_PROMPT");
+    assert_ne!(es_prompt, "TUTORIAL_SWAP_PROMPT");
+    assert!(
+        es_prompt.starts_with("Se han deshabilitado todas las unidades, excepto una."),
+        "Unexpected ES tutorial prompt: {es_prompt:?}"
+    );
+
+    // 2. Verify every UI, HUD, chapter, job, skill, enum, and description key exists in EN & ES.
+    let mut required_keys: Vec<&'static str> = vec![
+        "START",
+        "CONTINUE",
+        "SETTINGS",
+        "CREDITS",
+        "QUIT",
+        "RETURN",
+        "RETURN_TO_MAIN_MENU",
+        "BATTLES",
+        "BATTLE",
+        "SQUAD",
+        "SQUAD_DESCRIPTION",
+        "ADD_UNIT",
+        "CHANGE",
+        "CHOOSE",
+        "REMOVE",
+        "SKIP",
+        "POST_BATTLE",
+        "CHOOSE_A_PAIR",
+        "DRAG_MODE",
+        "MUSIC_VOLUME",
+        "SOUND_EFFECTS",
+        "LANGUAGE",
+        "CLICK",
+        "HOLD",
+        "GIVE_UP",
+        "VICTORY",
+        "DEFEAT",
+        "TRY_AGAIN",
+        "TOTAL_DRAG_TIME",
+        "TURN_COUNT",
+        "SKILLS_TAB",
+        "STATUS_EFFECTS_TAB",
+        "NONE",
+        "TUTORIAL_SWAP_PROMPT",
+        "PRIMARY_WEAPON_DAMAGE_DESCRIPTION",
+        "HEAL_DESCRIPTION",
+        "MAX_HEAL_DESCRIPTION",
+        "SECONDARY_WEAPON_DAMAGE_DESCRIPTION",
+        "ABSORB_DESCRIPTION",
+        "STATUS_EFFECT_CHANCE_DESCRIPTION",
+        "STATUS_EFFECT_DESCRIPTION",
+        "TURNS_LEFT",
+        "STATUS_EFFECT_RESISTANCE",
+    ];
+    for ch in ChapterId::ALL {
+        required_keys.push(ch.title_key());
+    }
+    for job in [
+        JobId::EagleSpirit,
+        JobId::OtterSpirit,
+        JobId::Saki,
+        JobId::WolfSpirit,
+        JobId::Yachie,
+        JobId::Yuuma,
+        JobId::Dracorin,
+        JobId::HaniwaOrbling,
+        JobId::TrainingBoss,
+        JobId::TrainingOrbling,
+    ] {
+        required_keys.push(get_job_def(job).job_name);
+    }
+    for skill in [
+        SkillId::Antidote,
+        SkillId::Chomp,
+        SkillId::CircleSlash,
+        SkillId::Escape,
+        SkillId::Heal,
+        SkillId::HealChain,
+        SkillId::HealingAura,
+        SkillId::Morale,
+        SkillId::PassiveAttackBuff,
+        SkillId::PoisonedDagger,
+        SkillId::Punch,
+        SkillId::PushingSlash,
+        SkillId::QuickShot,
+        SkillId::Regenerate,
+        SkillId::Shoot,
+        SkillId::Sleep,
+        SkillId::Summon,
+        SkillId::SweepRow,
+        SkillId::TailSweep,
+        SkillId::VerticalStab,
+        SkillId::WideBite,
+    ] {
+        required_keys.push(get_skill_def(skill).skill_name);
+    }
+    for w in [WeaponType::Sword, WeaponType::Gun, WeaponType::Spear, WeaponType::Staff] {
+        required_keys.push(w.localization_key());
+    }
+    for aoe in [
+        AreaOfEffect::None,
+        AreaOfEffect::Equip,
+        AreaOfEffect::Pincer,
+        AreaOfEffect::AreaX,
+        AreaOfEffect::CrossX,
+        AreaOfEffect::SelfOnly,
+        AreaOfEffect::HorizontalX,
+        AreaOfEffect::VerticalX,
+        AreaOfEffect::RowsX,
+        AreaOfEffect::ColumnsX,
+        AreaOfEffect::Chain,
+        AreaOfEffect::All,
+        AreaOfEffect::Remote,
+        AreaOfEffect::Random,
+    ] {
+        required_keys.push(aoe.localization_key());
+    }
+    for stat in [
+        StatsType::None,
+        StatsType::Attack,
+        StatsType::Defense,
+        StatsType::SpiritualAttack,
+        StatsType::SpiritualDefense,
+        StatsType::SkillActivationRateModifier,
+        StatsType::StatusEffectVulnerability,
+    ] {
+        required_keys.push(stat.localization_key());
+    }
+    for st in StatusEffectType::ALL {
+        required_keys.push(st.as_key());
+    }
+    for pair in SupportPair::ALL {
+        required_keys.push(pair.key());
+    }
+
+    for key in required_keys {
+        assert!(
+            loc.has_key(Locale::En, key),
+            "Missing EN localization key: {key}"
+        );
+        assert!(
+            loc.has_key(Locale::Es, key),
+            "Missing ES localization key: {key}"
+        );
+    }
+
+    // 3. Verify spawned Tutorial HUD renders the translated swap prompt text, never the raw key.
+    let mut app = build_headless_test_app(SaveData::default(), None, None);
+    app.world_mut()
+        .resource_mut::<NavigationContext>()
+        .selected_chapter = ChapterId::Tutorial;
+    app.world_mut()
+        .resource_mut::<NextState<AppState>>()
+        .set(AppState::Battle);
+    for _ in 0..3 {
+        app.update();
+    }
+
+    let mut q = app
+        .world_mut()
+        .query_filtered::<&Text, With<TutorialSwapPromptText>>();
+    let prompt_text = q
+        .single(app.world())
+        .expect("TutorialSwapPromptText entity should be spawned in battle HUD");
+    assert_ne!(prompt_text.0, "TUTORIAL_SWAP_PROMPT");
+    assert!(prompt_text.0.contains("All but one units have been disabled."));
+}
+
+#[test]
+fn touch_input_drags_swaps_and_releases_player_unit_on_mobile_viewport() {
+    use std::time::Duration;
+
+    use bevy::input::touch::{TouchInput, TouchPhase};
+    use bevy::window::{PrimaryWindow, WindowResolution};
+
+    use crate::battle::state::{BattlePhase, BattleState};
+    use crate::data::enums::DragMode;
+    use crate::state::{AppState, NavigationContext};
+
+    // Simulate a realistic mobile viewport (390x520 logical CSS px @ 3x DPR = 1170x1560 physical)
+    // with the default Click drag mode.
+    let mobile_window = Window {
+        resolution: WindowResolution::new(1170, 1560).with_scale_factor_override(3.0),
+        ..default()
+    };
+    let mut save_data = SaveData::default();
+    assert_eq!(save_data.drag_mode, DragMode::Click);
+    save_data.drag_mode = DragMode::Click;
+
+    let mut app = build_headless_test_app(
+        save_data,
+        Some(mobile_window),
+        Some(Duration::from_millis(16)),
+    );
+
+    app.world_mut()
+        .resource_mut::<NavigationContext>()
+        .selected_chapter = ChapterId::GreavesOfClay;
+    app.world_mut()
+        .resource_mut::<NextState<AppState>>()
+        .set(AppState::Battle);
+    for _ in 0..3 {
+        app.update();
+    }
+
+    // Enter PlayerIdle directly after battle initialization.
+    let (p0_id, p0_start, p1_id, p1_start) = {
+        let mut battle = app.world_mut().resource_mut::<BattleState>();
+        battle.phase = BattlePhase::PlayerIdle;
+        let p0 = battle.player_unit_ids[0]; // GreavesOfClay spawn (2, 4)
+        let p1 = battle.player_unit_ids[1]; // GreavesOfClay spawn (3, 4)
+        (p0, battle.units[&p0].cell, p1, battle.units[&p1].cell)
+    };
+    assert_eq!(p0_start, IVec2::new(2, 4));
+    assert_eq!(p1_start, IVec2::new(3, 4));
+
+    let window_entity = app
+        .world_mut()
+        .query_filtered::<Entity, With<PrimaryWindow>>()
+        .single(app.world())
+        .expect("PrimaryWindow should exist");
+
+    // Verify cursor_position is None (exact mobile touchscreen condition).
+    assert!(
+        app.world()
+            .entity(window_entity)
+            .get::<Window>()
+            .unwrap()
+            .cursor_position()
+            .is_none()
+    );
+
+    let start_pos = cell_viewport_pos(&mut app, p0_start);
+    let target_pos = cell_viewport_pos(&mut app, p1_start);
+
+    // 1. Touch down on player unit 0 -> picks up unit with active_touch = Some(1).
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Started,
+        position: start_pos,
+        window: window_entity,
+        force: None,
+        id: 1,
+    });
+    app.update();
+
+    {
+        let battle = app.world().resource::<BattleState>();
+        match battle.phase {
+            BattlePhase::PlayerDragging {
+                unit, active_touch, ..
+            } => {
+                assert_eq!(unit, p0_id);
+                assert_eq!(active_touch, Some(1));
+            }
+            ref other => panic!("Expected PlayerDragging after TouchPhase::Started, got {other:?}"),
+        }
+    }
+
+    // 2. Stray second finger touches elsewhere and releases -> must NOT cancel finger 1's drag.
+    let stray_pos = cell_viewport_pos(&mut app, IVec2::new(0, 7));
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Started,
+        position: stray_pos,
+        window: window_entity,
+        force: None,
+        id: 2,
+    });
+    app.update();
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Ended,
+        position: stray_pos,
+        window: window_entity,
+        force: None,
+        id: 2,
+    });
+    app.update();
+
+    assert!(matches!(
+        app.world().resource::<BattleState>().phase,
+        BattlePhase::PlayerDragging {
+            unit,
+            active_touch: Some(1),
+            ..
+        } if unit == p0_id
+    ));
+
+    // 3. Drag finger 1 over to ally unit 1's cell across several frames -> swaps cells!
+    for step in 1..=10 {
+        let t = step as f32 / 10.0;
+        let pos = start_pos.lerp(target_pos, t);
+        app.world_mut().write_message(TouchInput {
+            phase: TouchPhase::Moved,
+            position: pos,
+            window: window_entity,
+            force: None,
+            id: 1,
+        });
+        app.update();
+    }
+
+    {
+        let battle = app.world().resource::<BattleState>();
+        assert_eq!(
+            battle.units[&p0_id].cell, p1_start,
+            "Dragged unit should have moved to ally's cell via touch drag"
+        );
+        assert_eq!(
+            battle.units[&p1_id].cell, p0_start,
+            "Ally unit should have swapped into dragged unit's previous cell"
+        );
+        assert_eq!(battle.grid.unit_at(p1_start), Some(p0_id));
+        assert_eq!(battle.grid.unit_at(p0_start), Some(p1_id));
+    }
+
+    // 4. Lift finger 1 -> releases immediately even though DragMode is Click!
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Ended,
+        position: target_pos,
+        window: window_entity,
+        force: None,
+        id: 1,
+    });
+    app.update();
+
+    {
+        let battle = app.world().resource::<BattleState>();
+        match battle.phase {
+            BattlePhase::PlayerSnapping {
+                unit,
+                has_exited_cell,
+                ..
+            } => {
+                assert_eq!(unit, p0_id);
+                assert!(has_exited_cell);
+            }
+            ref other => panic!("Expected PlayerSnapping after TouchPhase::Ended, got {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn touch_input_cancel_long_press_and_enemy_double_tap() {
+    use std::time::Duration;
+
+    use bevy::input::touch::{TouchInput, TouchPhase};
+    use bevy::window::{PrimaryWindow, WindowResolution};
+
+    use crate::battle::state::{BattlePhase, BattleState};
+    use crate::state::{AppState, NavigationContext};
+
+    let window = Window {
+        resolution: WindowResolution::new(720, 960),
+        ..default()
+    };
+    let mut app = build_headless_test_app(
+        SaveData::default(),
+        Some(window),
+        Some(Duration::from_millis(100)),
+    );
+
+    app.world_mut()
+        .resource_mut::<NavigationContext>()
+        .selected_chapter = ChapterId::Tutorial;
+    app.world_mut()
+        .resource_mut::<NextState<AppState>>()
+        .set(AppState::Battle);
+    for _ in 0..3 {
+        app.update();
+    }
+
+    let (p0_id, p0_cell, e0_id, e0_cell) = {
+        let mut battle = app.world_mut().resource_mut::<BattleState>();
+        battle.phase = BattlePhase::PlayerIdle;
+        let p0 = battle.player_unit_ids[0];
+        let e0 = battle.current_wave_enemy_ids[0];
+        (p0, battle.units[&p0].cell, e0, battle.units[&e0].cell)
+    };
+
+    let window_entity = app
+        .world_mut()
+        .query_filtered::<Entity, With<PrimaryWindow>>()
+        .single(app.world())
+        .expect("PrimaryWindow should exist");
+    let p0_pos = cell_viewport_pos(&mut app, p0_cell);
+    let e0_pos = cell_viewport_pos(&mut app, e0_cell);
+
+    // 1. TouchPhase::Canceled releases drag cleanly.
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Started,
+        position: p0_pos,
+        window: window_entity,
+        force: None,
+        id: 10,
+    });
+    app.update();
+    assert!(matches!(
+        app.world().resource::<BattleState>().phase,
+        BattlePhase::PlayerDragging { active_touch: Some(10), .. }
+    ));
+
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Canceled,
+        position: p0_pos,
+        window: window_entity,
+        force: None,
+        id: 10,
+    });
+    // PlayerSnapping -> DeadCheck -> PlayerTurnStart { same_cell: true } -> PlayerIdle
+    for _ in 0..3 {
+        app.update();
+    }
+    assert!(
+        matches!(
+            app.world().resource::<BattleState>().phase,
+            BattlePhase::PlayerIdle
+        ),
+        "TouchPhase::Canceled should cleanly release the unit back to PlayerIdle without ending the turn, got {:?}",
+        app.world().resource::<BattleState>().phase
+    );
+
+    // Return to PlayerIdle and clear last_click_unit before long-press test.
+    {
+        let mut battle = app.world_mut().resource_mut::<BattleState>();
+        battle.phase = BattlePhase::PlayerIdle;
+        battle.last_click_unit = None;
+    }
+
+    // 2. Holding touch inside starting cell for >= LONG_PRESS_SECONDS (0.5s) opens unit inspect.
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Started,
+        position: p0_pos,
+        window: window_entity,
+        force: None,
+        id: 11,
+    });
+    for _ in 0..7 {
+        app.update();
+    }
+    assert_eq!(
+        app.world().resource::<BattleState>().inspecting_unit,
+        Some(p0_id),
+        "Long-pressing a player unit on touch should open unit inspect"
+    );
+
+    // Lift finger & close inspect.
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Ended,
+        position: p0_pos,
+        window: window_entity,
+        force: None,
+        id: 11,
+    });
+    {
+        let mut battle = app.world_mut().resource_mut::<BattleState>();
+        battle.inspecting_unit = None;
+        battle.phase = BattlePhase::PlayerIdle;
+        battle.last_click_unit = None;
+    }
+    app.update();
+
+    // 3. Double-tapping an enemy unit within DOUBLE_CLICK_SECONDS (0.35s) opens enemy inspect.
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Started,
+        position: e0_pos,
+        window: window_entity,
+        force: None,
+        id: 12,
+    });
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Ended,
+        position: e0_pos,
+        window: window_entity,
+        force: None,
+        id: 12,
+    });
+    app.update();
+    assert_eq!(app.world().resource::<BattleState>().inspecting_unit, None);
+
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Started,
+        position: e0_pos,
+        window: window_entity,
+        force: None,
+        id: 13,
+    });
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Ended,
+        position: e0_pos,
+        window: window_entity,
+        force: None,
+        id: 13,
+    });
+    app.update();
+    assert_eq!(
+        app.world().resource::<BattleState>().inspecting_unit,
+        Some(e0_id),
+        "Double-tapping an enemy unit on touch should open unit inspect"
+    );
+}
+
+#[test]
+fn mouse_click_and_hold_drag_modes_still_work() {
+    use std::time::Duration;
+
+    use bevy::input::mouse::MouseButtonInput;
+    use bevy::input::ButtonState;
+    use bevy::window::{PrimaryWindow, WindowResolution};
+
+    use crate::battle::state::{BattlePhase, BattleState};
+    use crate::data::enums::DragMode;
+    use crate::state::{AppState, NavigationContext};
+
+    let window = Window {
+        resolution: WindowResolution::new(720, 960),
+        ..default()
+    };
+    let mut app = build_headless_test_app(
+        SaveData::default(),
+        Some(window),
+        Some(Duration::from_millis(16)),
+    );
+
+    app.world_mut()
+        .resource_mut::<NavigationContext>()
+        .selected_chapter = ChapterId::Tutorial;
+    app.world_mut()
+        .resource_mut::<NextState<AppState>>()
+        .set(AppState::Battle);
+    for _ in 0..3 {
+        app.update();
+    }
+
+    let (p0_id, p0_cell) = {
+        let mut battle = app.world_mut().resource_mut::<BattleState>();
+        battle.phase = BattlePhase::PlayerIdle;
+        battle.drag_mode = DragMode::Click;
+        let p0 = battle.player_unit_ids[0]; // (2, 5)
+        (p0, battle.units[&p0].cell)
+    };
+    let next_cell = IVec2::new(p0_cell.x, p0_cell.y - 1); // (2, 4)
+
+    let window_entity = app
+        .world_mut()
+        .query_filtered::<Entity, With<PrimaryWindow>>()
+        .single(app.world())
+        .expect("PrimaryWindow should exist");
+    let start_pos = cell_viewport_pos(&mut app, p0_cell);
+    let next_pos = cell_viewport_pos(&mut app, next_cell);
+
+    let set_cursor = |app: &mut App, pos: Vec2| {
+        let mut wq = app
+            .world_mut()
+            .query_filtered::<&mut Window, With<PrimaryWindow>>();
+        wq.single_mut(app.world_mut())
+            .expect("PrimaryWindow should exist")
+            .set_cursor_position(Some(pos));
+    };
+
+    // Click mode: click to pick up, release button while moving cursor, click again to drop.
+    set_cursor(&mut app, start_pos);
+    app.world_mut().write_message(MouseButtonInput {
+        button: MouseButton::Left,
+        state: ButtonState::Pressed,
+        window: window_entity,
+    });
+    app.update();
+    assert!(matches!(
+        app.world().resource::<BattleState>().phase,
+        BattlePhase::PlayerDragging {
+            unit,
+            active_touch: None,
+            ..
+        } if unit == p0_id
+    ));
+
+    app.world_mut().write_message(MouseButtonInput {
+        button: MouseButton::Left,
+        state: ButtonState::Released,
+        window: window_entity,
+    });
+    app.update();
+
+    for step in 1..=10 {
+        set_cursor(&mut app, start_pos.lerp(next_pos, step as f32 / 10.0));
+        app.update();
+    }
+    assert_eq!(app.world().resource::<BattleState>().units[&p0_id].cell, next_cell);
+
+    // Second click drops the unit in Click mode.
+    app.world_mut().write_message(MouseButtonInput {
+        button: MouseButton::Left,
+        state: ButtonState::Pressed,
+        window: window_entity,
+    });
+    app.update();
+    assert!(matches!(
+        app.world().resource::<BattleState>().phase,
+        BattlePhase::PlayerSnapping {
+            unit,
+            has_exited_cell: true,
+            ..
+        } if unit == p0_id
+    ));
+
+    app.world_mut().write_message(MouseButtonInput {
+        button: MouseButton::Left,
+        state: ButtonState::Released,
+        window: window_entity,
+    });
+    app.update();
+
+    // Hold mode: press and hold to drag back to p0_cell, release mouse button to drop.
+    {
+        let mut battle = app.world_mut().resource_mut::<BattleState>();
+        battle.phase = BattlePhase::PlayerIdle;
+        battle.drag_mode = DragMode::Hold;
+        battle.last_click_unit = None;
+    }
+    set_cursor(&mut app, next_pos);
+    app.world_mut().write_message(MouseButtonInput {
+        button: MouseButton::Left,
+        state: ButtonState::Pressed,
+        window: window_entity,
+    });
+    app.update();
+    assert!(matches!(
+        app.world().resource::<BattleState>().phase,
+        BattlePhase::PlayerDragging {
+            unit,
+            active_touch: None,
+            ..
+        } if unit == p0_id
+    ));
+
+    for step in 1..=10 {
+        set_cursor(&mut app, next_pos.lerp(start_pos, step as f32 / 10.0));
+        app.update();
+    }
+    assert_eq!(app.world().resource::<BattleState>().units[&p0_id].cell, p0_cell);
+
+    app.world_mut().write_message(MouseButtonInput {
+        button: MouseButton::Left,
+        state: ButtonState::Released,
+        window: window_entity,
+    });
+    app.update();
+    assert!(matches!(
+        app.world().resource::<BattleState>().phase,
+        BattlePhase::PlayerSnapping {
+            unit,
+            has_exited_cell: true,
+            ..
+        } if unit == p0_id
+    ));
+}
+
+#[test]
+fn headless_app_boots_and_runs_all_states_without_panic() {
+    use std::time::Duration;
+
+    use bevy::asset::LoadState;
+
+    use crate::assets::GameAssets;
+    use crate::state::{AppState, NavigationContext};
+
+    let mut app = build_headless_test_app(SaveData::default(), None, None);
 
     // Exercise every AppState transition (including both chapters) and run multiple Update ticks!
     for target in [

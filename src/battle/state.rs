@@ -106,6 +106,8 @@ pub enum BattlePhase {
         drag_time_left: f32,
         long_press_timer: f32,
         velocity: Vec2,
+        /// `Some(touch_id)` when dragging via touchscreen, `None` when dragging via mouse.
+        active_touch: Option<u64>,
     },
     PlayerSnapping {
         unit: UnitId,

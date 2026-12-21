@@ -234,6 +234,7 @@ fn update_script_cutscene(
     time: Res<Time>,
     assets: Res<GameAssets>,
     mouse: Res<ButtonInput<MouseButton>>,
+    touches: Res<Touches>,
     keys: Res<ButtonInput<KeyCode>>,
     mut state: ResMut<ScriptCutsceneState>,
     mut transition: ResMut<SceneTransition>,
@@ -271,8 +272,9 @@ fn update_script_cutscene(
         state.dirty = true;
     }
 
-    let advance_pressed =
-        keys.just_released(KeyCode::Space) || mouse.just_released(MouseButton::Left);
+    let advance_pressed = keys.just_released(KeyCode::Space)
+        || mouse.just_released(MouseButton::Left)
+        || touches.any_just_released();
     if advance_pressed {
         state.dirty = true;
         if state.visible_chars < total_chars {
@@ -471,6 +473,7 @@ fn update_dialogue_cutscene(
     assets: Res<GameAssets>,
     loc: Res<Localization>,
     mouse: Res<ButtonInput<MouseButton>>,
+    touches: Res<Touches>,
     keys: Res<ButtonInput<KeyCode>>,
     mut state: ResMut<DialogueCutsceneState>,
     mut transition: ResMut<SceneTransition>,
@@ -505,8 +508,9 @@ fn update_dialogue_cutscene(
         state.dirty = true;
     }
 
-    let advance_pressed =
-        keys.just_released(KeyCode::Space) || mouse.just_released(MouseButton::Left);
+    let advance_pressed = keys.just_released(KeyCode::Space)
+        || mouse.just_released(MouseButton::Left)
+        || touches.any_just_released();
     if advance_pressed {
         state.dirty = true;
         if state.visible_chars < total_chars {

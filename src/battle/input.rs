@@ -14,13 +14,14 @@ use super::logic::{find_chain_preview_endpoints, find_possible_chained_units};
 use super::state::*;
 use super::vfx::UnitVisualAnim;
 
-/// Handles player unit hover, selection, dragging (Click & Hold modes), swapping, and unit inspection.
+/// Handles player unit hover, selection, dragging (mouse Click/Hold & touchscreen), swapping, and unit inspection.
 #[allow(clippy::too_many_arguments)]
 pub fn handle_battle_input(
     mut commands: Commands,
     time: Res<Time>,
     assets: Res<GameAssets>,
     mouse: Res<ButtonInput<MouseButton>>,
+    touches: Res<Touches>,
     keys: Res<ButtonInput<KeyCode>>,
     window_q: Query<&Window, With<PrimaryWindow>>,
     camera_q: Query<(&Camera, &GlobalTransform), With<Camera2d>>,
@@ -41,25 +42,35 @@ pub fn handle_battle_input(
         return;
     }
 
-    let Ok(window) = window_q.single() else {
-        return;
-    };
     let Ok((camera, cam_tf)) = camera_q.single() else {
         return;
     };
 
-    let cursor_world = window
-        .cursor_position()
+    let cursor_world = window_q
+        .single()
+        .ok()
+        .and_then(|window| window.cursor_position())
         .and_then(|pos| camera.viewport_to_world_2d(cam_tf, pos).ok());
 
-    let cursor_cell = cursor_world.and_then(world_to_cell_checked);
-    let hovered_unit = cursor_cell.and_then(|c| battle.grid.unit_at(c));
+    let mouse_hovered_unit = cursor_world
+        .and_then(world_to_cell_checked)
+        .and_then(|c| battle.grid.unit_at(c));
+
+    let pointer_world = cursor_world.or_else(|| {
+        touches
+            .first_pressed_position()
+            .and_then(|pos| camera.viewport_to_world_2d(cam_tf, pos).ok())
+    });
+
+    let hovered_unit = pointer_world
+        .and_then(world_to_cell_checked)
+        .and_then(|c| battle.grid.unit_at(c));
     battle.hovered_unit = hovered_unit;
 
     // Right-click on any alive unit opens unit inspection cleanly as a bonus shortcut
     if mouse.just_pressed(MouseButton::Right)
         && matches!(battle.phase, BattlePhase::PlayerIdle)
-        && let Some(uid) = hovered_unit
+        && let Some(uid) = mouse_hovered_unit
         && battle.units.get(&uid).is_some_and(|u| u.is_alive())
     {
         open_unit_inspect(&mut battle, &assets, &mut sfx_writer, uid);
@@ -71,10 +82,26 @@ pub fn handle_battle_input(
 
     match battle.phase.clone() {
         BattlePhase::PlayerIdle => {
-            if !mouse.just_pressed(MouseButton::Left) {
-                return;
-            }
-            let Some(uid) = hovered_unit else {
+            let touch_pickup = touches.iter_just_pressed().find_map(|touch| {
+                let world = camera.viewport_to_world_2d(cam_tf, touch.position()).ok()?;
+                let cell = world_to_cell_checked(world)?;
+                let uid = battle.grid.unit_at(cell)?;
+                battle
+                    .units
+                    .get(&uid)
+                    .is_some_and(|u| u.is_alive())
+                    .then_some((uid, Some(touch.id())))
+            });
+
+            let pickup_input = touch_pickup.or_else(|| {
+                mouse
+                    .just_pressed(MouseButton::Left)
+                    .then_some(mouse_hovered_unit)
+                    .flatten()
+                    .map(|uid| (uid, None))
+            });
+
+            let Some((uid, active_touch)) = pickup_input else {
                 return;
             };
             let Some(unit) = battle.units.get(&uid).cloned() else {
@@ -84,8 +111,10 @@ pub fn handle_battle_input(
                 return;
             }
 
-            // Double-click detection (in Click mode opens ViewUnitMenu for both players & enemies!)
-            if battle.drag_mode == DragMode::Click {
+            let is_touch = active_touch.is_some();
+
+            // Double-click / double-tap detection (in Click mode or on touch opens ViewUnitMenu for both players & enemies!)
+            if is_touch || battle.drag_mode == DragMode::Click {
                 if let Some((prev_id, prev_t)) = battle.last_click_unit
                     && prev_id == uid
                     && (now - prev_t) <= DOUBLE_CLICK_SECONDS
@@ -97,9 +126,9 @@ pub fn handle_battle_input(
                 battle.last_click_unit = Some((uid, now));
             }
 
-            // Enemies cannot be dragged; in Hold mode clicking/holding them can inspect via double-click too
+            // Enemies cannot be dragged; in Hold mode clicking them can inspect via double-click too
             if unit.faction != Faction::Player {
-                if battle.drag_mode == DragMode::Hold {
+                if !is_touch && battle.drag_mode == DragMode::Hold {
                     if let Some((prev_id, prev_t)) = battle.last_click_unit
                         && prev_id == uid
                         && (now - prev_t) <= DOUBLE_CLICK_SECONDS
@@ -114,6 +143,13 @@ pub fn handle_battle_input(
             }
 
             if !unit.can_act() || unit.selection_disabled_by_tutorial {
+                return;
+            }
+
+            // If a touch started and already ended/canceled within the same frame, treat it as a tap only.
+            if let Some(touch_id) = active_touch
+                && touches.get_pressed(touch_id).is_none()
+            {
                 return;
             }
 
@@ -138,6 +174,7 @@ pub fn handle_battle_input(
                 drag_time_left: DRAG_TIMER_SECONDS,
                 long_press_timer: 0.0,
                 velocity: Vec2::ZERO,
+                active_touch,
             };
         }
 
@@ -149,48 +186,79 @@ pub fn handle_battle_input(
             mut drag_time_left,
             mut long_press_timer,
             mut velocity,
+            active_touch,
         } => {
-            // Check release conditions
-            let click_release = battle.drag_mode == DragMode::Click
-                && (mouse.just_pressed(MouseButton::Left)
-                    || keys.just_just_released_accept(&keys));
-            let hold_release =
-                battle.drag_mode == DragMode::Hold && !mouse.pressed(MouseButton::Left);
+            let drag_target_world = match active_touch {
+                Some(touch_id) => {
+                    let Some(touch) = touches.get_pressed(touch_id) else {
+                        release_dragged_unit(
+                            &mut battle,
+                            unit,
+                            has_exited_cell,
+                            drag_timer_started,
+                            drag_time_left,
+                        );
+                        return;
+                    };
 
-            // Double-click in Click mode while picked up without moving inspects the unit
-            if battle.drag_mode == DragMode::Click
-                && mouse.just_pressed(MouseButton::Left)
-                && !has_exited_cell
-                && let Some((prev_id, prev_t)) = battle.last_click_unit
-                && prev_id == unit
-                && (now - prev_t) <= DOUBLE_CLICK_SECONDS
-            {
-                battle.last_click_unit = None;
-                release_dragged_unit(&mut battle, unit, false, false, drag_time_left);
-                open_unit_inspect(&mut battle, &assets, &mut sfx_writer, unit);
-                return;
-            }
+                    // Long-press on touchscreen while still in starting cell inspects the unit
+                    if !has_exited_cell {
+                        long_press_timer += dt;
+                        if long_press_timer >= LONG_PRESS_SECONDS {
+                            release_dragged_unit(&mut battle, unit, false, false, drag_time_left);
+                            open_unit_inspect(&mut battle, &assets, &mut sfx_writer, unit);
+                            return;
+                        }
+                    }
 
-            // Long-press in Hold mode while still in starting cell inspects the unit
-            if battle.drag_mode == DragMode::Hold && !has_exited_cell {
-                long_press_timer += dt;
-                if long_press_timer >= LONG_PRESS_SECONDS {
-                    release_dragged_unit(&mut battle, unit, false, false, drag_time_left);
-                    open_unit_inspect(&mut battle, &assets, &mut sfx_writer, unit);
-                    return;
+                    camera.viewport_to_world_2d(cam_tf, touch.position()).ok()
                 }
-            }
+                None => {
+                    // Check release conditions (mouse)
+                    let click_release = battle.drag_mode == DragMode::Click
+                        && (mouse.just_pressed(MouseButton::Left)
+                            || keys.just_released_accept());
+                    let hold_release =
+                        battle.drag_mode == DragMode::Hold && !mouse.pressed(MouseButton::Left);
 
-            if click_release || hold_release {
-                release_dragged_unit(
-                    &mut battle,
-                    unit,
-                    has_exited_cell,
-                    drag_timer_started,
-                    drag_time_left,
-                );
-                return;
-            }
+                    // Double-click in Click mode while picked up without moving inspects the unit
+                    if battle.drag_mode == DragMode::Click
+                        && mouse.just_pressed(MouseButton::Left)
+                        && !has_exited_cell
+                        && let Some((prev_id, prev_t)) = battle.last_click_unit
+                        && prev_id == unit
+                        && (now - prev_t) <= DOUBLE_CLICK_SECONDS
+                    {
+                        battle.last_click_unit = None;
+                        release_dragged_unit(&mut battle, unit, false, false, drag_time_left);
+                        open_unit_inspect(&mut battle, &assets, &mut sfx_writer, unit);
+                        return;
+                    }
+
+                    // Long-press in Hold mode while still in starting cell inspects the unit
+                    if battle.drag_mode == DragMode::Hold && !has_exited_cell {
+                        long_press_timer += dt;
+                        if long_press_timer >= LONG_PRESS_SECONDS {
+                            release_dragged_unit(&mut battle, unit, false, false, drag_time_left);
+                            open_unit_inspect(&mut battle, &assets, &mut sfx_writer, unit);
+                            return;
+                        }
+                    }
+
+                    if click_release || hold_release {
+                        release_dragged_unit(
+                            &mut battle,
+                            unit,
+                            has_exited_cell,
+                            drag_timer_started,
+                            drag_time_left,
+                        );
+                        return;
+                    }
+
+                    cursor_world
+                }
+            };
 
             // Advance 4-second drag timer once unit exits starting cell
             if drag_timer_started {
@@ -202,9 +270,9 @@ pub fn handle_battle_input(
                 }
             }
 
-            // Move unit smoothly towards mouse cursor with collision sliding against bounds & enemies
-            if let Some(world_mouse) = cursor_world {
-                let target_local = world_to_board_local(world_mouse);
+            // Move unit smoothly towards active pointer (mouse cursor or finger touch) with collision sliding
+            if let Some(world_pointer) = drag_target_world {
+                let target_local = world_to_board_local(world_pointer);
                 let current_pos = battle
                     .units
                     .get(&unit)
@@ -262,6 +330,7 @@ pub fn handle_battle_input(
 
                         if step_ok && step_cell != current_cell {
                             has_exited_cell = true;
+                            battle.last_click_unit = None;
                             if !drag_timer_started {
                                 drag_timer_started = true;
                             }
@@ -355,6 +424,7 @@ pub fn handle_battle_input(
                 drag_time_left,
                 long_press_timer,
                 velocity,
+                active_touch,
             };
         }
 
@@ -363,12 +433,12 @@ pub fn handle_battle_input(
 }
 
 trait AcceptKeyExt {
-    fn just_just_released_accept(&self, keys: &ButtonInput<KeyCode>) -> bool;
+    fn just_released_accept(&self) -> bool;
 }
 
 impl AcceptKeyExt for ButtonInput<KeyCode> {
-    fn just_just_released_accept(&self, keys: &ButtonInput<KeyCode>) -> bool {
-        keys.just_released(KeyCode::Space) || keys.just_released(KeyCode::Enter)
+    fn just_released_accept(&self) -> bool {
+        self.just_released(KeyCode::Space) || self.just_released(KeyCode::Enter)
     }
 }
 
