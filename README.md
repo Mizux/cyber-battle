@@ -1,6 +1,6 @@
-# Genso Battle
+# Cyber Battle
 
-Touhou Project fangame with Terra Battle-inspired mechanics built with Rust and [Bevy](https://bevyengine.org/) (ported from the original Godot 3.5.1 release, [available on itch.io](https://illusorybread.itch.io/genso-battle)).
+Fangame project with Terra Battle-inspired mechanics built with Rust and [Bevy](https://bevyengine.org/) (ported from the original Godot 3.5.1 release, [available on itch.io](https://illusorybread.itch.io/genso-battle)).
 
 ## Running
 
@@ -21,8 +21,8 @@ Install the WASM target and `wasm-bindgen-cli` (matching the `wasm-bindgen` vers
 ```bash
 rustup target add wasm32-unknown-unknown
 cargo build --profile wasm-release --target wasm32-unknown-unknown
-wasm-bindgen --out-dir dist --out-name genso-battle --target web --no-typescript \
-  target/wasm32-unknown-unknown/wasm-release/genso-battle.wasm
+wasm-bindgen --out-dir dist --out-name cyber-battle --target web --no-typescript \
+  target/wasm32-unknown-unknown/wasm-release/cyber-battle.wasm
 cp web/index.html icon.png dist/
 cp -r assets dist/assets
 ```

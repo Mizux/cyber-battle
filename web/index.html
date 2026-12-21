@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>Genso Battle</title>
+    <title>Cyber Battle</title>
     <link rel="icon" type="image/png" sizes="256x256" href="./icon.png" />
     <link rel="apple-touch-icon" href="./icon.png" />
     <style>
@@ -83,7 +83,7 @@
     <div id="game-container">
       <div id="loading">
         <div class="spinner" id="spinner"></div>
-        <div id="status">Loading Genso Battle...</div>
+        <div id="status">Loading Cyber Battle...</div>
         <div id="error-msg"></div>
       </div>
       <canvas id="bevy"></canvas>
@@ -121,7 +121,7 @@
     </script>
 
     <script type="module">
-      import init from "./genso-battle.js";
+      import init from "./cyber-battle.js";
 
       const loading = document.getElementById("loading");
       const status = document.getElementById("status");
@@ -143,7 +143,7 @@
             return;
           }
           spinner.style.display = "none";
-          status.textContent = "Failed to start Genso Battle";
+          status.textContent = "Failed to start Cyber Battle";
           errorMsg.textContent = msg;
           console.error(err);
         });

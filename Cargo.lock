@@ -2375,6 +2375,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
 
 [[package]]
+name = "cyber-battle"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "getrandom 0.3.4",
+ "getrandom 0.4.4",
+ "rand 0.9.5",
+ "serde",
+ "serde_json",
+ "toml 0.8.23",
+ "web-sys",
+]
+
+[[package]]
 name = "dasp_sample"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2761,20 +2775,6 @@ dependencies = [
  "futures-task",
  "pin-project-lite",
  "slab",
-]
-
-[[package]]
-name = "genso-battle"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "getrandom 0.3.4",
- "getrandom 0.4.4",
- "rand 0.9.5",
- "serde",
- "serde_json",
- "toml 0.8.23",
- "web-sys",
 ]
 
 [[package]]

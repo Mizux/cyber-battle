@@ -1,8 +1,8 @@
 [package]
-name = "genso-battle"
+name = "cyber-battle"
 version = "0.1.0"
-edition = "2024"
-description = "Bevy 0.20 port of Genso Battle (Touhou Project fangame with Terra Battle-inspired mechanics)"
+edition = "2026"
+description = "Cyber-Battle powered by Bevy 0.20 (Fangame project with Terra Battle-inspired mechanics)"
 
 [dependencies]
 bevy = { version = "0.20", default-features = false, features = ["2d", "ui", "audio", "mp3", "wav"] }

@@ -77,7 +77,7 @@ impl SaveData {
     }
 
     #[cfg(target_arch = "wasm32")]
-    const STORAGE_KEY: &'static str = "genso-battle-save-data";
+    const STORAGE_KEY: &'static str = "cyber-battle-save-data";
 
     #[cfg(not(target_arch = "wasm32"))]
     fn load_raw() -> Option<String> {
