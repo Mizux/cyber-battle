@@ -99,6 +99,7 @@ impl Localization {
         map.get(key).map(|s| s.as_str()).unwrap_or(key)
     }
 
+    #[cfg(test)]
     pub fn keys(&self, locale: Locale) -> impl Iterator<Item = &String> {
         let map = match locale {
             Locale::En => &self.en,
