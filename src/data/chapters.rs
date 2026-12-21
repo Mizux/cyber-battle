@@ -1,7 +1,13 @@
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
 use bevy::prelude::IVec2;
 use serde::{Deserialize, Serialize};
 
-use super::enums::{AiBehavior, AiMode, AiPreference, MovementPreference, UnitSize};
+use super::enums::{
+    AiBehavior, AiMode, AiPreference, MovementPreference, UnitSize, WeaponType,
+};
+use super::jobs::get_job_def;
 use super::jobs::JobId;
 use super::skills::SkillId;
 
@@ -31,13 +37,39 @@ impl ChapterId {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct BattleInfo {
     pub sword_enemy_count: usize,
     pub gun_enemy_count: usize,
     pub spear_enemy_count: usize,
     pub staff_enemy_count: usize,
     pub phases_count: usize,
+}
+
+impl BattleInfo {
+    pub fn from_battle_def(def: &BattleDef) -> Self {
+        let mut info = BattleInfo {
+            sword_enemy_count: 0,
+            gun_enemy_count: 0,
+            spear_enemy_count: 0,
+            staff_enemy_count: 0,
+            phases_count: def.phases.len(),
+        };
+
+        for phase in &def.phases {
+            for enemy in phase {
+                let weapon = get_job_def(enemy.archetype.job_id()).stats.weapon_type;
+                match weapon {
+                    WeaponType::Sword => info.sword_enemy_count += 1,
+                    WeaponType::Gun => info.gun_enemy_count += 1,
+                    WeaponType::Spear => info.spear_enemy_count += 1,
+                    WeaponType::Staff => info.staff_enemy_count += 1,
+                }
+            }
+        }
+
+        info
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -117,7 +149,7 @@ impl Default for AiControllerSpec {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum EnemyArchetype {
     HaniwaOrbling,
     Dracorin,
@@ -285,7 +317,7 @@ impl EnemyArchetype {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EnemySpawnSpec {
     pub archetype: EnemyArchetype,
     pub cell: IVec2,
@@ -304,7 +336,7 @@ impl EnemySpawnSpec {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BattleDef {
     pub chapter_id: ChapterId,
     pub player_units_count: usize,
@@ -315,125 +347,113 @@ pub struct BattleDef {
     pub has_post_battle_cutscene: bool,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChapterDef {
     pub id: ChapterId,
     pub title_key: &'static str,
     pub battle_info: BattleInfo,
 }
 
+const CHAPTERS_TOML: &str = include_str!("../../assets/data/chapters.toml");
+
+#[derive(Debug, Deserialize)]
+struct ChapterToml {
+    player_units_count: usize,
+    #[serde(default)]
+    fixed_player_units_level: i32,
+    player_spawn_cells: Vec<[i32; 2]>,
+    #[serde(default)]
+    is_tutorial: bool,
+    #[serde(default)]
+    has_post_battle_cutscene: bool,
+    phases: Vec<PhaseToml>,
+}
+
+#[derive(Debug, Deserialize)]
+struct PhaseToml {
+    enemies: Vec<EnemySpawnToml>,
+}
+
+#[derive(Debug, Deserialize)]
+struct EnemySpawnToml {
+    archetype: EnemyArchetype,
+    x: i32,
+    y: i32,
+    turn_counter: i32,
+    #[serde(default)]
+    level: Option<i32>,
+}
+
+pub fn parse_chapters_toml(content: &str) -> Result<HashMap<ChapterId, BattleDef>, String> {
+    let raw: HashMap<String, ChapterToml> =
+        toml::from_str(content).map_err(|e| e.to_string())?;
+    let mut defs = HashMap::new();
+
+    for (key, ch) in raw {
+        let Some(chapter_id) = ChapterId::from_key(&key) else {
+            return Err(format!("Unknown chapter key in TOML: {key}"));
+        };
+        let player_spawn_cells = ch
+            .player_spawn_cells
+            .into_iter()
+            .map(|[x, y]| IVec2::new(x, y))
+            .collect();
+        let phases = ch
+            .phases
+            .into_iter()
+            .map(|phase| {
+                phase
+                    .enemies
+                    .into_iter()
+                    .map(|e| EnemySpawnSpec {
+                        archetype: e.archetype,
+                        cell: IVec2::new(e.x, e.y),
+                        turn_counter: e.turn_counter,
+                        level: e.level.unwrap_or_else(|| e.archetype.default_level()),
+                    })
+                    .collect()
+            })
+            .collect();
+
+        defs.insert(
+            chapter_id,
+            BattleDef {
+                chapter_id,
+                player_units_count: ch.player_units_count,
+                fixed_player_units_level: ch.fixed_player_units_level,
+                player_spawn_cells,
+                phases,
+                is_tutorial: ch.is_tutorial,
+                has_post_battle_cutscene: ch.has_post_battle_cutscene,
+            },
+        );
+    }
+
+    Ok(defs)
+}
+
+fn get_all_battle_defs() -> &'static HashMap<ChapterId, BattleDef> {
+    static DEFS: OnceLock<HashMap<ChapterId, BattleDef>> = OnceLock::new();
+    DEFS.get_or_init(|| {
+        parse_chapters_toml(CHAPTERS_TOML)
+            .expect("Failed to parse embedded assets/data/chapters.toml")
+    })
+}
+
 pub fn get_chapter_def(id: ChapterId) -> ChapterDef {
-    match id {
-        ChapterId::Tutorial => ChapterDef {
-            id: ChapterId::Tutorial,
-            title_key: "TUTORIAL",
-            battle_info: BattleInfo {
-                sword_enemy_count: 10,
-                gun_enemy_count: 0,
-                spear_enemy_count: 0,
-                staff_enemy_count: 0,
-                phases_count: 5,
-            },
-        },
-        ChapterId::GreavesOfClay => ChapterDef {
-            id: ChapterId::GreavesOfClay,
-            title_key: "GREAVES_OF_CLAY",
-            battle_info: BattleInfo {
-                sword_enemy_count: 12,
-                gun_enemy_count: 0,
-                spear_enemy_count: 7,
-                staff_enemy_count: 0,
-                phases_count: 5,
-            },
-        },
+    let battle_def = get_battle_def(id);
+    ChapterDef {
+        id,
+        title_key: id.title_key(),
+        battle_info: BattleInfo::from_battle_def(&battle_def),
     }
 }
 
 pub fn get_battle_def(id: ChapterId) -> BattleDef {
-    match id {
-        ChapterId::Tutorial => BattleDef {
-            chapter_id: ChapterId::Tutorial,
-            player_units_count: 3,
-            fixed_player_units_level: 5,
-            player_spawn_cells: vec![IVec2::new(2, 5), IVec2::new(2, 1), IVec2::new(4, 4)],
-            phases: vec![
-                // Phase 1
-                vec![EnemySpawnSpec::new(EnemyArchetype::TrainingOrbling, 2, 3, 1)],
-                // Phase 2
-                vec![
-                    EnemySpawnSpec::new(EnemyArchetype::TrainingOrbling, 4, 5, 1),
-                    EnemySpawnSpec::new(EnemyArchetype::TrainingOrbling, 3, 5, 1),
-                ],
-                // Phase 3
-                vec![EnemySpawnSpec::new(EnemyArchetype::TrainingOrbling, 0, 0, 1)],
-                // Phase 4
-                vec![
-                    EnemySpawnSpec::new(EnemyArchetype::TrainingOrbling, 4, 6, 1),
-                    EnemySpawnSpec::new(EnemyArchetype::TrainingOrbling, 0, 7, 1),
-                    EnemySpawnSpec::new(EnemyArchetype::TrainingOrbling, 5, 0, 1),
-                ],
-                // Phase 5 (moving orblings)
-                vec![
-                    EnemySpawnSpec::new(EnemyArchetype::TrainingOrblingMoving, 4, 1, 1),
-                    EnemySpawnSpec::new(EnemyArchetype::TrainingOrblingMoving, 1, 6, 1),
-                    EnemySpawnSpec::new(EnemyArchetype::TrainingOrblingMoving, 2, 2, 1),
-                ],
-            ],
-            is_tutorial: true,
-            has_post_battle_cutscene: false,
-        },
-        ChapterId::GreavesOfClay => BattleDef {
-            chapter_id: ChapterId::GreavesOfClay,
-            player_units_count: 6,
-            fixed_player_units_level: 10,
-            player_spawn_cells: vec![
-                IVec2::new(2, 4),
-                IVec2::new(3, 4),
-                IVec2::new(4, 5),
-                IVec2::new(1, 5),
-                IVec2::new(1, 6),
-                IVec2::new(4, 6),
-            ],
-            phases: vec![
-                // Phase 1 (2 enemies)
-                vec![
-                    EnemySpawnSpec::new(EnemyArchetype::HaniwaOrbling, 3, 2, 2),
-                    EnemySpawnSpec::new(EnemyArchetype::HaniwaOrbling, 2, 2, 1),
-                ],
-                // Phase 2 (4 enemies)
-                vec![
-                    EnemySpawnSpec::new(EnemyArchetype::HaniwaOrbling, 1, 3, 1),
-                    EnemySpawnSpec::new(EnemyArchetype::HaniwaOrbling, 4, 3, 2),
-                    EnemySpawnSpec::new(EnemyArchetype::HaniwaOrbling, 4, 1, 1),
-                    EnemySpawnSpec::new(EnemyArchetype::Dracorin, 1, 1, 2),
-                ],
-                // Phase 3 (4 enemies)
-                vec![
-                    EnemySpawnSpec::new(EnemyArchetype::Dracorin, 0, 3, 2),
-                    EnemySpawnSpec::new(EnemyArchetype::Dracorin, 0, 4, 3),
-                    EnemySpawnSpec::new(EnemyArchetype::HaniwaOrbling, 5, 4, 2),
-                    EnemySpawnSpec::new(EnemyArchetype::HaniwaOrbling, 5, 5, 1),
-                ],
-                // Phase 4 (3 enemies)
-                vec![
-                    EnemySpawnSpec::new(EnemyArchetype::HaniwaOrbling, 0, 0, 2),
-                    EnemySpawnSpec::new(EnemyArchetype::HaniwaOrbling, 5, 0, 1),
-                    EnemySpawnSpec::new(EnemyArchetype::Dracorin, 2, 2, 1),
-                ],
-                // Phase 5 (6 enemies)
-                vec![
-                    EnemySpawnSpec::new(EnemyArchetype::Dracorin, 1, 1, 2),
-                    EnemySpawnSpec::new(EnemyArchetype::Dracorin, 3, 2, 1),
-                    EnemySpawnSpec::new(EnemyArchetype::Dracorin, 2, 3, 1),
-                    EnemySpawnSpec::new(EnemyArchetype::HaniwaOrbling, 2, 5, 2),
-                    EnemySpawnSpec::new(EnemyArchetype::HaniwaOrbling, 3, 6, 2),
-                    EnemySpawnSpec::new(EnemyArchetype::HaniwaOrbling, 2, 7, 3),
-                ],
-            ],
-            is_tutorial: false,
-            has_post_battle_cutscene: true,
-        },
-    }
+    get_all_battle_defs()
+        .get(&id)
+        .cloned()
+        .unwrap_or_else(|| panic!("Missing BattleDef for chapter: {:?}", id))
 }
 
 /// Tutorial guide marker positions in grid coordinates per 1-indexed phase.

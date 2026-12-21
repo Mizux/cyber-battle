@@ -336,6 +336,46 @@ fn localization_save_data_and_chapters() {
 }
 
 #[test]
+fn chapter_toml_loads_and_matches_battle_info_and_grid_bounds() {
+    for chapter_id in ChapterId::ALL {
+        let ch_def = crate::data::chapters::get_chapter_def(chapter_id);
+        let battle_def = get_battle_def(chapter_id);
+
+        assert_eq!(ch_def.id, chapter_id);
+        assert_eq!(ch_def.title_key, chapter_id.title_key());
+        assert_eq!(ch_def.battle_info.phases_count, battle_def.phases.len());
+
+        let total_enemies: usize = battle_def.phases.iter().map(|p| p.len()).sum();
+        let counted_enemies = ch_def.battle_info.sword_enemy_count
+            + ch_def.battle_info.gun_enemy_count
+            + ch_def.battle_info.spear_enemy_count
+            + ch_def.battle_info.staff_enemy_count;
+        assert_eq!(total_enemies, counted_enemies);
+
+        // Ensure all player spawns and enemy spawns are inside grid bounds
+        for spawn_cell in &battle_def.player_spawn_cells {
+            assert!(BattleGrid::in_bounds(*spawn_cell));
+        }
+        for phase in &battle_def.phases {
+            for enemy in phase {
+                assert!(BattleGrid::in_bounds(enemy.cell));
+                assert!(enemy.turn_counter >= 0);
+            }
+        }
+    }
+}
+
+#[test]
+fn chapter_toml_parse_error_handling() {
+    let invalid_toml = "this is [not valid toml";
+    assert!(crate::data::chapters::parse_chapters_toml(invalid_toml).is_err());
+
+    let unknown_chapter =
+        "[unknown_chapter]\nplayer_units_count = 1\nplayer_spawn_cells = [[0, 0]]\nphases = []";
+    assert!(crate::data::chapters::parse_chapters_toml(unknown_chapter).is_err());
+}
+
+#[test]
 fn toml_localization_files_key_parity() {
     fn extract_keys(content: &str) -> BTreeSet<String> {
         let val: toml::Value = content.parse().expect("Failed to parse TOML");

@@ -1,0 +1,93 @@
+[tutorial]
+player_units_count = 3
+fixed_player_units_level = 5
+player_spawn_cells = [
+    [2, 5],
+    [2, 1],
+    [4, 4]
+]
+is_tutorial = true
+has_post_battle_cutscene = false
+
+[[tutorial.phases]]
+enemies = [
+    { archetype = "TrainingOrbling", x = 2, y = 3, turn_counter = 1 }
+]
+
+[[tutorial.phases]]
+enemies = [
+    { archetype = "TrainingOrbling", x = 4, y = 5, turn_counter = 1 },
+    { archetype = "TrainingOrbling", x = 3, y = 5, turn_counter = 1 }
+]
+
+[[tutorial.phases]]
+enemies = [
+    { archetype = "TrainingOrbling", x = 0, y = 0, turn_counter = 1 }
+]
+
+[[tutorial.phases]]
+enemies = [
+    { archetype = "TrainingOrbling", x = 4, y = 6, turn_counter = 1 },
+    { archetype = "TrainingOrbling", x = 0, y = 7, turn_counter = 1 },
+    { archetype = "TrainingOrbling", x = 5, y = 0, turn_counter = 1 }
+]
+
+[[tutorial.phases]]
+enemies = [
+    { archetype = "TrainingOrblingMoving", x = 4, y = 1, turn_counter = 1 },
+    { archetype = "TrainingOrblingMoving", x = 1, y = 6, turn_counter = 1 },
+    { archetype = "TrainingOrblingMoving", x = 2, y = 2, turn_counter = 1 }
+]
+
+[greaves_of_clay]
+player_units_count = 6
+fixed_player_units_level = 10
+player_spawn_cells = [
+    [2, 4],
+    [3, 4],
+    [4, 5],
+    [1, 5],
+    [1, 6],
+    [4, 6]
+]
+is_tutorial = false
+has_post_battle_cutscene = true
+
+[[greaves_of_clay.phases]]
+enemies = [
+    { archetype = "HaniwaOrbling", x = 3, y = 2, turn_counter = 2 },
+    { archetype = "HaniwaOrbling", x = 2, y = 2, turn_counter = 1 }
+]
+
+[[greaves_of_clay.phases]]
+enemies = [
+    { archetype = "HaniwaOrbling", x = 1, y = 3, turn_counter = 1 },
+    { archetype = "HaniwaOrbling", x = 4, y = 3, turn_counter = 2 },
+    { archetype = "HaniwaOrbling", x = 4, y = 1, turn_counter = 1 },
+    { archetype = "Dracorin", x = 1, y = 1, turn_counter = 2 }
+]
+
+[[greaves_of_clay.phases]]
+enemies = [
+    { archetype = "Dracorin", x = 0, y = 3, turn_counter = 2 },
+    { archetype = "Dracorin", x = 0, y = 4, turn_counter = 3 },
+    { archetype = "HaniwaOrbling", x = 5, y = 4, turn_counter = 2 },
+    { archetype = "HaniwaOrbling", x = 5, y = 5, turn_counter = 1 }
+]
+
+[[greaves_of_clay.phases]]
+enemies = [
+    { archetype = "HaniwaOrbling", x = 0, y = 0, turn_counter = 2 },
+    { archetype = "HaniwaOrbling", x = 5, y = 0, turn_counter = 1 },
+    { archetype = "Dracorin", x = 2, y = 2, turn_counter = 1 }
+]
+
+[[greaves_of_clay.phases]]
+enemies = [
+    { archetype = "Dracorin", x = 1, y = 1, turn_counter = 2 },
+    { archetype = "Dracorin", x = 3, y = 2, turn_counter = 1 },
+    { archetype = "Dracorin", x = 2, y = 3, turn_counter = 1 },
+    { archetype = "HaniwaOrbling", x = 2, y = 5, turn_counter = 2 },
+    { archetype = "HaniwaOrbling", x = 3, y = 6, turn_counter = 2 },
+    { archetype = "HaniwaOrbling", x = 2, y = 7, turn_counter = 3 }
+]
