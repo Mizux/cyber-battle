@@ -2,8 +2,10 @@
 # Menú principal y navegación
 # ==============================================================================
 START = "Comenzar"
+CONTINUE = "Continuar"
 SETTINGS = "Configuración"
 CREDITS = "Créditos"
+QUIT = "Salir"
 RETURN = "Volver"
 RETURN_TO_MAIN_MENU = "Volver al Menú Principal"
 
@@ -11,6 +13,7 @@ RETURN_TO_MAIN_MENU = "Volver al Menú Principal"
 # Prebatalla y gestión de escuadrón
 # ==============================================================================
 BATTLES = "Batallas"
+BATTLE = "Batalla"
 SQUAD = "Escuadrón"
 SQUAD_DESCRIPTION = "Organiza tu escuadrón de batalla activo"
 ADD_UNIT = "Añadir Unidad"
@@ -23,7 +26,30 @@ SKIP = "Saltar"
 POST_BATTLE = "Postbatalla"
 CHOOSE_A_PAIR = "Elige una Pareja"
 
+# Configuración
 DRAG_MODE = "Modo de Arrastre"
 MUSIC_VOLUME = "Volumen de Música"
 SFX_VOLUME = "Volumen de Efectos"
+SOUND_EFFECTS = "Efectos de sonido"
 LANGUAGE = "Idioma"
+
+# ==============================================================================
+# HUD de batalla y avisos
+# ==============================================================================
+CLICK = "Clic"
+HOLD = "Mantener"
+GIVE_UP = "Rendirse"
+VICTORY = "VICTORIA"
+DEFEAT = "DERROTA"
+TRY_AGAIN = "Intentar de nuevo"
+TOTAL_DRAG_TIME = "Tiempo de arrastre: {time} s"
+TURN_COUNT = "Turnos: {count}"
+SKILLS_TAB = "Habilidades"
+STATUS_EFFECTS_TAB = "Estados"
+NONE = "Ninguno"
+TUTORIAL_SWAP_PROMPT = """
+Se han deshabilitado todas las unidades, excepto una.
+
+Empuja tus otras unidades arrastrando la unidad habilitada sobre ellas.
+
+Empuja repetidamente hasta que puedas alinear tus unidades para cercar al enemigo."""

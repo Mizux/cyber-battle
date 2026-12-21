@@ -83,7 +83,7 @@ impl StatusEffectDef {
             if self.modified_status_effect != StatusEffectType::None {
                 let tmpl = loc.tr("STATUS_EFFECT_RESISTANCE");
                 let pct = format!("{:+.0}%", 100.0 * self.modified_status_effect_vulnerability);
-                let eff = self.modified_status_effect.as_key();
+                let eff = loc.tr(self.modified_status_effect.as_key());
                 out.push_str(
                     &tmpl
                         .replacen("%+.0f%%", &pct, 1)

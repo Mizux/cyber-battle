@@ -2,8 +2,10 @@
 # Main Menu & General Navigation
 # ==============================================================================
 START = "Start"
+CONTINUE = "Continue"
 SETTINGS = "Settings"
 CREDITS = "Credits"
+QUIT = "Quit"
 RETURN = "Return"
 RETURN_TO_MAIN_MENU = "Return to Main Menu"
 
@@ -11,6 +13,7 @@ RETURN_TO_MAIN_MENU = "Return to Main Menu"
 # Pre-Battle & Squad Management
 # ==============================================================================
 BATTLES = "Battles"
+BATTLE = "Battle"
 SQUAD = "Squad"
 SQUAD_DESCRIPTION = "Organize your active battle squad"
 ADD_UNIT = "Add Unit"
@@ -23,7 +26,30 @@ SKIP = "Skip"
 POST_BATTLE = "Post Battle"
 CHOOSE_A_PAIR = "Choose a Pair"
 
+# Settings
 DRAG_MODE = "Drag Mode"
 MUSIC_VOLUME = "Music Volume"
 SFX_VOLUME = "SFX Volume"
+SOUND_EFFECTS = "Sound effects"
 LANGUAGE = "Language"
+
+# ==============================================================================
+# Battle HUD & Prompts
+# ==============================================================================
+CLICK = "Click"
+HOLD = "Hold"
+GIVE_UP = "Give up"
+VICTORY = "VICTORY"
+DEFEAT = "DEFEAT"
+TRY_AGAIN = "Try again"
+TOTAL_DRAG_TIME = "Total drag time: {time} s"
+TURN_COUNT = "Turns: {count}"
+SKILLS_TAB = "Skills"
+STATUS_EFFECTS_TAB = "Status effects"
+NONE = "None"
+TUTORIAL_SWAP_PROMPT = """
+All but one units have been disabled.
+
+Swap your other units around by dragging said unit over them.
+
+Swap repeatedly until you can line up your units for a pincer."""

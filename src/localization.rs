@@ -108,6 +108,15 @@ impl Localization {
         map.keys()
     }
 
+    #[cfg(test)]
+    pub fn has_key(&self, locale: Locale, key: &str) -> bool {
+        let map = match locale {
+            Locale::En => &self.en,
+            Locale::Es => &self.es,
+        };
+        map.contains_key(key)
+    }
+
     pub fn set_locale(&mut self, locale: Locale) {
         self.locale = locale;
     }

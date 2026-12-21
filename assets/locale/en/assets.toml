@@ -32,17 +32,33 @@ TRAINING_ORBLING = "Training Orbling"
 [skills]
 CIRCLE_SLASH = "Circle Slash"
 SWEEP_ROW = "Sweep Row"
+SWEEP = "Sweep"
+TAIL_SWEEP = "Tail sweep"
 MORALE = "Morale"
 ANTIDOTE = "Antidote"
 ESCAPE = "Escape"
 SLASH = "Slash"
 SLEEP = "Sleep"
 SUMMON = "Summon"
+CHOMP = "Chomp"
+HEAL = "Heal"
+HEALING_AURA = "Healing aura"
+ATTACK_BUFF = "Attack buff"
+POISONED_DAGGER = "Poisoned dagger"
+PUNCH = "Punch"
+QUICK_SHOT = "Quick shot"
+REGENERATE = "Regenerate"
+SHOOT = "Gunshot"
+VERTICAL_STAB = "Vertical stab"
+WIDE_BITE = "Wide bite"
 
 [supports]
 YACHIE_SAKI = "Yachie & Saki"
 YACHIE_YUUMA = "Yachie & Yuuma"
 SAKI_YUUMA = "Saki & Yuuma"
+YACHIE_AND_SAKI = "Yachie and Saki"
+SAKI_AND_YUUMA = "Saki and Yuuma"
+YUUMA_AND_YACHIE = "Yuuma and Yachie"
 
 # ==============================================================================
 # Status Effects
@@ -50,7 +66,63 @@ SAKI_YUUMA = "Saki & Yuuma"
 [status_effects]
 BURN = "Burn"
 POISON = "Poison"
+SLEEP = "Sleep"
 PARALYZE = "Paralyze"
 CONFUSE = "Confuse"
 DEMORALIZE = "Demoralize"
 REGENERATE = "Regenerate"
+BUFF = "Buff"
+DEBUFF = "Debuff"
+
+# ==============================================================================
+# Weapons
+# ==============================================================================
+[weapons]
+SWORD = "Sword"
+GUN = "Gun"
+SPEAR = "Spear"
+STAFF = "Spiritual"
+
+# ==============================================================================
+# Area of Effect
+# ==============================================================================
+[area_of_effect]
+EQUIP = "Equip"
+PINCER = "Pincer"
+AREA_X = "Area"
+CROSS_X = "Cross"
+SELF = "Self"
+HORIZONTAL_X = "Horizontal"
+VERTICAL_X = "Vertical"
+ROWS_X = "Rows"
+COLUMNS_X = "Columns"
+CHAIN = "Chain"
+ALL = "All"
+REMOTE = "Remote"
+RANDOM = "Random"
+
+# ==============================================================================
+# Stats
+# ==============================================================================
+[stats]
+ATTACK = "Attack"
+DEFENSE = "Defense"
+SPIRITUAL_ATTACK = "Spiritual attack"
+SPIRITUAL_DEFENSE = "Spiritual defense"
+SKILL_ACTIVATION_RATE_MODIFIER = "Skill activation rate"
+STATUS_EFFECT_VULNERABILITY = "Status effect vulnerability"
+
+# ==============================================================================
+# Skill & Status Effect Descriptions
+# ==============================================================================
+[descriptions]
+PRIMARY_WEAPON_DAMAGE_DESCRIPTION = "%.1fx %s damage"
+HEAL_DESCRIPTION = "%.1fx healing power"
+MAX_HEAL_DESCRIPTION = "(Up to %d HP)"
+SECONDARY_WEAPON_DAMAGE_DESCRIPTION = "(+%.1fx %s damage)"
+ABSORB_DESCRIPTION = "absorb %.0f%% of attack damage"
+STATUS_EFFECT_CHANCE_DESCRIPTION = "%.0f%% chance to add"
+STATUS_EFFECT_DESCRIPTION = "%s for %d turn(s)"
+TURNS_LEFT = "%d turn(s) left"
+STATUS_EFFECT_RESISTANCE = "%+.0f%% resistance to %s"
+

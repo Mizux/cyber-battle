@@ -51,6 +51,9 @@ pub struct WaveBannerText;
 pub struct TutorialSwapPromptOverlay;
 
 #[derive(Component)]
+pub struct TutorialSwapPromptText;
+
+#[derive(Component)]
 pub struct VictoryOverlayRoot;
 
 #[derive(Component)]
@@ -389,10 +392,12 @@ pub fn spawn_battle_hud_inner(
                 ))
                 .with_children(|panel| {
                     panel.spawn((
+                        TutorialSwapPromptText,
                         Text::new(loc.tr("TUTORIAL_SWAP_PROMPT")),
                         theme::text_font(assets.font_exo2.clone(), 22.0),
                         TextColor(theme::TEXT_WHITE),
                         TextLayout::justify(Justify::Center),
+                        Pickable::IGNORE,
                     ));
                 });
         });
