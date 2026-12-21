@@ -119,7 +119,7 @@ impl UnitData {
             is_escaped: false,
             removed_from_play: false,
             death_animation_started: false,
-            can_flee_when_enemy_enters_nearby_cell: false,
+            can_flee_when_enemy_enters_nearby_cell: archetype.can_flee_when_nearby(),
             selection_disabled_by_tutorial: false,
             archetype: Some(archetype),
             turn_counter,

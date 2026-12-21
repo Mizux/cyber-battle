@@ -126,7 +126,7 @@ pub fn init_battle_inner(
         let cell = battle_def.player_spawn_cells[i];
         let uid = state.alloc_unit_id();
         let mut unit = UnitData::new_player(uid, owned.job_id, level, cell);
-        let entity = spawn_unit_entity(commands, assets, loc, &unit, 0.0);
+        let entity = spawn_unit_entity(commands, assets, loc, &unit, 0.0, false);
         unit.entity = Some(entity);
         state.grid.set_unit(cell, Some(uid));
         state.units.insert(uid, unit);
@@ -197,7 +197,7 @@ fn load_next_enemy_wave(
             state.grid.set_unit(spec.cell, Some(uid));
         }
 
-        let entity = spawn_unit_entity(commands, assets, loc, &enemy, 0.0);
+        let entity = spawn_unit_entity(commands, assets, loc, &enemy, 0.0, false);
         enemy.entity = Some(entity);
         state.units.insert(uid, enemy);
         state.ai_states.insert(uid, EnemyAiState::new(ai_spec));
@@ -1778,15 +1778,12 @@ fn step_skill_execution(
                                 1,
                                 &ai_spec,
                             );
-                            let ent = spawn_unit_entity(commands, assets, loc, &summoned, 0.0);
+                            let ent = spawn_unit_entity(commands, assets, loc, &summoned, 0.0, true);
                             summoned.entity = Some(ent);
                             battle.grid.set_unit(tc, Some(new_id));
                             battle.units.insert(new_id, summoned);
                             battle.ai_states.insert(new_id, EnemyAiState::new(ai_spec));
                             battle.current_wave_enemy_ids.push(new_id);
-                            if let Ok(mut anim) = anim_q.get_mut(ent) {
-                                anim.appear_timer = Some(0.0);
-                            }
                         }
                     }
 

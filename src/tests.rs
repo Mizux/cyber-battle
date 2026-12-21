@@ -312,9 +312,11 @@ fn localization_save_data_and_chapters() {
     let mut loc = Localization::new(Locale::En);
     assert_eq!(loc.tr("START"), "Start");
     assert_eq!(loc.tr("GREAVES_OF_CLAY"), "Greaves of Clay");
+    assert_eq!(loc.tr("TEST_BATTLE"), "Test Battle");
     loc.set_locale(Locale::Es);
     assert_eq!(loc.tr("START"), "Comenzar");
     assert_eq!(loc.tr("GREAVES_OF_CLAY"), "Grebas de Arcilla");
+    assert_eq!(loc.tr("TEST_BATTLE"), "Batalla de Prueba");
 
     let mut save = SaveData::default();
     assert_eq!(save.jobs.len(), 9);
@@ -333,6 +335,60 @@ fn localization_save_data_and_chapters() {
     assert_eq!(goc.phases.len(), 5);
     let total_enemies: usize = goc.phases.iter().map(|p| p.len()).sum();
     assert_eq!(total_enemies, 19);
+
+    let test_battle = get_battle_def(ChapterId::TestBattle);
+    assert_eq!(test_battle.phases.len(), 3);
+    assert_eq!(test_battle.player_units_count, 6);
+    assert_eq!(test_battle.fixed_player_units_level, 10);
+    assert!(!test_battle.is_tutorial);
+    assert!(!test_battle.has_post_battle_cutscene);
+    assert_eq!(test_battle.phases[0][0].archetype, EnemyArchetype::Fleer);
+    assert_eq!(test_battle.phases[1][0].archetype, EnemyArchetype::TestBoss);
+    assert!(save.is_chapter_unlocked(ChapterId::TestBattle));
+}
+
+#[test]
+fn fleer_flee_flag_and_escape_ai() {
+    let mut grid = BattleGrid::new();
+    let mut units = HashMap::new();
+    let mut ai_states = HashMap::new();
+    let mut rng = StdRng::seed_from_u64(123);
+
+    let p1 = UnitId(1);
+    let fleer_id = UnitId(10);
+    let ai_spec = EnemyArchetype::Fleer.ai_spec();
+
+    let player = UnitData::new_player(p1, JobId::Yachie, 10, IVec2::new(3, 5));
+    let fleer = UnitData::new_enemy(fleer_id, EnemyArchetype::Fleer, 10, IVec2::new(2, 2), 0, &ai_spec);
+    assert!(fleer.can_flee_when_enemy_enters_nearby_cell);
+
+    grid.set_unit(player.cell, Some(p1));
+    grid.set_unit(fleer.cell, Some(fleer_id));
+    let mut fleer_ai = EnemyAiState::new(ai_spec);
+    fleer_ai.pick_next_action(&fleer, &mut rng);
+    units.insert(p1, player);
+    units.insert(fleer_id, fleer);
+    ai_states.insert(fleer_id, fleer_ai);
+
+    let decision = decide_enemy_action(
+        fleer_id,
+        &grid,
+        &units,
+        &mut ai_states,
+        &[fleer_id],
+        &[p1],
+        &[],
+        &mut rng,
+    );
+    match decision {
+        EnemyDecision::UseSkill { skill, target_cells, path, .. } => {
+            assert_eq!(skill, SkillId::Escape);
+            assert_eq!(target_cells.len(), 1);
+            assert!(BattleGrid::is_border(target_cells[0]));
+            assert_eq!(path.last().copied(), Some(target_cells[0]));
+        }
+        other => panic!("Expected Escape decision for Fleer, got {other:?}"),
+    }
 }
 
 #[test]
@@ -359,6 +415,14 @@ fn chapter_toml_loads_and_matches_battle_info_and_grid_bounds() {
         for phase in &battle_def.phases {
             for enemy in phase {
                 assert!(BattleGrid::in_bounds(enemy.cell));
+                if enemy.archetype.size().is_2x2() {
+                    assert!(
+                        !BattleGrid::cells_in_2x2_area(enemy.cell).is_empty(),
+                        "2x2 enemy {:?} at {:?} extends out of grid bounds",
+                        enemy.archetype,
+                        enemy.cell
+                    );
+                }
                 assert!(enemy.turn_counter >= 0);
             }
         }
@@ -548,14 +612,19 @@ fn headless_app_boots_and_runs_all_states_without_panic() {
         }
     }
 
-    // Also enter Battle with GreavesOfClay
-    app.world_mut().resource_mut::<NavigationContext>().selected_chapter =
-        ChapterId::GreavesOfClay;
-    app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Battle);
-    for _ in 0..10 {
-        app.update();
+    // Also enter Battle with GreavesOfClay and TestBattle
+    for chapter in [ChapterId::GreavesOfClay, ChapterId::TestBattle] {
+        app.world_mut().resource_mut::<NextState<AppState>>().set(AppState::PreBattle);
+        for _ in 0..2 {
+            app.update();
+        }
+        app.world_mut().resource_mut::<NavigationContext>().selected_chapter = chapter;
+        app.world_mut()
+            .resource_mut::<NextState<AppState>>()
+            .set(AppState::Battle);
+        for _ in 0..10 {
+            app.update();
+        }
     }
 
     // Wait briefly for async asset loading and verify EVERY asset in `GameAssets` loads cleanly.

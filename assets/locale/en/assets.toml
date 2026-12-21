@@ -4,6 +4,7 @@
 [chapters]
 TUTORIAL = "Tutorial"
 GREAVES_OF_CLAY = "Greaves of Clay"
+TEST_BATTLE = "Test Battle"
 
 # ==============================================================================
 # Playable Characters & Jobs
@@ -34,6 +35,9 @@ SWEEP_ROW = "Sweep Row"
 MORALE = "Morale"
 ANTIDOTE = "Antidote"
 ESCAPE = "Escape"
+SLASH = "Slash"
+SLEEP = "Sleep"
+SUMMON = "Summon"
 
 [supports]
 YACHIE_SAKI = "Yachie & Saki"

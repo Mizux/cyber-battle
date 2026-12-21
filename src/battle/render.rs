@@ -110,6 +110,7 @@ pub fn spawn_unit_entity(
     loc: &Localization,
     unit: &UnitData,
     initial_alpha: f32,
+    start_appearing: bool,
 ) -> Entity {
     let is_2x2 = unit.is_2x2();
     let is_player = unit.faction == Faction::Player;
@@ -163,6 +164,9 @@ pub fn spawn_unit_entity(
     let mut anim = UnitVisualAnim::new(unit.id, initial_alpha);
     if !is_player {
         anim.name_alpha = 0.0;
+    }
+    if start_appearing {
+        anim.appear_timer = Some(0.0);
     }
 
     commands
@@ -385,6 +389,7 @@ pub fn sync_unit_visuals(
             if t >= 2.0 {
                 anim.appear_timer = None;
                 anim.alpha = 1.0;
+                anim.name_hiding = true;
             } else {
                 anim.appear_timer = Some(t);
             }

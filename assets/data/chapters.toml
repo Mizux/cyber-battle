@@ -91,3 +91,36 @@ enemies = [
     { archetype = "HaniwaOrbling", x = 3, y = 6, turn_counter = 2 },
     { archetype = "HaniwaOrbling", x = 2, y = 7, turn_counter = 3 }
 ]
+
+[test_battle]
+player_units_count = 6
+fixed_player_units_level = 10
+player_spawn_cells = [
+    [3, 5],
+    [2, 5],
+    [1, 6],
+    [0, 6],
+    [5, 7],
+    [4, 7]
+]
+is_tutorial = false
+has_post_battle_cutscene = false
+
+# Phase 1: Escape/Fleer test (ported from Godot battles/test_battles/escape_battle.tscn)
+[[test_battle.phases]]
+enemies = [
+    { archetype = "Fleer", x = 2, y = 2, turn_counter = 0 }
+]
+
+# Phase 2: 2x2 Test Boss (ported from Godot battles/test_battles/test_boss_battle.tscn Phase 1)
+[[test_battle.phases]]
+enemies = [
+    { archetype = "TestBoss", x = 2, y = 2, turn_counter = 1 }
+]
+
+# Phase 3: Post-boss wave (ported from Godot battles/test_battles/test_boss_battle.tscn Phase 2)
+[[test_battle.phases]]
+enemies = [
+    { archetype = "HaniwaOrbling", x = 1, y = 1, turn_counter = 1 },
+    { archetype = "Dracorin", x = 4, y = 1, turn_counter = 1 }
+]

@@ -16,15 +16,21 @@ pub enum ChapterId {
     #[default]
     Tutorial,
     GreavesOfClay,
+    TestBattle,
 }
 
 impl ChapterId {
-    pub const ALL: [ChapterId; 2] = [ChapterId::Tutorial, ChapterId::GreavesOfClay];
+    pub const ALL: [ChapterId; 3] = [
+        ChapterId::Tutorial,
+        ChapterId::GreavesOfClay,
+        ChapterId::TestBattle,
+    ];
 
     pub fn title_key(self) -> &'static str {
         match self {
             ChapterId::Tutorial => "TUTORIAL",
             ChapterId::GreavesOfClay => "GREAVES_OF_CLAY",
+            ChapterId::TestBattle => "TEST_BATTLE",
         }
     }
 
@@ -32,6 +38,7 @@ impl ChapterId {
         match key {
             "TUTORIAL" => Some(ChapterId::Tutorial),
             "GREAVES_OF_CLAY" => Some(ChapterId::GreavesOfClay),
+            "TEST_BATTLE" => Some(ChapterId::TestBattle),
             _ => None,
         }
     }
@@ -40,6 +47,7 @@ impl ChapterId {
         match key {
             "tutorial" => Some(ChapterId::Tutorial),
             "greaves_of_clay" => Some(ChapterId::GreavesOfClay),
+            "test_battle" => Some(ChapterId::TestBattle),
             _ => None,
         }
     }
@@ -192,6 +200,10 @@ impl EnemyArchetype {
             EnemyArchetype::TrainingOrbling | EnemyArchetype::TrainingOrblingMoving => 5,
             _ => 10,
         }
+    }
+
+    pub fn can_flee_when_nearby(self) -> bool {
+        matches!(self, EnemyArchetype::Fleer)
     }
 
     pub fn ai_spec(self) -> AiControllerSpec {

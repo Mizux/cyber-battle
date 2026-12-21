@@ -55,16 +55,13 @@ impl Default for SaveData {
             locale: Locale::En,
             drag_mode: DragMode::Click,
             supports: HashMap::new(),
-            unlocked_chapters: vec![
-                ChapterSaveData {
-                    chapter_id: ChapterId::Tutorial,
+            unlocked_chapters: ChapterId::ALL
+                .into_iter()
+                .map(|chapter_id| ChapterSaveData {
+                    chapter_id,
                     is_cleared: false,
-                },
-                ChapterSaveData {
-                    chapter_id: ChapterId::GreavesOfClay,
-                    is_cleared: false,
-                },
-            ],
+                })
+                .collect(),
             current_chapter: ChapterId::GreavesOfClay,
         }
     }
@@ -109,9 +106,8 @@ impl SaveData {
         if let Some(contents) = Self::load_raw()
             && let Ok(mut data) = serde_json::from_str::<SaveData>(&contents)
         {
-            if data.unlocked_chapters.is_empty() {
-                data.unlock_chapter(ChapterId::Tutorial);
-                data.unlock_chapter(ChapterId::GreavesOfClay);
+            for chapter_id in ChapterId::ALL {
+                data.unlock_chapter(chapter_id);
             }
             return data;
         }
