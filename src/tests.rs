@@ -603,6 +603,7 @@ fn build_headless_test_app(
     .insert_resource(localization)
     .init_state::<AppState>()
     .add_systems(Startup, crate::setup_camera)
+    .add_systems(Update, crate::disable_msaa_on_touch)
     .add_plugins((
         GameAssetsPlugin,
         AudioManagerPlugin,
@@ -1184,6 +1185,213 @@ fn touch_input_cancel_long_press_and_enemy_double_tap() {
         Some(e0_id),
         "Double-tapping an enemy unit on touch should open unit inspect"
     );
+}
+
+#[test]
+fn touch_direct_swept_drag_tracks_1to1_without_tunneling_and_disables_msaa() {
+    use std::time::Duration;
+
+    use bevy::input::touch::{TouchInput, TouchPhase};
+    use bevy::window::{PrimaryWindow, WindowResolution};
+
+    use crate::battle::grid::cell_to_board_local;
+    use crate::battle::state::{BattlePhase, BattleState};
+    use crate::state::{AppState, NavigationContext};
+
+    // Simulate Pixel 6a Chrome viewport (412x549 CSS px @ 2.625x DPR ≈ 1082x1441 physical).
+    let mobile_window = Window {
+        resolution: WindowResolution::new(1082, 1441).with_scale_factor_override(2.625),
+        ..default()
+    };
+    let mut app = build_headless_test_app(
+        SaveData::default(),
+        Some(mobile_window),
+        Some(Duration::from_millis(16)),
+    );
+
+    // On non-wasm startup, MSAA starts at its default (`Sample4`) before any touch input.
+    {
+        let mut q = app.world_mut().query_filtered::<&Msaa, With<Camera2d>>();
+        assert_eq!(*q.single(app.world()).unwrap(), Msaa::Sample4);
+    }
+
+    app.world_mut()
+        .resource_mut::<NavigationContext>()
+        .selected_chapter = ChapterId::GreavesOfClay;
+    app.world_mut()
+        .resource_mut::<NextState<AppState>>()
+        .set(AppState::Battle);
+    for _ in 0..3 {
+        app.update();
+    }
+
+    let (p0_id, p1_id, enemy_at_2_2) = {
+        let mut battle = app.world_mut().resource_mut::<BattleState>();
+        battle.phase = BattlePhase::PlayerIdle;
+        let p0 = battle.player_unit_ids[0]; // (2, 4)
+        let p1 = battle.player_unit_ids[1]; // (3, 4)
+        let e22 = battle
+            .grid
+            .unit_at(IVec2::new(2, 2))
+            .expect("GreavesOfClay wave 1 should have enemy at (2, 2)");
+        (p0, p1, e22)
+    };
+
+    let window_entity = app
+        .world_mut()
+        .query_filtered::<Entity, With<PrimaryWindow>>()
+        .single(app.world())
+        .expect("PrimaryWindow should exist");
+
+    // 1. Touch down on p0 at (2, 4) -> picks up unit and switches Camera2d to Msaa::Off.
+    let p_2_4 = cell_viewport_pos(&mut app, IVec2::new(2, 4));
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Started,
+        position: p_2_4,
+        window: window_entity,
+        force: None,
+        id: 100,
+    });
+    app.update();
+
+    {
+        let mut q = app.world_mut().query_filtered::<&Msaa, With<Camera2d>>();
+        assert_eq!(
+            *q.single(app.world()).unwrap(),
+            Msaa::Off,
+            "First touch input should switch Camera2d to Msaa::Off"
+        );
+    }
+
+    // 2. Single-frame 300px swipe right across p1 at (3, 4) to (5, 4) -> 1:1 tracking in 1 frame!
+    let p_5_4 = cell_viewport_pos(&mut app, IVec2::new(5, 4));
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Moved,
+        position: p_5_4,
+        window: window_entity,
+        force: None,
+        id: 100,
+    });
+    app.update();
+
+    {
+        let battle = app.world().resource::<BattleState>();
+        let expected_pos = cell_to_board_local(IVec2::new(5, 4));
+        assert!(
+            battle.units[&p0_id].board_pos.distance(expected_pos) < 1.0,
+            "Touch drag should reach target 1:1 in a single frame, got {:?} vs expected {:?}",
+            battle.units[&p0_id].board_pos,
+            expected_pos
+        );
+        assert_eq!(battle.units[&p0_id].cell, IVec2::new(5, 4));
+        assert_eq!(
+            battle.units[&p1_id].cell,
+            IVec2::new(2, 4),
+            "Intermediate ally p1 should have swapped cleanly during the single-frame multi-cell sweep"
+        );
+        assert_eq!(battle.grid.unit_at(IVec2::new(5, 4)), Some(p0_id));
+        assert_eq!(battle.grid.unit_at(IVec2::new(2, 4)), Some(p1_id));
+    }
+
+    // 3. Swipe back to (2, 4) then try to swipe 400px straight through enemy at (2, 2) to (2, 0):
+    //    must stop cleanly below the enemy without tunneling!
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Moved,
+        position: p_2_4,
+        window: window_entity,
+        force: None,
+        id: 100,
+    });
+    app.update();
+    assert_eq!(
+        app.world().resource::<BattleState>().units[&p0_id].cell,
+        IVec2::new(2, 4)
+    );
+
+    let p_2_0 = cell_viewport_pos(&mut app, IVec2::new(2, 0));
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Moved,
+        position: p_2_0,
+        window: window_entity,
+        force: None,
+        id: 100,
+    });
+    app.update();
+
+    {
+        let battle = app.world().resource::<BattleState>();
+        let enemy_center = cell_to_board_local(IVec2::new(2, 2));
+        assert_eq!(
+            battle.units[&p0_id].cell,
+            IVec2::new(2, 3),
+            "Fast touch swipe directly through an enemy must stop at adjacent cell (2, 3)"
+        );
+        assert!(
+            battle.units[&p0_id].board_pos.y >= enemy_center.y + 64.0 - 0.1,
+            "Dragged unit must not penetrate enemy collider (y={:.2}, enemy_bottom={:.2})",
+            battle.units[&p0_id].board_pos.y,
+            enemy_center.y + 64.0
+        );
+        assert_eq!(battle.grid.unit_at(IVec2::new(2, 2)), Some(enemy_at_2_2));
+    }
+
+    // 4. Coalesced multi-point touch path in a SINGLE frame curving around enemy (2, 2):
+    //    (2, 3) -> (1, 3) -> (1, 1) -> (2, 1).
+    let p_1_3 = cell_viewport_pos(&mut app, IVec2::new(1, 3));
+    let p_1_1 = cell_viewport_pos(&mut app, IVec2::new(1, 1));
+    let p_2_1 = cell_viewport_pos(&mut app, IVec2::new(2, 1));
+    for pos in [p_1_3, p_1_1, p_2_1] {
+        app.world_mut().write_message(TouchInput {
+            phase: TouchPhase::Moved,
+            position: pos,
+            window: window_entity,
+            force: None,
+            id: 100,
+        });
+    }
+    app.update();
+
+    {
+        let battle = app.world().resource::<BattleState>();
+        let expected = cell_to_board_local(IVec2::new(2, 1));
+        assert_eq!(
+            battle.units[&p0_id].cell,
+            IVec2::new(2, 1),
+            "Coalesced touch points should navigate cleanly around an enemy in one frame"
+        );
+        assert!(battle.units[&p0_id].board_pos.distance(expected) < 1.0);
+    }
+
+    // 5. Same-frame Moved + Ended (quick flick-and-lift) moves into (3, 1) before releasing.
+    let p_3_1 = cell_viewport_pos(&mut app, IVec2::new(3, 1));
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Moved,
+        position: p_3_1,
+        window: window_entity,
+        force: None,
+        id: 100,
+    });
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Ended,
+        position: p_3_1,
+        window: window_entity,
+        force: None,
+        id: 100,
+    });
+    app.update();
+
+    {
+        let battle = app.world().resource::<BattleState>();
+        assert_eq!(battle.units[&p0_id].cell, IVec2::new(3, 1));
+        assert!(matches!(
+            battle.phase,
+            BattlePhase::PlayerSnapping {
+                unit,
+                has_exited_cell: true,
+                ..
+            } if unit == p0_id
+        ));
+    }
 }
 
 #[test]

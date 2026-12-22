@@ -57,6 +57,7 @@ fn main() {
         .insert_resource(localization)
         .init_state::<AppState>()
         .add_systems(Startup, setup_camera)
+        .add_systems(Update, disable_msaa_on_touch)
         .add_plugins((
             GameAssetsPlugin,
             AudioManagerPlugin,
@@ -67,9 +68,27 @@ fn main() {
         .run();
 }
 
+#[cfg(target_arch = "wasm32")]
+fn is_touch_device() -> bool {
+    web_sys::window()
+        .map(|w| w.navigator().max_touch_points() > 0)
+        .unwrap_or(false)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn is_touch_device() -> bool {
+    false
+}
+
 fn setup_camera(mut commands: Commands) {
+    let msaa = if is_touch_device() {
+        Msaa::Off
+    } else {
+        Msaa::default()
+    };
     commands.spawn((
         Camera2d,
+        msaa,
         Projection::Orthographic(OrthographicProjection {
             scaling_mode: ScalingMode::AutoMin {
                 min_width: theme::WINDOW_WIDTH,
@@ -78,4 +97,18 @@ fn setup_camera(mut commands: Commands) {
             ..OrthographicProjection::default_2d()
         }),
     ));
+}
+
+/// Switches the 2D camera to `Msaa::Off` on the first touch event (covers native touchscreens
+/// and any browser that didn't report touch capability at startup).
+fn disable_msaa_on_touch(
+    touches: Res<Touches>,
+    mut camera_q: Query<&mut Msaa, With<Camera2d>>,
+) {
+    if touches.any_just_pressed()
+        && let Ok(mut msaa) = camera_q.single_mut()
+        && *msaa != Msaa::Off
+    {
+        *msaa = Msaa::Off;
+    }
 }

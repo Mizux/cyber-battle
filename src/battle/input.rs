@@ -1,3 +1,4 @@
+use bevy::input::touch::{TouchInput, TouchPhase};
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 
@@ -14,6 +15,22 @@ use super::logic::{find_chain_preview_endpoints, find_possible_chained_units};
 use super::state::*;
 use super::vfx::UnitVisualAnim;
 
+/// Maximum board-local distance per collision sub-step during direct 1:1 touchscreen dragging.
+/// Kept well below both the smallest enemy AABB half-extent (32 px) and tile size (100 px)
+/// so fast swipes can never tunnel through enemies or skip cell swaps.
+const TOUCH_SWEEP_STEP_PX: f32 = 8.0;
+/// Upper bound on sub-steps per swept segment (sufficient to cross the full 602x802 diagonal at 8 px/step).
+const TOUCH_SWEEP_MAX_STEPS: usize = 160;
+
+struct DragStepCtx {
+    unit: UnitId,
+    start_cell: IVec2,
+    has_exited_cell: bool,
+    drag_timer_started: bool,
+    velocity: Vec2,
+    died: bool,
+}
+
 /// Handles player unit hover, selection, dragging (mouse Click/Hold & touchscreen), swapping, and unit inspection.
 #[allow(clippy::too_many_arguments)]
 pub fn handle_battle_input(
@@ -22,6 +39,7 @@ pub fn handle_battle_input(
     assets: Res<GameAssets>,
     mouse: Res<ButtonInput<MouseButton>>,
     touches: Res<Touches>,
+    mut touch_events: MessageReader<TouchInput>,
     keys: Res<ButtonInput<KeyCode>>,
     window_q: Query<&Window, With<PrimaryWindow>>,
     camera_q: Query<(&Camera, &GlobalTransform), With<Camera2d>>,
@@ -29,6 +47,9 @@ pub fn handle_battle_input(
     mut anim_q: Query<&mut UnitVisualAnim>,
     mut sfx_writer: MessageWriter<PlaySfxEvent>,
 ) {
+    // Always drain raw touch events every frame so stale events are never replayed later.
+    let frame_touch_events: Vec<TouchInput> = touch_events.read().copied().collect();
+
     // Debug shortcut matching `board.gd:109` (Home key -> instant victory in debug builds)
     #[cfg(debug_assertions)]
     if keys.just_pressed(KeyCode::Home) && !battle.is_battle_finished {
@@ -166,14 +187,56 @@ pub fn handle_battle_input(
                 12.0,
             ));
 
-            battle.phase = BattlePhase::PlayerDragging {
+            let mut ctx = DragStepCtx {
                 unit: uid,
                 start_cell: unit.cell,
                 has_exited_cell: false,
                 drag_timer_started: false,
+                velocity: Vec2::ZERO,
+                died: false,
+            };
+
+            // If a touch started and already moved within the same frame, sweep immediately
+            // to eliminate an extra frame of startup drag latency.
+            if let Some(touch_id) = active_touch {
+                let moved_targets: Vec<Vec2> = frame_touch_events
+                    .iter()
+                    .filter(|ev| ev.id == touch_id && ev.phase == TouchPhase::Moved)
+                    .filter_map(|ev| camera.viewport_to_world_2d(cam_tf, ev.position).ok())
+                    .map(world_to_board_local)
+                    .collect();
+                if !moved_targets.is_empty() {
+                    sweep_touch_targets(
+                        &mut battle,
+                        &mut commands,
+                        &assets,
+                        &mut anim_q,
+                        &mut sfx_writer,
+                        &mut ctx,
+                        &moved_targets,
+                        dt,
+                    );
+                    if ctx.died {
+                        release_dragged_unit(
+                            &mut battle,
+                            uid,
+                            ctx.has_exited_cell,
+                            ctx.drag_timer_started,
+                            DRAG_TIMER_SECONDS,
+                        );
+                        return;
+                    }
+                }
+            }
+
+            battle.phase = BattlePhase::PlayerDragging {
+                unit: uid,
+                start_cell: unit.cell,
+                has_exited_cell: ctx.has_exited_cell,
+                drag_timer_started: ctx.drag_timer_started,
                 drag_time_left: DRAG_TIMER_SECONDS,
                 long_press_timer: 0.0,
-                velocity: Vec2::ZERO,
+                velocity: ctx.velocity,
                 active_touch,
             };
         }
@@ -181,28 +244,113 @@ pub fn handle_battle_input(
         BattlePhase::PlayerDragging {
             unit,
             start_cell,
-            mut has_exited_cell,
-            mut drag_timer_started,
+            has_exited_cell,
+            drag_timer_started,
             mut drag_time_left,
             mut long_press_timer,
-            mut velocity,
+            velocity,
             active_touch,
         } => {
-            let drag_target_world = match active_touch {
+            let mut ctx = DragStepCtx {
+                unit,
+                start_cell,
+                has_exited_cell,
+                drag_timer_started,
+                velocity,
+                died: false,
+            };
+
+            match active_touch {
                 Some(touch_id) => {
+                    // Collect all coalesced touch positions for this finger in chronological order.
+                    let mut was_canceled = false;
+                    let mut touch_targets: Vec<Vec2> = Vec::new();
+                    for ev in &frame_touch_events {
+                        if ev.id != touch_id {
+                            continue;
+                        }
+                        match ev.phase {
+                            TouchPhase::Canceled => {
+                                was_canceled = true;
+                            }
+                            TouchPhase::Moved | TouchPhase::Ended => {
+                                if let Ok(world) = camera.viewport_to_world_2d(cam_tf, ev.position)
+                                {
+                                    touch_targets.push(world_to_board_local(world));
+                                }
+                            }
+                            TouchPhase::Started => {}
+                        }
+                    }
+
                     let Some(touch) = touches.get_pressed(touch_id) else {
+                        // Touch ended or was canceled this frame. If it ended cleanly after
+                        // moving in the same frame, sweep the final positions before releasing.
+                        if !was_canceled && !touch_targets.is_empty() {
+                            sweep_touch_targets(
+                                &mut battle,
+                                &mut commands,
+                                &assets,
+                                &mut anim_q,
+                                &mut sfx_writer,
+                                &mut ctx,
+                                &touch_targets,
+                                dt,
+                            );
+                        }
                         release_dragged_unit(
                             &mut battle,
                             unit,
-                            has_exited_cell,
-                            drag_timer_started,
+                            ctx.has_exited_cell,
+                            ctx.drag_timer_started,
                             drag_time_left,
                         );
                         return;
                     };
 
+                    // Advance 4-second drag timer once unit exits starting cell
+                    if ctx.drag_timer_started {
+                        drag_time_left = (drag_time_left - dt).max(0.0);
+                        battle.drag_bar_percent = (drag_time_left / DRAG_TIMER_SECONDS) * 100.0;
+                        if drag_time_left <= 0.0 {
+                            release_dragged_unit(&mut battle, unit, ctx.has_exited_cell, true, 0.0);
+                            return;
+                        }
+                    }
+
+                    // If no Moved events arrived this frame (stationary finger or sliding around
+                    // an obstacle toward the held finger), still track the active touch position.
+                    if touch_targets.is_empty()
+                        && let Ok(world) = camera.viewport_to_world_2d(cam_tf, touch.position())
+                    {
+                        touch_targets.push(world_to_board_local(world));
+                    }
+
+                    // Direct 1:1 swept dragging along finger trajectory with enemy collision sliding
+                    sweep_touch_targets(
+                        &mut battle,
+                        &mut commands,
+                        &assets,
+                        &mut anim_q,
+                        &mut sfx_writer,
+                        &mut ctx,
+                        &touch_targets,
+                        dt,
+                    );
+
+                    if ctx.died {
+                        release_dragged_unit(
+                            &mut battle,
+                            unit,
+                            ctx.has_exited_cell,
+                            ctx.drag_timer_started,
+                            drag_time_left,
+                        );
+                        return;
+                    }
+
                     // Long-press on touchscreen while still in starting cell inspects the unit
-                    if !has_exited_cell {
+                    if !ctx.has_exited_cell {
                         long_press_timer += dt;
                         if long_press_timer >= LONG_PRESS_SECONDS {
                             release_dragged_unit(&mut battle, unit, false, false, drag_time_left);
@@ -210,8 +358,6 @@ pub fn handle_battle_input(
                             return;
                         }
                     }
-
-                    camera.viewport_to_world_2d(cam_tf, touch.position()).ok()
                 }
                 None => {
                     // Check release conditions (mouse)
@@ -224,7 +370,7 @@ pub fn handle_battle_input(
                     // Double-click in Click mode while picked up without moving inspects the unit
                     if battle.drag_mode == DragMode::Click
                         && mouse.just_pressed(MouseButton::Left)
-                        && !has_exited_cell
+                        && !ctx.has_exited_cell
                         && let Some((prev_id, prev_t)) = battle.last_click_unit
                         && prev_id == unit
                         && (now - prev_t) <= DOUBLE_CLICK_SECONDS
@@ -236,7 +382,7 @@ pub fn handle_battle_input(
                     }
 
                     // Long-press in Hold mode while still in starting cell inspects the unit
-                    if battle.drag_mode == DragMode::Hold && !has_exited_cell {
+                    if battle.drag_mode == DragMode::Hold && !ctx.has_exited_cell {
                         long_press_timer += dt;
                         if long_press_timer >= LONG_PRESS_SECONDS {
                             release_dragged_unit(&mut battle, unit, false, false, drag_time_left);
@@ -249,168 +395,66 @@ pub fn handle_battle_input(
                         release_dragged_unit(
                             &mut battle,
                             unit,
-                            has_exited_cell,
-                            drag_timer_started,
+                            ctx.has_exited_cell,
+                            ctx.drag_timer_started,
                             drag_time_left,
                         );
                         return;
                     }
 
-                    cursor_world
-                }
-            };
+                    // Advance 4-second drag timer once unit exits starting cell
+                    if ctx.drag_timer_started {
+                        drag_time_left = (drag_time_left - dt).max(0.0);
+                        battle.drag_bar_percent = (drag_time_left / DRAG_TIMER_SECONDS) * 100.0;
+                        if drag_time_left <= 0.0 {
+                            release_dragged_unit(&mut battle, unit, ctx.has_exited_cell, true, 0.0);
+                            return;
+                        }
+                    }
 
-            // Advance 4-second drag timer once unit exits starting cell
-            if drag_timer_started {
-                drag_time_left = (drag_time_left - dt).max(0.0);
-                battle.drag_bar_percent = (drag_time_left / DRAG_TIMER_SECONDS) * 100.0;
-                if drag_time_left <= 0.0 {
-                    release_dragged_unit(&mut battle, unit, has_exited_cell, true, 0.0);
-                    return;
-                }
-            }
-
-            // Move unit smoothly towards active pointer (mouse cursor or finger touch) with collision sliding
-            if let Some(world_pointer) = drag_target_world {
-                let target_local = world_to_board_local(world_pointer);
-                let current_pos = battle
-                    .units
-                    .get(&unit)
-                    .map(|u| u.board_pos)
-                    .unwrap_or(target_local);
-                let error = target_local - current_pos;
-                velocity = (error * DRAG_KP * DRAG_VELOCITY).clamp_length_max(DRAG_MAX_VELOCITY);
-
-                let new_pos = slide_unit_with_enemy_collisions(
-                    current_pos,
-                    velocity * dt,
-                    &battle,
-                    unit,
-                );
-
-                if let Some(u) = battle.units.get_mut(&unit) {
-                    u.board_pos = new_pos;
-                }
-
-                // Check if unit crossed into a new cell
-                let current_cell = battle
-                    .units
-                    .get(&unit)
-                    .map(|u| u.cell)
-                    .unwrap_or(start_cell);
-                let candidate_cell = board_local_to_cell(new_pos);
-
-                if candidate_cell != current_cell {
-                    // Only enter cell if empty or occupied by a 1x1 ally (never an enemy)
-                    let occupant = battle.grid.unit_at(candidate_cell);
-                    let can_enter = match occupant {
-                        None => true,
-                        Some(occ_id) => battle
+                    // Move unit smoothly towards mouse cursor with collision sliding
+                    if let Some(world_pointer) = cursor_world {
+                        let target_local = world_to_board_local(world_pointer);
+                        let current_pos = battle
                             .units
-                            .get(&occ_id)
-                            .is_some_and(|o| o.faction == Faction::Player && !o.is_2x2()),
-                    };
+                            .get(&unit)
+                            .map(|u| u.board_pos)
+                            .unwrap_or(target_local);
+                        let error = target_local - current_pos;
+                        ctx.velocity =
+                            (error * DRAG_KP * DRAG_VELOCITY).clamp_length_max(DRAG_MAX_VELOCITY);
 
-                    if can_enter {
-                        // Prevent diagonal/multi-tile jumps cleanly by stepping orthogonally if needed
-                        let step_cell = if BattleGrid::manhattan(current_cell, candidate_cell) > 1 {
-                            choose_orthogonal_bridge(current_cell, candidate_cell, &battle)
-                                .unwrap_or(candidate_cell)
-                        } else {
-                            candidate_cell
-                        };
+                        let new_pos = slide_unit_with_enemy_collisions(
+                            current_pos,
+                            ctx.velocity * dt,
+                            &battle,
+                            unit,
+                        );
 
-                        let step_occ = battle.grid.unit_at(step_cell);
-                        let step_ok = step_occ.is_none_or(|occ_id| {
-                            battle
-                                .units
-                                .get(&occ_id)
-                                .is_some_and(|o| o.faction == Faction::Player && !o.is_2x2())
-                        });
+                        if let Some(u) = battle.units.get_mut(&unit) {
+                            u.board_pos = new_pos;
+                        }
 
-                        if step_ok && step_cell != current_cell {
-                            has_exited_cell = true;
-                            battle.last_click_unit = None;
-                            if !drag_timer_started {
-                                drag_timer_started = true;
-                            }
+                        let candidate_cell = board_local_to_cell(new_pos);
+                        try_step_into_cell(
+                            &mut battle,
+                            &mut commands,
+                            &assets,
+                            &mut anim_q,
+                            &mut sfx_writer,
+                            &mut ctx,
+                            candidate_cell,
+                        );
 
-                            // Swap grid cells
-                            battle.grid.set_unit(step_cell, Some(unit));
-                            battle.grid.set_unit(current_cell, step_occ);
-                            if let Some(u) = battle.units.get_mut(&unit) {
-                                u.cell = step_cell;
-                            }
-                            if let Some(occ_id) = step_occ {
-                                let from = battle
-                                    .units
-                                    .get(&occ_id)
-                                    .map(|o| o.board_pos)
-                                    .unwrap_or_else(|| cell_to_board_local(step_cell));
-                                let to = cell_to_board_local(current_cell);
-                                if let Some(o) = battle.units.get_mut(&occ_id) {
-                                    o.cell = current_cell;
-                                }
-                                if let Some(ent) =
-                                    battle.units.get(&occ_id).and_then(|o| o.entity)
-                                    && let Ok(mut anim) = anim_q.get_mut(ent)
-                                {
-                                    anim.start_move_tween(from, to, PLAYER_SWAP_VELOCITY, false);
-                                }
-                                sfx_writer.write(PlaySfxEvent::with_db(
-                                    assets.sfx_ceramic_drag_1.clone(),
-                                    12.0,
-                                ));
-                                activate_cell_trap(
-                                    &mut battle,
-                                    &mut commands,
-                                    &assets,
-                                    &mut sfx_writer,
-                                    current_cell,
-                                    occ_id,
-                                );
-                            }
-
-                            // Activate trap on entered cell
-                            activate_cell_trap(
+                        if ctx.died {
+                            release_dragged_unit(
                                 &mut battle,
-                                &mut commands,
-                                &assets,
-                                &mut sfx_writer,
-                                step_cell,
                                 unit,
+                                ctx.has_exited_cell,
+                                ctx.drag_timer_started,
+                                drag_time_left,
                             );
-
-                            // Check if any adjacent enemy flees (Fleer behavior)
-                            trigger_fleer_if_fast(
-                                &mut battle,
-                                &mut commands,
-                                &assets,
-                                &mut anim_q,
-                                &mut sfx_writer,
-                                unit,
-                                step_cell,
-                                velocity,
-                            );
-
-                            // Update trail & chain previews
-                            battle.trail_points.push(cell_to_board_local(step_cell));
-                            if battle.trail_points.len() > 24 {
-                                battle.trail_points.remove(0);
-                            }
-                            update_drag_previews(&mut battle, unit, step_cell);
-
-                            // If trap killed the active unit, force release immediately
-                            if battle.units.get(&unit).is_some_and(|u| u.is_dead()) {
-                                release_dragged_unit(
-                                    &mut battle,
-                                    unit,
-                                    has_exited_cell,
-                                    drag_timer_started,
-                                    drag_time_left,
-                                );
-                                return;
-                            }
+                            return;
                         }
                     }
                 }
@@ -419,17 +463,267 @@ pub fn handle_battle_input(
             battle.phase = BattlePhase::PlayerDragging {
                 unit,
                 start_cell,
-                has_exited_cell,
-                drag_timer_started,
+                has_exited_cell: ctx.has_exited_cell,
+                drag_timer_started: ctx.drag_timer_started,
                 drag_time_left,
                 long_press_timer,
-                velocity,
+                velocity: ctx.velocity,
                 active_touch,
             };
         }
 
         _ => {}
     }
+}
+
+/// Directly sweeps a touch-dragged unit along all coalesced target positions in the current frame,
+/// sliding cleanly around enemy colliders and triggering every cell swap / trap / fleer along the path.
+#[allow(clippy::too_many_arguments)]
+fn sweep_touch_targets(
+    battle: &mut BattleState,
+    commands: &mut Commands,
+    assets: &GameAssets,
+    anim_q: &mut Query<&mut UnitVisualAnim>,
+    sfx_writer: &mut MessageWriter<PlaySfxEvent>,
+    ctx: &mut DragStepCtx,
+    targets: &[Vec2],
+    dt: f32,
+) {
+    if targets.is_empty() {
+        return;
+    }
+
+    let Some(mut pos) = battle.units.get(&ctx.unit).map(|u| u.board_pos) else {
+        return;
+    };
+
+    let half = 32.0;
+    let min_x = half;
+    let max_x = GRID_PIXEL_WIDTH - half;
+    let min_y = half;
+    let max_y = GRID_PIXEL_HEIGHT - half;
+
+    let clamp_to_board = |p: Vec2| Vec2::new(p.x.clamp(min_x, max_x), p.y.clamp(min_y, max_y));
+
+    let mut total_path_len = 0.0_f32;
+    let mut prev_pt = pos;
+    for &raw_target in targets {
+        let clamped = clamp_to_board(raw_target);
+        total_path_len += prev_pt.distance(clamped);
+        prev_pt = clamped;
+    }
+
+    let prev_vel = ctx.velocity;
+    let vel_alpha = (dt * 20.0).min(1.0);
+    if total_path_len < 1e-4 {
+        if dt > 1e-5 {
+            ctx.velocity = prev_vel.lerp(Vec2::ZERO, vel_alpha);
+        }
+        return;
+    }
+
+    let mut obstacles = collect_enemy_obstacles(battle, ctx.unit);
+    let mut last_step_vel = Vec2::ZERO;
+
+    for &raw_target in targets {
+        let target = clamp_to_board(raw_target);
+        let seg_delta = target - pos;
+        let seg_len = seg_delta.length();
+        if seg_len < 1e-4 {
+            continue;
+        }
+
+        let steps =
+            ((seg_len / TOUCH_SWEEP_STEP_PX).ceil() as usize).clamp(1, TOUCH_SWEEP_MAX_STEPS);
+        let step_delta = seg_delta / steps as f32;
+        let step_delta_len = step_delta.length();
+
+        for _ in 0..steps {
+            let old_pos = pos;
+            // Resolve X axis
+            let cand_x = Vec2::new((pos.x + step_delta.x).clamp(min_x, max_x), pos.y);
+            if !overlaps_any(cand_x, half, &obstacles) {
+                pos.x = cand_x.x;
+            }
+            // Resolve Y axis
+            let cand_y = Vec2::new(pos.x, (pos.y + step_delta.y).clamp(min_y, max_y));
+            if !overlaps_any(cand_y, half, &obstacles) {
+                pos.y = cand_y.y;
+            }
+
+            let step_moved = pos - old_pos;
+            if step_moved.length_squared() < 1e-8 {
+                last_step_vel = Vec2::ZERO;
+                break;
+            }
+
+            if dt > 1e-5 && step_delta_len > 1e-6 {
+                let fraction_moved = step_moved.length() / step_delta_len;
+                last_step_vel =
+                    step_moved.normalize_or_zero() * (fraction_moved * total_path_len / dt);
+                ctx.velocity = prev_vel.lerp(last_step_vel, vel_alpha);
+            }
+
+            if let Some(u) = battle.units.get_mut(&ctx.unit) {
+                u.board_pos = pos;
+            }
+
+            // Up to 2 steps so crossing a cell corner diagonally completes both orthogonal steps in order.
+            for _ in 0..2 {
+                let candidate_cell = board_local_to_cell(pos);
+                let current_cell = battle
+                    .units
+                    .get(&ctx.unit)
+                    .map(|u| u.cell)
+                    .unwrap_or(ctx.start_cell);
+                if candidate_cell == current_cell {
+                    break;
+                }
+                if try_step_into_cell(
+                    battle,
+                    commands,
+                    assets,
+                    anim_q,
+                    sfx_writer,
+                    ctx,
+                    candidate_cell,
+                ) {
+                    if ctx.died {
+                        return;
+                    }
+                    // Refresh enemy colliders in case an adjacent Fleer enemy just fled.
+                    obstacles = collect_enemy_obstacles(battle, ctx.unit);
+                } else {
+                    break;
+                }
+            }
+        }
+    }
+
+    if dt > 1e-5 {
+        ctx.velocity = prev_vel.lerp(last_step_vel, vel_alpha);
+    }
+}
+
+/// Attempts to move the dragged unit into `candidate_cell` (bridging orthogonally if needed),
+/// swapping with any 1x1 ally, activating traps, triggering Fleer enemies, and updating previews.
+#[allow(clippy::too_many_arguments)]
+fn try_step_into_cell(
+    battle: &mut BattleState,
+    commands: &mut Commands,
+    assets: &GameAssets,
+    anim_q: &mut Query<&mut UnitVisualAnim>,
+    sfx_writer: &mut MessageWriter<PlaySfxEvent>,
+    ctx: &mut DragStepCtx,
+    candidate_cell: IVec2,
+) -> bool {
+    let current_cell = battle
+        .units
+        .get(&ctx.unit)
+        .map(|u| u.cell)
+        .unwrap_or(ctx.start_cell);
+    if candidate_cell == current_cell {
+        return false;
+    }
+
+    // Only enter cell if empty or occupied by a 1x1 ally (never an enemy)
+    let occupant = battle.grid.unit_at(candidate_cell);
+    let can_enter = match occupant {
+        None => true,
+        Some(occ_id) => battle
+            .units
+            .get(&occ_id)
+            .is_some_and(|o| o.faction == Faction::Player && !o.is_2x2()),
+    };
+    if !can_enter {
+        return false;
+    }
+
+    // Prevent diagonal/multi-tile jumps cleanly by stepping orthogonally if needed
+    let step_cell = if BattleGrid::manhattan(current_cell, candidate_cell) > 1 {
+        choose_orthogonal_bridge(current_cell, candidate_cell, battle).unwrap_or(candidate_cell)
+    } else {
+        candidate_cell
+    };
+
+    let step_occ = battle.grid.unit_at(step_cell);
+    let step_ok = step_occ.is_none_or(|occ_id| {
+        battle
+            .units
+            .get(&occ_id)
+            .is_some_and(|o| o.faction == Faction::Player && !o.is_2x2())
+    });
+    if !step_ok || step_cell == current_cell {
+        return false;
+    }
+
+    ctx.has_exited_cell = true;
+    battle.last_click_unit = None;
+    if !ctx.drag_timer_started {
+        ctx.drag_timer_started = true;
+    }
+
+    // Swap grid cells
+    battle.grid.set_unit(step_cell, Some(ctx.unit));
+    battle.grid.set_unit(current_cell, step_occ);
+    if let Some(u) = battle.units.get_mut(&ctx.unit) {
+        u.cell = step_cell;
+    }
+    if let Some(occ_id) = step_occ {
+        let from = battle
+            .units
+            .get(&occ_id)
+            .map(|o| o.board_pos)
+            .unwrap_or_else(|| cell_to_board_local(step_cell));
+        let to = cell_to_board_local(current_cell);
+        if let Some(o) = battle.units.get_mut(&occ_id) {
+            o.cell = current_cell;
+        }
+        if let Some(ent) = battle.units.get(&occ_id).and_then(|o| o.entity)
+            && let Ok(mut anim) = anim_q.get_mut(ent)
+        {
+            anim.start_move_tween(from, to, PLAYER_SWAP_VELOCITY, false);
+        }
+        sfx_writer.write(PlaySfxEvent::with_db(
+            assets.sfx_ceramic_drag_1.clone(),
+            12.0,
+        ));
+        activate_cell_trap(
+            battle,
+            commands,
+            assets,
+            sfx_writer,
+            current_cell,
+            occ_id,
+        );
+    }
+
+    // Activate trap on entered cell
+    activate_cell_trap(battle, commands, assets, sfx_writer, step_cell, ctx.unit);
+
+    // Check if any adjacent enemy flees (Fleer behavior)
+    trigger_fleer_if_fast(
+        battle,
+        commands,
+        assets,
+        anim_q,
+        sfx_writer,
+        ctx.unit,
+        step_cell,
+        ctx.velocity,
+    );
+
+    // Update trail & chain previews
+    battle.trail_points.push(cell_to_board_local(step_cell));
+    if battle.trail_points.len() > 24 {
+        battle.trail_points.remove(0);
+    }
+    update_drag_previews(battle, ctx.unit, step_cell);
+
+    if battle.units.get(&ctx.unit).is_some_and(|u| u.is_dead()) {
+        ctx.died = true;
+    }
+    true
 }
 
 trait AcceptKeyExt {
@@ -490,20 +784,8 @@ fn update_drag_previews(battle: &mut BattleState, unit: UnitId, cell: IVec2) {
     battle.preview_lines = endpoints.into_iter().map(|e| (cell, e)).collect();
 }
 
-/// Slides dragged 1x1 unit (`64x64` collider) against board bounds and enemy colliders cleanly.
-fn slide_unit_with_enemy_collisions(
-    start: Vec2,
-    delta: Vec2,
-    battle: &BattleState,
-    moving_unit: UnitId,
-) -> Vec2 {
-    let half = 32.0;
-    let min_x = half;
-    let max_x = GRID_PIXEL_WIDTH - half;
-    let min_y = half;
-    let max_y = GRID_PIXEL_HEIGHT - half;
-
-    // Collect enemy AABBs (board-local)
+/// Collects board-local `(center, half_extents)` AABBs for all alive enemy units.
+fn collect_enemy_obstacles(battle: &BattleState, moving_unit: UnitId) -> Vec<(Vec2, Vec2)> {
     let mut obstacles: Vec<(Vec2, Vec2)> = Vec::new();
     for (&uid, u) in &battle.units {
         if uid == moving_unit || u.faction == Faction::Player || !u.is_alive() {
@@ -521,6 +803,23 @@ fn slide_unit_with_enemy_collisions(
         };
         obstacles.push((center, ext));
     }
+    obstacles
+}
+
+/// Slides dragged 1x1 unit (`64x64` collider) against board bounds and enemy colliders cleanly.
+fn slide_unit_with_enemy_collisions(
+    start: Vec2,
+    delta: Vec2,
+    battle: &BattleState,
+    moving_unit: UnitId,
+) -> Vec2 {
+    let half = 32.0;
+    let min_x = half;
+    let max_x = GRID_PIXEL_WIDTH - half;
+    let min_y = half;
+    let max_y = GRID_PIXEL_HEIGHT - half;
+
+    let obstacles = collect_enemy_obstacles(battle, moving_unit);
 
     let steps = ((delta.length() / 12.0).ceil() as usize).clamp(1, 16);
     let step_delta = delta / steps as f32;
