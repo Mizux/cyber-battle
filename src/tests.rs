@@ -83,8 +83,26 @@ fn coordinate_roundtrip() {
             assert!((local - cell_to_board_local(c)).length() < 0.001);
             assert_eq!(board_local_to_cell(local), c);
             assert!((board_local_to_world(local) - world).length() < 0.001);
+            assert_eq!(crate::battle::grid::world_to_cell_checked(world), Some(c));
         }
     }
+
+    // Verify bottom-to-top y axis: y == 0 is at the bottom, y == 7 is at the top.
+    assert!(cell_to_world(IVec2::new(0, 0)).y < cell_to_world(IVec2::new(0, 7)).y);
+    assert!(cell_to_board_local(IVec2::new(0, 0)).y < cell_to_board_local(IVec2::new(0, 7)).y);
+    assert_eq!(Direction::Up.grid_delta(), (0, 1));
+    assert_eq!(Direction::Down.grid_delta(), (0, -1));
+    assert_eq!(Direction::from_grid_delta(0.0, 1.0), Direction::Up);
+    assert_eq!(Direction::from_grid_delta(0.0, -1.0), Direction::Down);
+    assert_eq!(
+        BattleGrid::corners(),
+        [
+            IVec2::new(0, 0),
+            IVec2::new(5, 0),
+            IVec2::new(0, 7),
+            IVec2::new(5, 7),
+        ]
+    );
 }
 
 #[test]
@@ -122,7 +140,7 @@ fn horizontal_vertical_corner_and_2x2_pincers_with_chains() {
     let chains = pincers[0].complete_chains();
     assert!(chains[1].contains(&p3), "P3 at (4,1) should chain vertically with P2 at (4,3)");
 
-    // Top-left corner pincer: E3 at (0,0), P4 at (1,0), P5 at (0,1)
+    // Bottom-left corner pincer: E3 at (0,0), P4 at (1,0), P5 at (0,1)
     let p4 = UnitId(4);
     let p5 = UnitId(5);
     let e3 = UnitId(12);
@@ -138,10 +156,40 @@ fn horizontal_vertical_corner_and_2x2_pincers_with_chains() {
     let corner_pincers = find_pincers(&grid, &units, p4);
     assert_eq!(corner_pincers.len(), 2);
     // Leading pincer (containing active_unit p4) must come FIRST!
-    assert_eq!(corner_pincers[0].orientation, PincerOrientation::TopLeftCorner);
+    assert_eq!(corner_pincers[0].orientation, PincerOrientation::BottomLeftCorner);
     assert_eq!(corner_pincers[0].pincered_units, vec![e3]);
 
-    // 2x2 Boss pincer test: Boss occupies (2,5),(3,5),(2,6),(3,6), players at (1,5) and (4,5)
+    // Vertical pincer (bottom to top) and top-left corner pincer at (0,7)
+    let mut vgrid = BattleGrid::new();
+    let mut vunits = HashMap::new();
+    let vp1 = UnitId(21);
+    let vp2 = UnitId(22);
+    let ve1 = UnitId(23);
+    let tp1 = UnitId(24);
+    let tp2 = UnitId(25);
+    let te1 = UnitId(26);
+    for u in [
+        UnitData::new_player(vp1, JobId::Yachie, 10, IVec2::new(2, 1)),
+        UnitData::new_enemy(ve1, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(2, 2), 1, &ai_spec),
+        UnitData::new_player(vp2, JobId::Saki, 10, IVec2::new(2, 3)),
+        UnitData::new_enemy(te1, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(0, 7), 1, &ai_spec),
+        UnitData::new_player(tp1, JobId::Yuuma, 10, IVec2::new(1, 7)),
+        UnitData::new_player(tp2, JobId::WolfSpirit, 10, IVec2::new(0, 6)),
+    ] {
+        vgrid.set_unit(u.cell, Some(u.id));
+        vunits.insert(u.id, u);
+    }
+    let vpincers = find_pincers(&vgrid, &vunits, vp1);
+    assert_eq!(vpincers.len(), 2);
+    assert_eq!(vpincers[0].orientation, PincerOrientation::Vertical);
+    assert_eq!(vpincers[0].start_cell, IVec2::new(2, 1));
+    assert_eq!(vpincers[0].end_cell, IVec2::new(2, 3));
+    assert_eq!(vpincers[0].pincered_units, vec![ve1]);
+    assert_eq!(vpincers[1].orientation, PincerOrientation::TopLeftCorner);
+    assert_eq!(vpincers[1].pincered_units, vec![te1]);
+
+    // 2x2 Boss pincer test: Boss anchored at bottom-left (2,5) occupies (2,5),(3,5),(2,6),(3,6),
+    // players at (1,5) and (4,5)
     let mut bgrid = BattleGrid::new();
     let mut bunits = HashMap::new();
     let bp1 = UnitId(1);
@@ -214,6 +262,12 @@ fn aoe_shapes_and_pusher() {
     assert_eq!(pushed, Some((p1, IVec2::new(3, 3))));
     assert_eq!(grid.unit_at(IVec2::new(2, 3)), None);
     assert_eq!(grid.unit_at(IVec2::new(3, 3)), Some(p1));
+
+    // Vertical pusher test (bottom-up): push unit at (3,3) coming from below (3,2) -> moves up to (3,4)
+    let pushed_up = push_unit_from_cell(&mut grid, &mut units, IVec2::new(3, 2), IVec2::new(3, 3));
+    assert_eq!(pushed_up, Some((p1, IVec2::new(3, 4))));
+    assert_eq!(grid.unit_at(IVec2::new(3, 3)), None);
+    assert_eq!(grid.unit_at(IVec2::new(3, 4)), Some(p1));
 }
 
 #[test]
@@ -896,12 +950,12 @@ fn touch_input_drags_swaps_and_releases_player_unit_on_mobile_viewport() {
     let (p0_id, p0_start, p1_id, p1_start) = {
         let mut battle = app.world_mut().resource_mut::<BattleState>();
         battle.phase = BattlePhase::PlayerIdle;
-        let p0 = battle.player_unit_ids[0]; // GreavesOfClay spawn (2, 4)
-        let p1 = battle.player_unit_ids[1]; // GreavesOfClay spawn (3, 4)
+        let p0 = battle.player_unit_ids[0]; // GreavesOfClay spawn (2, 3)
+        let p1 = battle.player_unit_ids[1]; // GreavesOfClay spawn (3, 3)
         (p0, battle.units[&p0].cell, p1, battle.units[&p1].cell)
     };
-    assert_eq!(p0_start, IVec2::new(2, 4));
-    assert_eq!(p1_start, IVec2::new(3, 4));
+    assert_eq!(p0_start, IVec2::new(2, 3));
+    assert_eq!(p1_start, IVec2::new(3, 3));
 
     let window_entity = app
         .world_mut()
@@ -946,7 +1000,7 @@ fn touch_input_drags_swaps_and_releases_player_unit_on_mobile_viewport() {
     }
 
     // 2. Stray second finger touches elsewhere and releases -> must NOT cancel finger 1's drag.
-    let stray_pos = cell_viewport_pos(&mut app, IVec2::new(0, 7));
+    let stray_pos = cell_viewport_pos(&mut app, IVec2::new(0, 0));
     app.world_mut().write_message(TouchInput {
         phase: TouchPhase::Started,
         position: stray_pos,
@@ -1225,16 +1279,16 @@ fn touch_direct_swept_drag_tracks_1to1_without_tunneling_and_disables_msaa() {
         app.update();
     }
 
-    let (p0_id, p1_id, enemy_at_2_2) = {
+    let (p0_id, p1_id, enemy_at_2_5) = {
         let mut battle = app.world_mut().resource_mut::<BattleState>();
         battle.phase = BattlePhase::PlayerIdle;
-        let p0 = battle.player_unit_ids[0]; // (2, 4)
-        let p1 = battle.player_unit_ids[1]; // (3, 4)
-        let e22 = battle
+        let p0 = battle.player_unit_ids[0]; // (2, 3)
+        let p1 = battle.player_unit_ids[1]; // (3, 3)
+        let e25 = battle
             .grid
-            .unit_at(IVec2::new(2, 2))
-            .expect("GreavesOfClay wave 1 should have enemy at (2, 2)");
-        (p0, p1, e22)
+            .unit_at(IVec2::new(2, 5))
+            .expect("GreavesOfClay wave 1 should have enemy at (2, 5)");
+        (p0, p1, e25)
     };
 
     let window_entity = app
@@ -1243,11 +1297,11 @@ fn touch_direct_swept_drag_tracks_1to1_without_tunneling_and_disables_msaa() {
         .single(app.world())
         .expect("PrimaryWindow should exist");
 
-    // 1. Touch down on p0 at (2, 4) -> picks up unit and switches Camera2d to Msaa::Off.
-    let p_2_4 = cell_viewport_pos(&mut app, IVec2::new(2, 4));
+    // 1. Touch down on p0 at (2, 3) -> picks up unit and switches Camera2d to Msaa::Off.
+    let p_2_3 = cell_viewport_pos(&mut app, IVec2::new(2, 3));
     app.world_mut().write_message(TouchInput {
         phase: TouchPhase::Started,
-        position: p_2_4,
+        position: p_2_3,
         window: window_entity,
         force: None,
         id: 100,
@@ -1263,11 +1317,11 @@ fn touch_direct_swept_drag_tracks_1to1_without_tunneling_and_disables_msaa() {
         );
     }
 
-    // 2. Single-frame 300px swipe right across p1 at (3, 4) to (5, 4) -> 1:1 tracking in 1 frame!
-    let p_5_4 = cell_viewport_pos(&mut app, IVec2::new(5, 4));
+    // 2. Single-frame 300px swipe right across p1 at (3, 3) to (5, 3) -> 1:1 tracking in 1 frame!
+    let p_5_3 = cell_viewport_pos(&mut app, IVec2::new(5, 3));
     app.world_mut().write_message(TouchInput {
         phase: TouchPhase::Moved,
-        position: p_5_4,
+        position: p_5_3,
         window: window_entity,
         force: None,
         id: 100,
@@ -1276,28 +1330,28 @@ fn touch_direct_swept_drag_tracks_1to1_without_tunneling_and_disables_msaa() {
 
     {
         let battle = app.world().resource::<BattleState>();
-        let expected_pos = cell_to_board_local(IVec2::new(5, 4));
+        let expected_pos = cell_to_board_local(IVec2::new(5, 3));
         assert!(
             battle.units[&p0_id].board_pos.distance(expected_pos) < 1.0,
             "Touch drag should reach target 1:1 in a single frame, got {:?} vs expected {:?}",
             battle.units[&p0_id].board_pos,
             expected_pos
         );
-        assert_eq!(battle.units[&p0_id].cell, IVec2::new(5, 4));
+        assert_eq!(battle.units[&p0_id].cell, IVec2::new(5, 3));
         assert_eq!(
             battle.units[&p1_id].cell,
-            IVec2::new(2, 4),
+            IVec2::new(2, 3),
             "Intermediate ally p1 should have swapped cleanly during the single-frame multi-cell sweep"
         );
-        assert_eq!(battle.grid.unit_at(IVec2::new(5, 4)), Some(p0_id));
-        assert_eq!(battle.grid.unit_at(IVec2::new(2, 4)), Some(p1_id));
+        assert_eq!(battle.grid.unit_at(IVec2::new(5, 3)), Some(p0_id));
+        assert_eq!(battle.grid.unit_at(IVec2::new(2, 3)), Some(p1_id));
     }
 
-    // 3. Swipe back to (2, 4) then try to swipe 400px straight through enemy at (2, 2) to (2, 0):
+    // 3. Swipe back to (2, 3) then try to swipe 400px straight through enemy at (2, 5) to (2, 7):
     //    must stop cleanly below the enemy without tunneling!
     app.world_mut().write_message(TouchInput {
         phase: TouchPhase::Moved,
-        position: p_2_4,
+        position: p_2_3,
         window: window_entity,
         force: None,
         id: 100,
@@ -1305,13 +1359,13 @@ fn touch_direct_swept_drag_tracks_1to1_without_tunneling_and_disables_msaa() {
     app.update();
     assert_eq!(
         app.world().resource::<BattleState>().units[&p0_id].cell,
-        IVec2::new(2, 4)
+        IVec2::new(2, 3)
     );
 
-    let p_2_0 = cell_viewport_pos(&mut app, IVec2::new(2, 0));
+    let p_2_7 = cell_viewport_pos(&mut app, IVec2::new(2, 7));
     app.world_mut().write_message(TouchInput {
         phase: TouchPhase::Moved,
-        position: p_2_0,
+        position: p_2_7,
         window: window_entity,
         force: None,
         id: 100,
@@ -1320,27 +1374,27 @@ fn touch_direct_swept_drag_tracks_1to1_without_tunneling_and_disables_msaa() {
 
     {
         let battle = app.world().resource::<BattleState>();
-        let enemy_center = cell_to_board_local(IVec2::new(2, 2));
+        let enemy_center = cell_to_board_local(IVec2::new(2, 5));
         assert_eq!(
             battle.units[&p0_id].cell,
-            IVec2::new(2, 3),
-            "Fast touch swipe directly through an enemy must stop at adjacent cell (2, 3)"
+            IVec2::new(2, 4),
+            "Fast touch swipe directly through an enemy must stop at adjacent cell (2, 4)"
         );
         assert!(
-            battle.units[&p0_id].board_pos.y >= enemy_center.y + 64.0 - 0.1,
+            battle.units[&p0_id].board_pos.y <= enemy_center.y - 64.0 + 0.1,
             "Dragged unit must not penetrate enemy collider (y={:.2}, enemy_bottom={:.2})",
             battle.units[&p0_id].board_pos.y,
-            enemy_center.y + 64.0
+            enemy_center.y - 64.0
         );
-        assert_eq!(battle.grid.unit_at(IVec2::new(2, 2)), Some(enemy_at_2_2));
+        assert_eq!(battle.grid.unit_at(IVec2::new(2, 5)), Some(enemy_at_2_5));
     }
 
-    // 4. Coalesced multi-point touch path in a SINGLE frame curving around enemy (2, 2):
-    //    (2, 3) -> (1, 3) -> (1, 1) -> (2, 1).
-    let p_1_3 = cell_viewport_pos(&mut app, IVec2::new(1, 3));
-    let p_1_1 = cell_viewport_pos(&mut app, IVec2::new(1, 1));
-    let p_2_1 = cell_viewport_pos(&mut app, IVec2::new(2, 1));
-    for pos in [p_1_3, p_1_1, p_2_1] {
+    // 4. Coalesced multi-point touch path in a SINGLE frame curving around enemy (2, 5):
+    //    (2, 4) -> (1, 4) -> (1, 6) -> (2, 6).
+    let p_1_4 = cell_viewport_pos(&mut app, IVec2::new(1, 4));
+    let p_1_6 = cell_viewport_pos(&mut app, IVec2::new(1, 6));
+    let p_2_6 = cell_viewport_pos(&mut app, IVec2::new(2, 6));
+    for pos in [p_1_4, p_1_6, p_2_6] {
         app.world_mut().write_message(TouchInput {
             phase: TouchPhase::Moved,
             position: pos,
@@ -1353,27 +1407,27 @@ fn touch_direct_swept_drag_tracks_1to1_without_tunneling_and_disables_msaa() {
 
     {
         let battle = app.world().resource::<BattleState>();
-        let expected = cell_to_board_local(IVec2::new(2, 1));
+        let expected = cell_to_board_local(IVec2::new(2, 6));
         assert_eq!(
             battle.units[&p0_id].cell,
-            IVec2::new(2, 1),
+            IVec2::new(2, 6),
             "Coalesced touch points should navigate cleanly around an enemy in one frame"
         );
         assert!(battle.units[&p0_id].board_pos.distance(expected) < 1.0);
     }
 
-    // 5. Same-frame Moved + Ended (quick flick-and-lift) moves into (3, 1) before releasing.
-    let p_3_1 = cell_viewport_pos(&mut app, IVec2::new(3, 1));
+    // 5. Same-frame Moved + Ended (quick flick-and-lift) moves into (3, 6) before releasing.
+    let p_3_6 = cell_viewport_pos(&mut app, IVec2::new(3, 6));
     app.world_mut().write_message(TouchInput {
         phase: TouchPhase::Moved,
-        position: p_3_1,
+        position: p_3_6,
         window: window_entity,
         force: None,
         id: 100,
     });
     app.world_mut().write_message(TouchInput {
         phase: TouchPhase::Ended,
-        position: p_3_1,
+        position: p_3_6,
         window: window_entity,
         force: None,
         id: 100,
@@ -1382,7 +1436,7 @@ fn touch_direct_swept_drag_tracks_1to1_without_tunneling_and_disables_msaa() {
 
     {
         let battle = app.world().resource::<BattleState>();
-        assert_eq!(battle.units[&p0_id].cell, IVec2::new(3, 1));
+        assert_eq!(battle.units[&p0_id].cell, IVec2::new(3, 6));
         assert!(matches!(
             battle.phase,
             BattlePhase::PlayerSnapping {
@@ -1430,10 +1484,10 @@ fn mouse_click_and_hold_drag_modes_still_work() {
         let mut battle = app.world_mut().resource_mut::<BattleState>();
         battle.phase = BattlePhase::PlayerIdle;
         battle.drag_mode = DragMode::Click;
-        let p0 = battle.player_unit_ids[0]; // (2, 5)
+        let p0 = battle.player_unit_ids[0]; // (2, 2)
         (p0, battle.units[&p0].cell)
     };
-    let next_cell = IVec2::new(p0_cell.x, p0_cell.y - 1); // (2, 4)
+    let next_cell = IVec2::new(p0_cell.x, p0_cell.y + 1); // (2, 3)
 
     let window_entity = app
         .world_mut()

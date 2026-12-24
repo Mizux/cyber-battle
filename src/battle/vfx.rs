@@ -414,24 +414,24 @@ pub fn spawn_pincer_highlight(
             (assets.pincer_highlights[idx].clone(), mid, rot)
         }
         PincerOrientation::TopLeftCorner => {
-            let corner_local = Vec2::new(start_local.x.min(end_local.x), start_local.y.min(end_local.y));
-            let pos = board_local_to_world(corner_local + Vec2::new(50.0, 50.0));
+            let corner_local = Vec2::new(start_local.x.min(end_local.x), start_local.y.max(end_local.y));
+            let pos = board_local_to_world(corner_local + Vec2::new(50.0, -50.0));
             (assets.pincer_highlight_corner.clone(), pos, 0.0)
         }
         PincerOrientation::TopRightCorner => {
-            let corner_local = Vec2::new(start_local.x.max(end_local.x), start_local.y.min(end_local.y));
-            let pos = board_local_to_world(corner_local + Vec2::new(-50.0, 50.0));
+            let corner_local = Vec2::new(start_local.x.max(end_local.x), start_local.y.max(end_local.y));
+            let pos = board_local_to_world(corner_local + Vec2::new(-50.0, -50.0));
             // Godot +90 deg CW -> Bevy -90 deg CCW
             (assets.pincer_highlight_corner.clone(), pos, -std::f32::consts::FRAC_PI_2)
         }
         PincerOrientation::BottomRightCorner => {
-            let corner_local = Vec2::new(start_local.x.max(end_local.x), start_local.y.max(end_local.y));
-            let pos = board_local_to_world(corner_local + Vec2::new(-50.0, -50.0));
+            let corner_local = Vec2::new(start_local.x.max(end_local.x), start_local.y.min(end_local.y));
+            let pos = board_local_to_world(corner_local + Vec2::new(-50.0, 50.0));
             (assets.pincer_highlight_corner.clone(), pos, std::f32::consts::PI)
         }
         PincerOrientation::BottomLeftCorner => {
-            let corner_local = Vec2::new(start_local.x.min(end_local.x), start_local.y.max(end_local.y));
-            let pos = board_local_to_world(corner_local + Vec2::new(50.0, -50.0));
+            let corner_local = Vec2::new(start_local.x.min(end_local.x), start_local.y.min(end_local.y));
+            let pos = board_local_to_world(corner_local + Vec2::new(50.0, 50.0));
             // Godot -90 deg CCW -> Bevy +90 deg CCW
             (assets.pincer_highlight_corner.clone(), pos, std::f32::consts::FRAC_PI_2)
         }

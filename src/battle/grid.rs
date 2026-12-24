@@ -39,8 +39,8 @@ pub struct GridCell {
     pub trap: Option<TrapData>,
 }
 
-/// 6x8 battle grid using Godot's top-left coordinate system:
-/// `x in 0..6` (left -> right), `y in 0..8` (top -> bottom).
+/// 6x8 battle grid using a bottom-left coordinate system:
+/// `x in 0..6` (left -> right), `y in 0..8` (bottom -> top, `y == 0` is at the bottom).
 #[derive(Debug, Clone)]
 pub struct BattleGrid {
     pub cells: Vec<GridCell>, // index = y * GRID_WIDTH + x
@@ -103,7 +103,7 @@ impl BattleGrid {
 
     pub fn find_unit_anchor(&self, unit: UnitId) -> Option<IVec2> {
         // Because cells are stored in row-major order (y ascending, x ascending),
-        // the first cell matching a 2x2 unit is always its top-left anchor cell!
+        // the first cell matching a 2x2 unit is always its bottom-left anchor cell!
         self.cells
             .iter()
             .find(|cell| cell.unit == Some(unit))
@@ -136,7 +136,7 @@ impl BattleGrid {
         out
     }
 
-    /// Returns the 4 cells of a 2x2 unit whose top-left cell is `c`, or empty if out of bounds.
+    /// Returns the 4 cells of a 2x2 unit whose bottom-left cell is `c`, or empty if out of bounds.
     pub fn cells_in_2x2_area(c: IVec2) -> Vec<IVec2> {
         let candidates = [
             c,
@@ -163,10 +163,10 @@ impl BattleGrid {
 
     pub fn corners() -> [IVec2; 4] {
         [
-            IVec2::new(0, GRID_HEIGHT - 1),              // BottomLeft
-            IVec2::new(GRID_WIDTH - 1, GRID_HEIGHT - 1), // BottomRight
-            IVec2::new(0, 0),                            // TopLeft
-            IVec2::new(GRID_WIDTH - 1, 0),               // TopRight
+            IVec2::new(0, 0),                            // BottomLeft
+            IVec2::new(GRID_WIDTH - 1, 0),               // BottomRight
+            IVec2::new(0, GRID_HEIGHT - 1),              // TopLeft
+            IVec2::new(GRID_WIDTH - 1, GRID_HEIGHT - 1), // TopRight
         ]
     }
 
@@ -185,22 +185,22 @@ impl BattleGrid {
     }
 }
 
-/// Convert board-local Godot coordinates (x right, y down, 0..602 x 0..802) to Bevy 2D world coordinates
-/// (origin at center of 720x960 camera, x right, y up).
+/// Convert board-local coordinates (origin at bottom-left of board, x right, y up, 0..602 x 0..802)
+/// to Bevy 2D world coordinates (origin at center of 720x960 camera, x right, y up).
 pub fn board_local_to_world(pos: Vec2) -> Vec2 {
-    let sx = BOARD_SCREEN_OFFSET_X + pos.x;
-    let sy = BOARD_SCREEN_OFFSET_Y + pos.y;
-    Vec2::new(sx - 360.0, 480.0 - sy)
+    let board_left = BOARD_SCREEN_OFFSET_X - 360.0;
+    let board_bottom = 480.0 - (BOARD_SCREEN_OFFSET_Y + GRID_PIXEL_HEIGHT);
+    Vec2::new(board_left + pos.x, board_bottom + pos.y)
 }
 
-/// Convert Bevy 2D world coordinates back to board-local Godot coordinates (x right, y down).
+/// Convert Bevy 2D world coordinates back to board-local coordinates (origin at bottom-left, x right, y up).
 pub fn world_to_board_local(world: Vec2) -> Vec2 {
-    let sx = world.x + 360.0;
-    let sy = 480.0 - world.y;
-    Vec2::new(sx - BOARD_SCREEN_OFFSET_X, sy - BOARD_SCREEN_OFFSET_Y)
+    let board_left = BOARD_SCREEN_OFFSET_X - 360.0;
+    let board_bottom = 480.0 - (BOARD_SCREEN_OFFSET_Y + GRID_PIXEL_HEIGHT);
+    Vec2::new(world.x - board_left, world.y - board_bottom)
 }
 
-/// Cell center in board-local Godot coordinates.
+/// Cell center in board-local coordinates (x right, y up).
 pub fn cell_to_board_local(c: IVec2) -> Vec2 {
     Vec2::new(c.x as f32 * TILE_SIZE + HALF_TILE, c.y as f32 * TILE_SIZE + HALF_TILE)
 }
@@ -210,7 +210,7 @@ pub fn cell_to_world(c: IVec2) -> Vec2 {
     board_local_to_world(cell_to_board_local(c))
 }
 
-/// Convert board-local Godot position to clamped grid cell coordinates.
+/// Convert board-local position (x right, y up) to clamped grid cell coordinates.
 pub fn board_local_to_cell(pos: Vec2) -> IVec2 {
     IVec2::new(
         (pos.x / TILE_SIZE).floor() as i32,
@@ -232,10 +232,10 @@ pub fn world_to_cell_checked(world: Vec2) -> Option<IVec2> {
     BattleGrid::in_bounds(c).then_some(c)
 }
 
-/// Visual center offset for a unit (0 for 1x1, (+50, -50) in Bevy world for 2x2).
+/// Visual center offset for a unit (0 for 1x1, (+50, +50) in Bevy world for 2x2 anchored at bottom-left).
 pub fn unit_visual_offset_world(is_2x2: bool) -> Vec2 {
     if is_2x2 {
-        Vec2::new(HALF_TILE, -HALF_TILE)
+        Vec2::new(HALF_TILE, HALF_TILE)
     } else {
         Vec2::ZERO
     }

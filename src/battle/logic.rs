@@ -446,8 +446,8 @@ pub fn find_pincers(
     let mut leading_pincers = Vec::new();
     let mut other_pincers = Vec::new();
 
-    // Horizontal: bottom to top (y = height-1 down to 0), left to right
-    for y in (0..GRID_HEIGHT).rev() {
+    // Horizontal: bottom to top (y = 0..height), left to right
+    for y in 0..GRID_HEIGHT {
         let mut x = 0;
         while x < GRID_WIDTH {
             if let Some(pincer) = check_neighbors_for_pincer(
@@ -466,10 +466,10 @@ pub fn find_pincers(
         }
     }
 
-    // Vertical: left to right (x = 0..width), bottom to top
+    // Vertical: left to right (x = 0..width), bottom to top (y = 0..height)
     for x in 0..GRID_WIDTH {
-        let mut y = GRID_HEIGHT - 1;
-        while y >= 0 {
+        let mut y = 0;
+        while y < GRID_HEIGHT {
             if let Some(pincer) = check_neighbors_for_pincer(
                 grid,
                 units,
@@ -478,23 +478,23 @@ pub fn find_pincers(
                 Direction::Up,
                 PincerOrientation::Vertical,
             ) {
-                y = y - (pincer.size(units) as i32) + 1;
+                y += (pincer.size(units) as i32) - 1;
                 push_pincer(active_unit, &mut leading_pincers, &mut other_pincers, pincer);
             } else {
-                y -= 1;
+                y += 1;
             }
         }
     }
 
     // Corners
     let corner_orientations = [
-        (IVec2::new(0, GRID_HEIGHT - 1), PincerOrientation::BottomLeftCorner),
+        (IVec2::new(0, 0), PincerOrientation::BottomLeftCorner),
+        (IVec2::new(GRID_WIDTH - 1, 0), PincerOrientation::BottomRightCorner),
+        (IVec2::new(0, GRID_HEIGHT - 1), PincerOrientation::TopLeftCorner),
         (
             IVec2::new(GRID_WIDTH - 1, GRID_HEIGHT - 1),
-            PincerOrientation::BottomRightCorner,
+            PincerOrientation::TopRightCorner,
         ),
-        (IVec2::new(0, 0), PincerOrientation::TopLeftCorner),
-        (IVec2::new(GRID_WIDTH - 1, 0), PincerOrientation::TopRightCorner),
     ];
 
     for (corner, orientation) in corner_orientations {

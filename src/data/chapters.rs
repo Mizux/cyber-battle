@@ -476,18 +476,18 @@ pub fn get_battle_def(id: ChapterId) -> BattleDef {
         .unwrap_or_else(|| panic!("Missing BattleDef for chapter: {:?}", id))
 }
 
-/// Tutorial guide marker positions in grid coordinates per 1-indexed phase.
+/// Tutorial guide marker positions in grid coordinates (bottom-left origin, y == 0 at bottom) per 1-indexed phase.
 pub fn tutorial_guide_cells(phase: usize) -> &'static [IVec2] {
-    const P1: &[IVec2] = &[IVec2::new(2, 4), IVec2::new(2, 2)];
-    const P2: &[IVec2] = &[IVec2::new(2, 5), IVec2::new(5, 5)];
-    const P3: &[IVec2] = &[IVec2::new(0, 1), IVec2::new(1, 0)];
+    const P1: &[IVec2] = &[IVec2::new(2, 3), IVec2::new(2, 5)];
+    const P2: &[IVec2] = &[IVec2::new(2, 2), IVec2::new(5, 2)];
+    const P3: &[IVec2] = &[IVec2::new(0, 6), IVec2::new(1, 7)];
     const P4: &[IVec2] = &[
-        IVec2::new(3, 6),
-        IVec2::new(5, 6),
-        IVec2::new(4, 0),
+        IVec2::new(3, 1),
         IVec2::new(5, 1),
-        IVec2::new(0, 6),
-        IVec2::new(1, 7),
+        IVec2::new(4, 7),
+        IVec2::new(5, 6),
+        IVec2::new(0, 1),
+        IVec2::new(1, 0),
     ];
     match phase {
         1 => P1,

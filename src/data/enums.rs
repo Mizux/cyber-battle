@@ -253,17 +253,17 @@ impl Direction {
         Direction::Left,
     ];
 
-    /// Grid delta in Godot top-left coordinates (x right, y down).
+    /// Grid delta in bottom-left coordinates (x right, y up, y == 0 at bottom).
     pub fn grid_delta(self) -> (i32, i32) {
         match self {
-            Direction::Up => (0, -1),
-            Direction::Down => (0, 1),
+            Direction::Up => (0, 1),
+            Direction::Down => (0, -1),
             Direction::Left => (-1, 0),
             Direction::Right => (1, 0),
         }
     }
 
-    /// Exact port of `Enums.get_direction(start_coordinates, end_coordinates)`.
+    /// Computes primary cardinal direction from a grid/board-local delta (x right, y up).
     pub fn from_grid_delta(dx: f32, dy: f32) -> Direction {
         if dx.abs() > dy.abs() {
             if dx < 0.0 {
@@ -271,7 +271,7 @@ impl Direction {
             } else {
                 Direction::Right
             }
-        } else if dy < 0.0 {
+        } else if dy > 0.0 {
             Direction::Up
         } else {
             Direction::Down

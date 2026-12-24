@@ -150,14 +150,19 @@ pub fn spawn_unit_entity(
     let hp_width = if is_2x2 { 104.0 } else { 54.0 };
     let hp_height = 7.0;
     let hp_pos = if is_2x2 {
-        Vec2::new(20.0, -115.5)
+        Vec2::new(20.0, -15.5)
     } else {
         Vec2::new(-13.0, -30.5)
     };
     let weapon_pos = if is_2x2 {
-        Vec2::new(121.0, 20.0)
+        Vec2::new(121.0, 120.0)
     } else {
         Vec2::new(38.0, 32.0)
+    };
+    let turn_counter_pos = if is_2x2 {
+        Vec2::new(-30.0, 134.0)
+    } else {
+        Vec2::new(-30.0, 34.0)
     };
     let unit_name_text = loc.tr(&unit.name).to_string();
 
@@ -271,7 +276,7 @@ pub fn spawn_unit_entity(
                     Text2d::new(unit.turn_counter.to_string()),
                     theme::text_font(assets.font_cinzel.clone(), 34.0),
                     TextColor(Color::WHITE.with_alpha(initial_alpha)),
-                    Transform::from_xyz(-30.0, 34.0, 1.0),
+                    Transform::from_translation(turn_counter_pos.extend(1.0)),
                 ));
 
                 // Unit name overlay with dark circle gradient backdrop (shown during wave appearance)
