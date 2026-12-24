@@ -37,7 +37,7 @@ fn main() {
                 })
                 .set(WindowPlugin {
                     primary_window: Some(Window {
-                        title: "Genso Battle".to_string(),
+                        title: "Cyber Battle".to_string(),
                         resolution: WindowResolution::new(
                             theme::WINDOW_WIDTH as u32,
                             theme::WINDOW_HEIGHT as u32,
