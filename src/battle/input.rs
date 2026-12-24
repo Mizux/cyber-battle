@@ -4,7 +4,7 @@ use bevy::window::PrimaryWindow;
 
 use crate::assets::GameAssets;
 use crate::audio::PlaySfxEvent;
-use crate::data::enums::{Direction, DragMode, Faction};
+use crate::data::battle::{Direction, DragMode, Faction};
 
 use super::combat::activate_cell_trap;
 use super::grid::{

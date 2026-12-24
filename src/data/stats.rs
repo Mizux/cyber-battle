@@ -1,15 +1,57 @@
 use std::collections::HashMap;
 
-use super::enums::{Attribute, StatusEffectType, WeaponType};
+use serde::{Deserialize, Serialize};
+
+use super::status_effects::StatusEffectType;
+use super::weapons::WeaponType;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum Attribute {
+    #[default]
+    None,
+    Attribute1,
+    Attribute2,
+}
+
+impl Attribute {
+    pub fn beats(self) -> Option<Attribute> {
+        match self {
+            Attribute::Attribute1 => Some(Attribute::Attribute2),
+            Attribute::Attribute2 => Some(Attribute::Attribute1),
+            Attribute::None => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum StatsType {
+    #[default]
+    None,
+    Attack,
+    Defense,
+    SpiritualAttack,
+    SpiritualDefense,
+    SkillActivationRateModifier,
+    StatusEffectVulnerability,
+}
+
+impl StatsType {
+    pub fn localization_key(self) -> &'static str {
+        match self {
+            StatsType::None => "NONE",
+            StatsType::Attack => "ATTACK",
+            StatsType::Defense => "DEFENSE",
+            StatsType::SpiritualAttack => "SPIRITUAL_ATTACK",
+            StatsType::SpiritualDefense => "SPIRITUAL_DEFENSE",
+            StatsType::SkillActivationRateModifier => "SKILL_ACTIVATION_RATE_MODIFIER",
+            StatsType::StatusEffectVulnerability => "STATUS_EFFECT_VULNERABILITY",
+        }
+    }
+}
 
 pub const DEFAULT_HP: i32 = 1500;
 pub const DEFAULT_STAT: i32 = 50;
 pub const STAT_GROWTH_PER_LEVEL: f64 = 0.1;
-
-pub const WEAPON_ADVANTAGE: f64 = 2.0;
-pub const WEAPON_DISADVANTAGE: f64 = 0.8;
-pub const PHYSICAL_DAMAGE_MODIFIER: f64 = 1.57;
-pub const STAFF_DAMAGE_MODIFIER: f64 = 1.57;
 
 #[derive(Debug, Clone)]
 pub struct StatsTemplate {
@@ -106,7 +148,7 @@ impl Stats {
     }
 
     pub fn is_physical(&self) -> bool {
-        self.weapon_type != WeaponType::Staff
+        self.weapon_type.is_physical()
     }
 
     pub fn get_vulnerability(&self, effect_type: StatusEffectType) -> f32 {
@@ -129,13 +171,13 @@ pub fn calculate_damage(
     let atk = attacker_stats.attack as f64;
     let power = power as f64;
 
-    let damage = if weapon_type == WeaponType::Staff {
-        let base = STAFF_DAMAGE_MODIFIER * power * atk * atk / def;
+    let damage = if !weapon_type.is_physical() {
+        let base = weapon_type.damage_modifier() * power * atk * atk / def;
         let resistance =
             get_attribute_resistance(defender_stats, attribute, defender_stats.attribute);
         base * (1.0 - resistance as f64)
     } else {
-        let base = PHYSICAL_DAMAGE_MODIFIER * power * atk * atk / def;
+        let base = weapon_type.damage_modifier() * power * atk * atk / def;
         let advantage = get_weapon_type_advantage(weapon_type, defender_stats.weapon_type);
         base * advantage
     };
@@ -144,13 +186,13 @@ pub fn calculate_damage(
 }
 
 pub fn get_weapon_type_advantage(attacker: WeaponType, defender: WeaponType) -> f64 {
-    if attacker == defender || attacker == WeaponType::Staff {
+    if attacker == defender || !attacker.is_physical() {
         return 1.0;
     }
     if attacker.beats() == Some(defender) {
-        WEAPON_ADVANTAGE
+        attacker.advantage_multiplier()
     } else {
-        WEAPON_DISADVANTAGE
+        attacker.disadvantage_multiplier()
     }
 }
 

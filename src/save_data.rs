@@ -5,9 +5,10 @@ use std::path::PathBuf;
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::data::battle::DragMode;
 use crate::data::chapters::ChapterId;
-use crate::data::enums::{DragMode, SupportPair};
 use crate::data::jobs::{JobId, OwnedJob};
+use crate::data::support::SupportPair;
 use crate::localization::Locale;
 
 pub const MAX_SQUAD_SIZE: usize = 6;

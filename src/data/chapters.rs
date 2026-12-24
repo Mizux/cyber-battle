@@ -4,12 +4,12 @@ use std::sync::OnceLock;
 use bevy::prelude::IVec2;
 use serde::{Deserialize, Serialize};
 
-use super::enums::{
-    AiBehavior, AiMode, AiPreference, MovementPreference, UnitSize, WeaponType,
-};
+use super::ai::{AiBehavior, AiMode, AiPreference, MovementPreference};
+use super::battle::UnitSize;
 use super::jobs::get_job_def;
 use super::jobs::JobId;
 use super::skills::SkillId;
+use super::weapons::WeaponType;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum ChapterId {

@@ -1,0 +1,228 @@
+[antidote]
+skill_name = "ANTIDOTE"
+skill_type = "CureAilment"
+area_of_effect = "Chain"
+area_of_effect_size = 1
+activation_rate = 1.0
+primary_power = 1.0
+primary_weapon_type = "Sword"
+cured_status_effects = ["Poison"]
+effect_kind = "AntidoteMissile"
+
+[chomp]
+skill_name = "CHOMP"
+skill_type = "Attack"
+area_of_effect = "Pincer"
+area_of_effect_size = 1
+activation_rate = 0.3
+primary_power = 1.5
+primary_weapon_type = "Spear"
+absorb_rate = 0.6
+effect_kind = "Chomp"
+
+[circle_slash]
+skill_name = "CIRCLE_SLASH"
+skill_type = "Attack"
+area_of_effect = "AreaX"
+area_of_effect_size = 1
+activation_rate = 0.3
+primary_power = 1.5
+primary_weapon_type = "Sword"
+effect_kind = "SimpleHit"
+
+[escape]
+skill_name = "ESCAPE"
+skill_type = "Heal"
+area_of_effect = "SelfOnly"
+area_of_effect_size = 1
+activation_rate = 1.0
+primary_power = 0.0
+primary_weapon_type = "Sword"
+max_heal = 0
+status_effect_infliction_rate = 0.0
+effect_kind = "EmptyStatic"
+is_escape = true
+
+[heal]
+skill_name = "HEAL"
+skill_type = "Heal"
+area_of_effect = "Chain"
+area_of_effect_size = 3
+activation_rate = 0.3
+primary_power = 1.0
+primary_weapon_type = "Staff"
+effect_kind = "HealMissile"
+
+[heal_chain]
+skill_name = "HEAL"
+skill_type = "Heal"
+area_of_effect = "Chain"
+area_of_effect_size = 1
+activation_rate = 0.7
+primary_power = 2.5
+primary_weapon_type = "Staff"
+effect_kind = "HealMissile"
+
+[healing_aura]
+skill_name = "HEALING_AURA"
+skill_type = "Heal"
+area_of_effect = "AreaX"
+area_of_effect_size = 1
+activation_rate = 0.3
+primary_power = 1.0
+primary_weapon_type = "Staff"
+effect_kind = "HealMissile"
+
+[morale]
+skill_name = "MORALE"
+skill_type = "Buff"
+area_of_effect = "AreaX"
+area_of_effect_size = 1
+activation_rate = 1.0
+primary_power = 1.0
+primary_weapon_type = "Sword"
+status_effects = ["AttackBonus", "DefenseBonus"]
+status_effect_infliction_rate = 1.0
+effect_kind = "AntidoteMissile"
+
+[passive_attack_buff]
+skill_name = "ATTACK_BUFF"
+skill_type = "Buff"
+area_of_effect = "Equip"
+area_of_effect_size = 1
+activation_rate = 0.3
+primary_power = 1.0
+primary_weapon_type = "Sword"
+status_effects = ["AttackBonus"]
+status_effect_infliction_rate = 0.3
+effect_kind = "None"
+
+[poisoned_dagger]
+skill_name = "POISONED_DAGGER"
+skill_type = "Attack"
+area_of_effect = "Pincer"
+area_of_effect_size = 1
+activation_rate = 1.0
+primary_power = 0.5
+primary_weapon_type = "Sword"
+status_effects = ["Poison"]
+status_effect_infliction_rate = 0.3
+effect_kind = "SimpleHit"
+
+[punch]
+skill_name = "PUNCH"
+skill_type = "Attack"
+area_of_effect = "Pincer"
+area_of_effect_size = 1
+activation_rate = 0.3
+primary_power = 1.5
+primary_weapon_type = "Gun"
+effect_kind = "SimpleHit"
+
+[pushing_slash]
+skill_name = "SLASH"
+skill_type = "Attack"
+area_of_effect = "HorizontalX"
+area_of_effect_size = 1
+activation_rate = 0.3
+is_pusher = true
+primary_power = 1.5
+primary_weapon_type = "Sword"
+effect_kind = "SimpleHit"
+
+[quick_shot]
+skill_name = "QUICK_SHOT"
+skill_type = "Attack"
+area_of_effect = "CrossX"
+area_of_effect_size = 1
+activation_rate = 0.3
+primary_power = 1.5
+primary_weapon_type = "Gun"
+effect_kind = "Shooting"
+
+[regenerate]
+skill_name = "REGENERATE"
+skill_type = "Heal"
+area_of_effect = "Chain"
+area_of_effect_size = 1
+activation_rate = 1.0
+primary_power = 0.0
+primary_weapon_type = "Sword"
+status_effects = ["Regenerate"]
+status_effect_infliction_rate = 1.0
+effect_kind = "HealMissile"
+
+[shoot]
+skill_name = "SHOOT"
+skill_type = "Attack"
+area_of_effect = "Pincer"
+area_of_effect_size = 1
+activation_rate = 0.3
+primary_power = 1.5
+primary_weapon_type = "Gun"
+effect_kind = "Shooting"
+
+[sleep]
+skill_name = "SLEEP"
+skill_type = "Attack"
+area_of_effect = "AreaX"
+area_of_effect_size = 1
+activation_rate = 1.0
+primary_power = 3.0
+primary_weapon_type = "Staff"
+status_effects = ["Sleep"]
+status_effect_infliction_rate = 0.3
+effect_kind = "SimpleHit"
+
+[summon]
+skill_name = "SUMMON"
+skill_type = "Attack"
+area_of_effect = "Random"
+area_of_effect_size = 3
+activation_rate = 1.0
+primary_power = 0.0
+primary_weapon_type = "Sword"
+effect_kind = "HealMissile"
+summon_enemy = "HaniwaOrbling"
+
+[sweep_row]
+skill_name = "SWEEP"
+skill_type = "Attack"
+area_of_effect = "RowsX"
+area_of_effect_size = 1
+activation_rate = 0.3
+is_pusher = true
+primary_power = 1.0
+primary_weapon_type = "Sword"
+effect_kind = "Sweep"
+
+[tail_sweep]
+skill_name = "TAIL_SWEEP"
+skill_type = "Attack"
+area_of_effect = "HorizontalX"
+area_of_effect_size = 2
+activation_rate = 0.5
+primary_power = 2.5
+primary_weapon_type = "Sword"
+effect_kind = "Sweep"
+
+[vertical_stab]
+skill_name = "VERTICAL_STAB"
+skill_type = "Attack"
+area_of_effect = "VerticalX"
+area_of_effect_size = 3
+activation_rate = 0.3
+is_pusher = true
+primary_power = 1.0
+primary_weapon_type = "Spear"
+effect_kind = "Sweep"
+
+[wide_bite]
+skill_name = "WIDE_BITE"
+skill_type = "Attack"
+area_of_effect = "VerticalX"
+area_of_effect_size = 2
+activation_rate = 0.3
+primary_power = 1.5
+primary_weapon_type = "Spear"
+effect_kind = "SimpleSpear"

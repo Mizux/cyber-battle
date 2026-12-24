@@ -5,14 +5,14 @@ use bevy::prelude::*;
 use rand::seq::SliceRandom;
 use rand::Rng;
 
+use crate::data::battle::{Direction, Faction, PincerOrientation, UnitSize};
 use crate::data::chapters::{AiActionSpec, AiControllerSpec, EnemyArchetype};
-use crate::data::enums::{
-    AreaOfEffect, Direction, Faction, PincerOrientation, SkillType, StatusEffectType, UnitSize,
-};
 use crate::data::jobs::{get_job_def, JobId};
-use crate::data::skills::{get_skill_def, SkillDef, SkillId};
+use crate::data::skills::{get_skill_def, AreaOfEffect, SkillDef, SkillId, SkillType};
 use crate::data::stats::{calculate_damage, Stats};
-use crate::data::status_effects::{get_status_effect_def, ActiveStatusEffect, StatusEffectId};
+use crate::data::status_effects::{
+    get_status_effect_def, ActiveStatusEffect, StatusEffectId, StatusEffectType,
+};
 
 use super::grid::{cell_to_board_local, BattleGrid, UnitId, GRID_HEIGHT, GRID_WIDTH};
 
@@ -195,7 +195,7 @@ impl UnitData {
             if skill.area_of_effect != AreaOfEffect::Equip {
                 continue;
             }
-            for &se_id in skill.status_effects {
+            for &se_id in &skill.status_effects {
                 self.status_effects
                     .push(ActiveStatusEffect::new(se_id, &self_stats, true));
                 modified = true;
@@ -295,7 +295,7 @@ pub fn apply_skill_to_unit(
         let can_inflict =
             skill.is_equipped() || rng.random::<f32>() < skill.status_effect_infliction_rate;
         if can_inflict {
-            for &se_id in skill.status_effects {
+            for &se_id in &skill.status_effects {
                 let se_def = get_status_effect_def(se_id);
                 let applies = se_def.is_buff()
                     || rng.random::<f32>()

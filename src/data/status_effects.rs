@@ -1,11 +1,63 @@
 use rand::Rng;
+use serde::{Deserialize, Serialize};
 
 use crate::localization::Localization;
 
-use super::enums::{StatsType, StatusEffectType};
-use super::stats::Stats;
+use super::stats::{Stats, StatsType};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum StatusEffectType {
+    #[default]
+    None,
+    Poison,
+    Burn,
+    Sleep,
+    Paralyze,
+    Confuse,
+    Demoralize,
+    Regenerate,
+    Buff,
+    Debuff,
+}
+
+impl StatusEffectType {
+    pub const ALL: [StatusEffectType; 10] = [
+        StatusEffectType::None,
+        StatusEffectType::Poison,
+        StatusEffectType::Burn,
+        StatusEffectType::Sleep,
+        StatusEffectType::Paralyze,
+        StatusEffectType::Confuse,
+        StatusEffectType::Demoralize,
+        StatusEffectType::Regenerate,
+        StatusEffectType::Buff,
+        StatusEffectType::Debuff,
+    ];
+
+    pub fn as_key(self) -> &'static str {
+        match self {
+            StatusEffectType::None => "NONE",
+            StatusEffectType::Poison => "POISON",
+            StatusEffectType::Burn => "BURN",
+            StatusEffectType::Sleep => "SLEEP",
+            StatusEffectType::Paralyze => "PARALYZE",
+            StatusEffectType::Confuse => "CONFUSE",
+            StatusEffectType::Demoralize => "DEMORALIZE",
+            StatusEffectType::Regenerate => "REGENERATE",
+            StatusEffectType::Buff => "BUFF",
+            StatusEffectType::Debuff => "DEBUFF",
+        }
+    }
+
+    pub fn has_turn_delay(self) -> bool {
+        matches!(
+            self,
+            StatusEffectType::Poison | StatusEffectType::Burn | StatusEffectType::Regenerate
+        )
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum StatusEffectId {
     Burn,
     Demoralize,

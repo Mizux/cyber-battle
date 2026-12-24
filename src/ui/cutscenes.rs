@@ -5,7 +5,7 @@ use serde::Deserialize;
 
 use crate::assets::GameAssets;
 use crate::audio::PlaySfxEvent;
-use crate::data::enums::SupportPair;
+use crate::data::support::SupportPair;
 use crate::data::jobs::JobId;
 use crate::localization::Localization;
 use crate::save_data::SaveData;

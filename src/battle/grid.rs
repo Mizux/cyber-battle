@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-use crate::data::enums::{Direction, TrapDamageType};
+use crate::data::battle::{Direction, TrapDamageType};
 
 pub const GRID_WIDTH: i32 = 6;
 pub const GRID_HEIGHT: i32 = 8;

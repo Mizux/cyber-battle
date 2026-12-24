@@ -2,7 +2,7 @@ use bevy::prelude::*;
 use rand::Rng;
 
 use crate::assets::GameAssets;
-use crate::data::enums::PincerOrientation;
+use crate::data::battle::PincerOrientation;
 use crate::data::skills::SkillEffectKind;
 use crate::data::status_effects::StatusParticleKind;
 use crate::state::AppState;

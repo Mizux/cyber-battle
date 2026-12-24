@@ -4,8 +4,9 @@ use bevy::prelude::*;
 use rand::seq::SliceRandom;
 use rand::Rng;
 
+use crate::data::ai::{AiBehavior, AiMode, AiPreference, MovementPreference};
+use crate::data::battle::{Direction, Faction};
 use crate::data::chapters::{AiActionSpec, AiConditionSpec, AiControllerSpec};
-use crate::data::enums::{AiBehavior, AiMode, AiPreference, Direction, Faction, MovementPreference};
 use crate::data::skills::{get_skill_def, SkillId};
 use crate::data::stats::calculate_damage;
 

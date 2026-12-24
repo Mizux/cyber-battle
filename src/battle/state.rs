@@ -2,9 +2,10 @@ use std::collections::{HashMap, VecDeque};
 
 use bevy::prelude::*;
 
+use crate::data::battle::{DragMode, Faction};
 use crate::data::chapters::{BattleDef, ChapterId};
-use crate::data::enums::{DragMode, Faction, StatusEffectType};
 use crate::data::skills::SkillId;
+use crate::data::status_effects::StatusEffectType;
 
 use super::ai::EnemyAiState;
 use super::grid::{BattleGrid, UnitId};

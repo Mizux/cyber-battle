@@ -5,7 +5,7 @@ use rand::Rng;
 
 use crate::assets::GameAssets;
 use crate::audio::{MusicCommand, PlaySfxEvent};
-use crate::data::enums::DragMode;
+use crate::data::battle::DragMode;
 use crate::data::jobs::get_job_def;
 use crate::data::skills::get_skill_def;
 use crate::localization::Localization;

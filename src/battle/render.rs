@@ -1,8 +1,9 @@
 use bevy::prelude::*;
 
 use crate::assets::GameAssets;
+use crate::data::battle::Faction;
 use crate::data::chapters::tutorial_guide_cells;
-use crate::data::enums::{Faction, WeaponType};
+use crate::data::weapons::WeaponType;
 use crate::localization::Localization;
 use crate::state::AppState;
 use crate::theme;
@@ -727,10 +728,11 @@ pub fn draw_battle_overlays(
 }
 
 pub fn weapon_hit_sfx(assets: &GameAssets, weapon: WeaponType) -> (Handle<AudioSource>, f32) {
-    match weapon {
-        WeaponType::Sword => (assets.sfx_sword_hit.clone(), -2.0),
-        WeaponType::Gun => (assets.sfx_gun_hit.clone(), 0.0),
-        WeaponType::Spear => (assets.sfx_spear_hit.clone(), -2.0),
-        WeaponType::Staff => (assets.sfx_staff_hit.clone(), -2.0),
-    }
+    let sfx = match weapon {
+        WeaponType::Sword => assets.sfx_sword_hit.clone(),
+        WeaponType::Gun => assets.sfx_gun_hit.clone(),
+        WeaponType::Spear => assets.sfx_spear_hit.clone(),
+        WeaponType::Staff => assets.sfx_staff_hit.clone(),
+    };
+    (sfx, weapon.hit_sfx_volume_db())
 }

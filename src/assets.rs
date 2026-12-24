@@ -2,8 +2,8 @@ use std::collections::HashMap;
 
 use bevy::prelude::*;
 
-use crate::data::enums::WeaponType;
 use crate::data::jobs::{get_job_def, JobId};
+use crate::data::weapons::WeaponType;
 
 #[derive(Resource)]
 #[allow(dead_code)]
@@ -322,10 +322,10 @@ fn build_game_assets(
         guide_sprite: asset_server.load("ui/guide.png"),
         cell_highlight: asset_server.load("ui/cell_highlight.png"),
         ui_icons: asset_server.load("ui/ui_icons.png"),
-        sword_icon: asset_server.load("ui/sword.png"),
-        gun_icon: asset_server.load("ui/gun.png"),
-        spear_icon: asset_server.load("ui/spear.png"),
-        staff_icon: asset_server.load("ui/staff.png"),
+        sword_icon: asset_server.load(WeaponType::Sword.texture_path()),
+        gun_icon: asset_server.load(WeaponType::Gun.texture_path()),
+        spear_icon: asset_server.load(WeaponType::Spear.texture_path()),
+        staff_icon: asset_server.load(WeaponType::Staff.texture_path()),
         click_icon: asset_server.load("ui/click.png"),
         drag_icon: asset_server.load("ui/drag.png"),
         clock_icon: asset_server.load("ui/clock.png"),
@@ -390,10 +390,10 @@ fn build_game_assets(
         sfx_casino_shove2: asset_server.load("sfx/casino/shove2.wav"),
         sfx_youkai_death: asset_server.load("sfx/youkai_death.wav"),
         sfx_pot_break_2: asset_server.load("sfx/pot_break_2.wav"),
-        sfx_sword_hit: asset_server.load("sfx/sfx_whitewidow_attack_impact.wav"),
-        sfx_gun_hit: asset_server.load("sfx/gun_with_ricochet.wav"),
-        sfx_spear_hit: asset_server.load("sfx/sfx_f2general_attack_impact_3.wav"),
-        sfx_staff_hit: asset_server.load("sfx/sfx_neutral_sunelemental_impact.wav"),
+        sfx_sword_hit: asset_server.load(WeaponType::Sword.hit_sfx_path()),
+        sfx_gun_hit: asset_server.load(WeaponType::Gun.hit_sfx_path()),
+        sfx_spear_hit: asset_server.load(WeaponType::Spear.hit_sfx_path()),
+        sfx_staff_hit: asset_server.load(WeaponType::Staff.hit_sfx_path()),
         sfx_chomp: asset_server.load("sfx/sfx_f4_general_attack_impact_2_delay.wav"),
         sfx_wind_whoosh: asset_server.load("sfx/wind_whoosh.wav"),
         sfx_magic_heal: asset_server.load("sfx/magic_heal.wav"),

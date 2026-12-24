@@ -14,17 +14,16 @@ use crate::battle::logic::{
     apply_skill_to_unit, build_navigation_graph, find_aoe_target_cells, find_path, find_pincers,
     inflict_status_effect_type, populate_chains, push_unit_from_cell, UnitData,
 };
+use crate::data::battle::{Direction, PincerOrientation};
 use crate::data::chapters::{get_battle_def, ChapterId, EnemyArchetype};
-use crate::data::enums::{
-    Attribute, Direction, PincerOrientation, StatusEffectType, WeaponType,
-};
 use crate::data::jobs::{get_job_def, JobId};
 use crate::data::skills::{get_skill_def, SkillId};
 use crate::data::stats::{
-    calculate_damage, get_weapon_type_advantage, Stats, DRACORIN_STATS, HANIWA_ORBLING_STATS,
-    TRAINING_BOSS_STATS, TRAINING_ORBLING_STATS,
+    calculate_damage, get_weapon_type_advantage, Attribute, Stats, DRACORIN_STATS,
+    HANIWA_ORBLING_STATS, TRAINING_BOSS_STATS, TRAINING_ORBLING_STATS,
 };
-use crate::data::status_effects::StatusEffectId;
+use crate::data::status_effects::{StatusEffectId, StatusEffectType};
+use crate::data::weapons::WeaponType;
 use crate::localization::{Locale, Localization};
 use crate::save_data::SaveData;
 
@@ -523,6 +522,101 @@ fn chapter_toml_parse_error_handling() {
 }
 
 #[test]
+fn weapons_toml_loads_all_weapons_assets_and_handles_errors() {
+    use crate::data::weapons::{get_weapon_def, parse_weapons_toml};
+
+    for weapon in WeaponType::ALL {
+        let def = get_weapon_def(weapon);
+        assert_eq!(def.id, weapon);
+        assert!(
+            Path::new("assets").join(&def.texture_path).exists(),
+            "Missing weapon texture: {}",
+            def.texture_path
+        );
+        assert!(
+            Path::new("assets").join(&def.hit_sfx_path).exists(),
+            "Missing weapon hit sfx: {}",
+            def.hit_sfx_path
+        );
+    }
+
+    assert_eq!(WeaponType::Sword.beats(), Some(WeaponType::Gun));
+    assert_eq!(WeaponType::Gun.beats(), Some(WeaponType::Spear));
+    assert_eq!(WeaponType::Spear.beats(), Some(WeaponType::Sword));
+    assert_eq!(WeaponType::Staff.beats(), None);
+    assert!(WeaponType::Sword.is_physical());
+    assert!(!WeaponType::Staff.is_physical());
+
+    // Error handling: invalid TOML, unknown weapon key, missing required weapon entry
+    assert!(parse_weapons_toml("not [valid toml").is_err());
+    assert!(
+        parse_weapons_toml(
+            "[axe]\nlocalization_key = \"AXE\"\ntexture_path = \"ui/sword.png\"\nhit_sfx_path = \"sfx/gun_with_ricochet.wav\"\nis_physical = true\n"
+        )
+        .is_err()
+    );
+    assert!(
+        parse_weapons_toml(
+            "[sword]\nlocalization_key = \"SWORD\"\ntexture_path = \"ui/sword.png\"\nhit_sfx_path = \"sfx/gun_with_ricochet.wav\"\nis_physical = true\n"
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn skills_toml_loads_all_skills_and_handles_errors() {
+    use crate::data::skills::{parse_skills_toml, AreaOfEffect, SkillEffectKind, SkillType, SummonEnemyKind};
+
+    for skill_id in SkillId::ALL {
+        let def = get_skill_def(skill_id);
+        assert_eq!(def.id, skill_id);
+        assert!(!def.skill_name.is_empty());
+    }
+
+    let chomp = get_skill_def(SkillId::Chomp);
+    assert_eq!(chomp.skill_name, "CHOMP");
+    assert_eq!(chomp.skill_type, SkillType::Attack);
+    assert_eq!(chomp.area_of_effect, AreaOfEffect::Pincer);
+    assert_eq!(chomp.primary_weapon_type, WeaponType::Spear);
+    assert!((chomp.absorb_rate - 0.6).abs() < 1e-5);
+    assert_eq!(chomp.effect_kind, SkillEffectKind::Chomp);
+
+    let morale = get_skill_def(SkillId::Morale);
+    assert_eq!(
+        morale.status_effects,
+        vec![StatusEffectId::AttackBonus, StatusEffectId::DefenseBonus]
+    );
+    assert!((morale.status_effect_infliction_rate - 1.0).abs() < 1e-5);
+
+    let antidote = get_skill_def(SkillId::Antidote);
+    assert_eq!(antidote.cured_status_effects, vec![StatusEffectType::Poison]);
+
+    let summon = get_skill_def(SkillId::Summon);
+    assert_eq!(summon.summon_enemy, Some(SummonEnemyKind::HaniwaOrbling));
+    assert_eq!(summon.area_of_effect, AreaOfEffect::Random);
+    assert_eq!(summon.area_of_effect_size, 3);
+
+    let escape = get_skill_def(SkillId::Escape);
+    assert!(escape.is_escape);
+    assert_eq!(escape.max_heal, 0);
+
+    // Error handling: invalid TOML, unknown skill key, missing required skill entries
+    assert!(parse_skills_toml("not [valid toml").is_err());
+    assert!(
+        parse_skills_toml(
+            "[unknown_skill]\nskill_name = \"X\"\nskill_type = \"Attack\"\narea_of_effect = \"Pincer\"\n"
+        )
+        .is_err()
+    );
+    assert!(
+        parse_skills_toml(
+            "[chomp]\nskill_name = \"CHOMP\"\nskill_type = \"Attack\"\narea_of_effect = \"Pincer\"\n"
+        )
+        .is_err()
+    );
+}
+
+#[test]
 fn toml_localization_files_key_parity() {
     fn extract_keys(content: &str) -> BTreeSet<String> {
         let val: toml::Value = content.parse().expect("Failed to parse TOML");
@@ -725,7 +819,9 @@ fn cell_viewport_pos(app: &mut App, cell: IVec2) -> Vec2 {
 #[test]
 fn tutorial_swap_prompt_and_all_ui_keys_are_localized() {
     use crate::battle::hud::TutorialSwapPromptText;
-    use crate::data::enums::{AreaOfEffect, StatsType, SupportPair};
+    use crate::data::skills::AreaOfEffect;
+    use crate::data::stats::StatsType;
+    use crate::data::support::SupportPair;
     use crate::state::{AppState, NavigationContext};
 
     let mut loc = Localization::new(Locale::En);
@@ -812,32 +908,10 @@ fn tutorial_swap_prompt_and_all_ui_keys_are_localized() {
     ] {
         required_keys.push(get_job_def(job).job_name);
     }
-    for skill in [
-        SkillId::Antidote,
-        SkillId::Chomp,
-        SkillId::CircleSlash,
-        SkillId::Escape,
-        SkillId::Heal,
-        SkillId::HealChain,
-        SkillId::HealingAura,
-        SkillId::Morale,
-        SkillId::PassiveAttackBuff,
-        SkillId::PoisonedDagger,
-        SkillId::Punch,
-        SkillId::PushingSlash,
-        SkillId::QuickShot,
-        SkillId::Regenerate,
-        SkillId::Shoot,
-        SkillId::Sleep,
-        SkillId::Summon,
-        SkillId::SweepRow,
-        SkillId::TailSweep,
-        SkillId::VerticalStab,
-        SkillId::WideBite,
-    ] {
-        required_keys.push(get_skill_def(skill).skill_name);
+    for skill in SkillId::ALL {
+        required_keys.push(get_skill_def(skill).skill_name.as_str());
     }
-    for w in [WeaponType::Sword, WeaponType::Gun, WeaponType::Spear, WeaponType::Staff] {
+    for w in WeaponType::ALL {
         required_keys.push(w.localization_key());
     }
     for aoe in [
@@ -917,7 +991,7 @@ fn touch_input_drags_swaps_and_releases_player_unit_on_mobile_viewport() {
     use bevy::window::{PrimaryWindow, WindowResolution};
 
     use crate::battle::state::{BattlePhase, BattleState};
-    use crate::data::enums::DragMode;
+    use crate::data::battle::DragMode;
     use crate::state::{AppState, NavigationContext};
 
     // Simulate a realistic mobile viewport (390x520 logical CSS px @ 3x DPR = 1170x1560 physical)
@@ -1457,7 +1531,7 @@ fn mouse_click_and_hold_drag_modes_still_work() {
     use bevy::window::{PrimaryWindow, WindowResolution};
 
     use crate::battle::state::{BattlePhase, BattleState};
-    use crate::data::enums::DragMode;
+    use crate::data::battle::DragMode;
     use crate::state::{AppState, NavigationContext};
 
     let window = Window {

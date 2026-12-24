@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 
 use crate::data::chapters::ChapterId;
-use crate::data::enums::SupportPair;
+use crate::data::support::SupportPair;
 use crate::theme;
 
 #[derive(States, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
