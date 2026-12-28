@@ -7,6 +7,8 @@ pub mod chapters;
 #[allow(dead_code)]
 pub mod characters;
 #[allow(dead_code)]
+pub mod cutscenes;
+#[allow(dead_code)]
 pub mod skills;
 #[allow(dead_code)]
 pub mod stats;

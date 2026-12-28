@@ -7,7 +7,7 @@ GREAVES_OF_CLAY = "Greaves of Clay"
 TEST_BATTLE = "Test Battle"
 
 # ==============================================================================
-# Playable Characters & Jobs
+# Playable Characters
 # ==============================================================================
 [characters]
 YUUMA = "Yuuma"

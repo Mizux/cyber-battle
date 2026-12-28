@@ -1777,3 +1777,61 @@ fn headless_app_boots_and_runs_all_states_without_panic() {
         );
     }
 }
+
+#[test]
+fn cutscenes_toml_loads_and_renders_all_four_cutscene_states() {
+    use std::time::Duration;
+
+    use crate::data::cutscenes::{get_chapter_cutscenes, parse_cutscenes_toml};
+    use crate::state::{AppState, NavigationContext};
+
+    // Error handling: invalid TOML and unknown chapter key
+    assert!(parse_cutscenes_toml("not [valid toml").is_err());
+    assert!(parse_cutscenes_toml("[unknown_chapter]\npre_battle_script = [\"hi\"]\n").is_err());
+
+    // GreavesOfClay defines all 4 dummy cutscenes
+    let goc = get_chapter_cutscenes(ChapterId::GreavesOfClay)
+        .expect("Missing cutscenes for GreavesOfClay");
+    assert!(!goc.pre_battle_script.is_empty());
+    assert!(!goc.pre_battle_dialogue.is_empty());
+    assert!(!goc.post_battle_script.is_empty());
+    assert!(!goc.post_battle_dialogue.is_empty());
+
+    let mut app = build_headless_test_app(
+        SaveData::default(),
+        None,
+        Some(Duration::from_millis(25)),
+    );
+    app.world_mut()
+        .resource_mut::<NavigationContext>()
+        .selected_chapter = ChapterId::GreavesOfClay;
+
+    for (target, expected_tag) in [
+        (AppState::ScriptCutscene, "[ScriptCutscene]"),
+        (AppState::DialogueCutscene, "[DialogueCutscene]"),
+        (AppState::PostBattleScriptCutscene, "[PostBattleScriptCutscene]"),
+        (AppState::PostBattleDialogueCutscene, "[PostBattleDialogueCutscene]"),
+    ] {
+        app.world_mut().resource_mut::<NextState<AppState>>().set(target);
+        // Run enough ticks for the typewriter effect to reveal the state tag + Lorem ipsum
+        for _ in 0..80 {
+            app.update();
+        }
+        assert_eq!(
+            *app.world().resource::<State<AppState>>().get(),
+            target,
+            "State {:?} unexpectedly auto-skipped",
+            target
+        );
+
+        let mut q = app.world_mut().query::<&Text>();
+        let all_texts: Vec<String> = q.iter(app.world()).map(|t| t.0.clone()).collect();
+        assert!(
+            all_texts.iter().any(|t| t.contains(expected_tag)),
+            "Expected {:?} UI to contain {}, got {:?}",
+            target,
+            expected_tag,
+            all_texts
+        );
+    }
+}

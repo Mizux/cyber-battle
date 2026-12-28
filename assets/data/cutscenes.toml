@@ -1,0 +1,29 @@
+[greaves_of_clay]
+pre_battle_script = [
+    "[ScriptCutscene]\nLorem ipsum dolor sit amet, consectetur adipiscing elit.\nSed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
+    "[ScriptCutscene - Page 2]\nUt enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat."
+]
+post_battle_script = [
+    "[PostBattleScriptCutscene]\nLorem ipsum dolor sit amet, consectetur adipiscing elit.\nDuis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.",
+    "[PostBattleScriptCutscene - Page 2]\nExcepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum."
+]
+
+[[greaves_of_clay.pre_battle_dialogue]]
+speaker = "YACHIE"
+line = "[DialogueCutscene] Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+
+[[greaves_of_clay.pre_battle_dialogue]]
+speaker = "SAKI"
+line = "[DialogueCutscene] Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua!"
+
+[[greaves_of_clay.pre_battle_dialogue]]
+speaker = "YUUMA"
+line = "[DialogueCutscene] Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris."
+
+[[greaves_of_clay.post_battle_dialogue]]
+speaker = "YACHIE"
+line = "[PostBattleDialogueCutscene] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore."
+
+[[greaves_of_clay.post_battle_dialogue]]
+speaker = "EAGLE_SPIRIT"
+line = "[PostBattleDialogueCutscene] Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum."
