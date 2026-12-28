@@ -900,6 +900,9 @@ fn tutorial_swap_prompt_and_all_ui_keys_are_localized() {
         "MUSIC_VOLUME",
         "SOUND_EFFECTS",
         "LANGUAGE",
+        "DIAGONAL_MOVEMENT",
+        "ENABLED",
+        "DISABLED",
         "RESET_DATA",
         "RESET_DATA_CONFIRM",
         "CONFIRM",
@@ -1939,7 +1942,282 @@ fn settings_reset_data_confirmation_popup_cancel_and_confirm() {
     assert!((save.music_volume - 1.0).abs() < 1e-5);
     assert!((save.sound_effects_volume - 1.0).abs() < 1e-5);
     assert_eq!(save.locale, Locale::En);
+    assert!(save.allow_diagonal_movement);
     assert_eq!(save.active_units, vec![0, 1, 2, 3, 4, 5]);
     assert!(!save.is_chapter_cleared(ChapterId::GreavesOfClay));
     assert_eq!(app.world().resource::<Localization>().locale, Locale::En);
+}
+
+#[test]
+fn diagonal_movement_setting_and_drag_behavior() {
+    use std::time::Duration;
+
+    use bevy::input::touch::{TouchInput, TouchPhase};
+    use bevy::window::{PrimaryWindow, WindowResolution};
+
+    use crate::battle::grid::cell_to_board_local;
+    use crate::battle::state::{BattlePhase, BattleState};
+    use crate::state::{AppState, NavigationContext};
+    use crate::ui::common::UiButtonActivated;
+    use crate::ui::main_menu::SettingsButton;
+
+    // 1. Settings button toggles `SaveData.allow_diagonal_movement`
+    let window = Window {
+        resolution: WindowResolution::new(720, 960),
+        ..default()
+    };
+    let mut app = build_headless_test_app(
+        SaveData::default(),
+        Some(window),
+        Some(Duration::from_millis(16)),
+    );
+    assert!(app.world().resource::<SaveData>().allow_diagonal_movement);
+
+    app.world_mut()
+        .resource_mut::<NextState<AppState>>()
+        .set(AppState::Settings);
+    for _ in 0..3 {
+        app.update();
+    }
+    let diag_btn = app
+        .world_mut()
+        .query::<(Entity, &SettingsButton)>()
+        .iter(app.world())
+        .find_map(|(e, b)| matches!(b, SettingsButton::ToggleDiagonalMovement).then_some(e))
+        .expect("ToggleDiagonalMovement button should exist");
+    app.world_mut().write_message(UiButtonActivated(diag_btn));
+    app.update();
+    assert!(!app.world().resource::<SaveData>().allow_diagonal_movement);
+
+    // 2. Enter Battle with GreavesOfClay; verify BattleState inherits `allow_diagonal_movement = false`
+    app.world_mut()
+        .resource_mut::<NavigationContext>()
+        .selected_chapter = ChapterId::GreavesOfClay;
+    app.world_mut()
+        .resource_mut::<NextState<AppState>>()
+        .set(AppState::Battle);
+    for _ in 0..3 {
+        app.update();
+    }
+    assert!(!app.world().resource::<BattleState>().allow_diagonal_movement);
+
+    // Set up a clean diagonal test scenario:
+    //   p0 at (1, 1), allies p1 at (2, 1) and p2 at (1, 2), empty (2, 2).
+    //   And two enemies at (4, 1) and (3, 2) flanking diagonal (3, 1) -> (4, 2).
+    let (p0, p1, p2, p3) = {
+        let mut battle = app.world_mut().resource_mut::<BattleState>();
+        battle.phase = BattlePhase::PlayerIdle;
+        let p0 = battle.player_unit_ids[0];
+        let p1 = battle.player_unit_ids[1];
+        let p2 = battle.player_unit_ids[2];
+        let p3 = battle.player_unit_ids[3];
+        let e0 = battle.current_wave_enemy_ids[0];
+        let e1 = battle.current_wave_enemy_ids[1];
+
+        // Clear all units from grid and place test arrangement cleanly
+        battle.grid = BattleGrid::new();
+        for &uid in &battle.player_unit_ids.clone() {
+            if let Some(u) = battle.units.get_mut(&uid) {
+                u.removed_from_play = true;
+            }
+        }
+        for &uid in &battle.current_wave_enemy_ids.clone() {
+            if let Some(u) = battle.units.get_mut(&uid) {
+                u.removed_from_play = true;
+            }
+        }
+        let place = |battle: &mut BattleState, uid: UnitId, cell: IVec2| {
+            battle.grid.set_unit(cell, Some(uid));
+            if let Some(u) = battle.units.get_mut(&uid) {
+                u.removed_from_play = false;
+                u.cell = cell;
+                u.board_pos = cell_to_board_local(cell);
+            }
+        };
+        place(&mut battle, p0, IVec2::new(1, 1));
+        place(&mut battle, p1, IVec2::new(2, 1));
+        place(&mut battle, p2, IVec2::new(1, 2));
+        place(&mut battle, p3, IVec2::new(3, 1));
+        place(&mut battle, e0, IVec2::new(4, 1));
+        place(&mut battle, e1, IVec2::new(3, 2));
+        (p0, p1, p2, p3)
+    };
+
+    let window_entity = app
+        .world_mut()
+        .query_filtered::<Entity, With<PrimaryWindow>>()
+        .single(app.world())
+        .expect("PrimaryWindow should exist");
+
+    // 3a. With diagonal DISABLED: dragging p3 from (3, 1) diagonally between enemies (4, 1) and (3, 2) to (4, 2) is BLOCKED.
+    let pos_3_1 = cell_viewport_pos(&mut app, IVec2::new(3, 1));
+    let pos_4_2 = cell_viewport_pos(&mut app, IVec2::new(4, 2));
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Started,
+        position: pos_3_1,
+        window: window_entity,
+        force: None,
+        id: 200,
+    });
+    app.update();
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Moved,
+        position: pos_4_2,
+        window: window_entity,
+        force: None,
+        id: 200,
+    });
+    app.update();
+    assert_eq!(
+        app.world().resource::<BattleState>().units[&p3].cell,
+        IVec2::new(3, 1),
+        "With diagonal movement disabled, unit must not squeeze diagonally between two enemies"
+    );
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Canceled,
+        position: pos_3_1,
+        window: window_entity,
+        force: None,
+        id: 200,
+    });
+    for _ in 0..3 {
+        app.update();
+    }
+
+    // 3b. With diagonal DISABLED: dragging p0 from (1, 1) -> (2, 2) steps orthogonally through an ally bridge (never a direct diagonal swap).
+    {
+        let mut battle = app.world_mut().resource_mut::<BattleState>();
+        battle.phase = BattlePhase::PlayerIdle;
+        battle.last_click_unit = None;
+    }
+    let pos_1_1 = cell_viewport_pos(&mut app, IVec2::new(1, 1));
+    let pos_2_2 = cell_viewport_pos(&mut app, IVec2::new(2, 2));
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Started,
+        position: pos_1_1,
+        window: window_entity,
+        force: None,
+        id: 201,
+    });
+    app.update();
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Moved,
+        position: pos_2_2,
+        window: window_entity,
+        force: None,
+        id: 201,
+    });
+    app.update();
+    {
+        let battle = app.world().resource::<BattleState>();
+        assert_eq!(battle.units[&p0].cell, IVec2::new(2, 2));
+        // Because movement was strictly orthogonal, either p1 or p2 had to be swapped into (1, 1)!
+        assert!(
+            battle.units[&p1].cell == IVec2::new(1, 1) || battle.units[&p2].cell == IVec2::new(1, 1),
+            "Orthogonal-only drag must bridge through an orthogonal ally, got p1={:?}, p2={:?}",
+            battle.units[&p1].cell,
+            battle.units[&p2].cell
+        );
+    }
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Canceled,
+        position: pos_2_2,
+        window: window_entity,
+        force: None,
+        id: 201,
+    });
+    for _ in 0..3 {
+        app.update();
+    }
+
+    // 4. Enable diagonal movement and reset p0/p1/p2/p3 positions!
+    {
+        let mut battle = app.world_mut().resource_mut::<BattleState>();
+        battle.allow_diagonal_movement = true;
+        battle.phase = BattlePhase::PlayerIdle;
+        battle.last_click_unit = None;
+        for (uid, cell) in [
+            (p0, IVec2::new(1, 1)),
+            (p1, IVec2::new(2, 1)),
+            (p2, IVec2::new(1, 2)),
+            (p3, IVec2::new(3, 1)),
+        ] {
+            battle.grid.clear_unit_everywhere(uid);
+            battle.grid.set_unit(cell, Some(uid));
+            if let Some(u) = battle.units.get_mut(&uid) {
+                u.cell = cell;
+                u.board_pos = cell_to_board_local(cell);
+            }
+        }
+    }
+
+    // 4a. With diagonal ENABLED: dragging p0 (1, 1) -> (2, 2) swaps DIRECTLY diagonally without moving allies p1/p2!
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Started,
+        position: pos_1_1,
+        window: window_entity,
+        force: None,
+        id: 202,
+    });
+    app.update();
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Moved,
+        position: pos_2_2,
+        window: window_entity,
+        force: None,
+        id: 202,
+    });
+    app.update();
+    {
+        let battle = app.world().resource::<BattleState>();
+        assert_eq!(battle.units[&p0].cell, IVec2::new(2, 2));
+        assert_eq!(
+            battle.units[&p1].cell,
+            IVec2::new(2, 1),
+            "Direct diagonal drag must not disturb orthogonal ally p1"
+        );
+        assert_eq!(
+            battle.units[&p2].cell,
+            IVec2::new(1, 2),
+            "Direct diagonal drag must not disturb orthogonal ally p2"
+        );
+    }
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Canceled,
+        position: pos_2_2,
+        window: window_entity,
+        force: None,
+        id: 202,
+    });
+    for _ in 0..3 {
+        app.update();
+    }
+
+    // 4b. With diagonal ENABLED: dragging p3 (3, 1) -> (4, 2) slips cleanly between enemies at (4, 1) and (3, 2)!
+    {
+        let mut battle = app.world_mut().resource_mut::<BattleState>();
+        battle.phase = BattlePhase::PlayerIdle;
+        battle.last_click_unit = None;
+    }
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Started,
+        position: pos_3_1,
+        window: window_entity,
+        force: None,
+        id: 203,
+    });
+    app.update();
+    app.world_mut().write_message(TouchInput {
+        phase: TouchPhase::Moved,
+        position: pos_4_2,
+        window: window_entity,
+        force: None,
+        id: 203,
+    });
+    app.update();
+    assert_eq!(
+        app.world().resource::<BattleState>().units[&p3].cell,
+        IVec2::new(4, 2),
+        "With diagonal movement enabled, unit should slip cleanly between two diagonally adjacent enemies"
+    );
 }

@@ -75,6 +75,7 @@ pub fn init_battle_inner(
         current_turn: TurnOwner::None,
         phase: BattlePhase::PlayerIdle,
         drag_mode: save_data.drag_mode,
+        allow_diagonal_movement: save_data.allow_diagonal_movement,
         player_turn_count: 0,
         total_drag_time_seconds: 0.0,
         drag_bar_percent: 100.0,

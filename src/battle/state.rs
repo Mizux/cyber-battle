@@ -204,6 +204,7 @@ pub struct BattleState {
     pub current_turn: TurnOwner,
     pub phase: BattlePhase,
     pub drag_mode: DragMode,
+    pub allow_diagonal_movement: bool,
 
     pub player_turn_count: u32,
     pub total_drag_time_seconds: f32,

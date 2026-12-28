@@ -20,6 +20,10 @@ pub struct ChapterSaveData {
     pub is_cleared: bool,
 }
 
+fn default_allow_diagonal_movement() -> bool {
+    true
+}
+
 #[derive(Resource, Debug, Clone, Serialize, Deserialize)]
 pub struct SaveData {
     pub version: u32,
@@ -30,6 +34,8 @@ pub struct SaveData {
     pub sound_effects_volume: f32,
     pub locale: Locale,
     pub drag_mode: DragMode,
+    #[serde(default = "default_allow_diagonal_movement")]
+    pub allow_diagonal_movement: bool,
     pub supports: HashMap<SupportPair, u32>,
     pub unlocked_chapters: Vec<ChapterSaveData>,
     pub current_chapter: ChapterId,
@@ -56,6 +62,7 @@ impl Default for SaveData {
             sound_effects_volume: 1.0,
             locale: Locale::En,
             drag_mode: DragMode::Click,
+            allow_diagonal_movement: true,
             supports: HashMap::new(),
             unlocked_chapters: ChapterId::ALL
                 .into_iter()

@@ -48,6 +48,7 @@ pub(crate) enum SettingsButton {
     SfxDown,
     SfxUp,
     ToggleLanguage,
+    ToggleDiagonalMovement,
     ResetData,
     ConfirmReset,
     CancelReset,
@@ -59,9 +60,11 @@ enum SettingsText {
     MusicLabel,
     SfxLabel,
     LangLabel,
+    DiagonalLabel,
     MusicValue,
     SfxValue,
     LangButton,
+    DiagonalButton,
     ResetButton,
     Return,
 }
@@ -214,7 +217,7 @@ fn spawn_settings_menu(
                 width: Val::Percent(100.0),
                 flex_direction: FlexDirection::Column,
                 justify_content: JustifyContent::Center,
-                row_gap: Val::Px(56.0),
+                row_gap: Val::Px(40.0),
                 ..default()
             })
             .with_children(|rows| {
@@ -270,6 +273,45 @@ fn spawn_settings_menu(
                         btn.spawn((
                             SettingsText::LangButton,
                             Text::new(loc.locale.display_name()),
+                            theme::text_font(assets.font_exo2.clone(), 24.0),
+                            TextColor(theme::TEXT_WHITE),
+                        ));
+                    });
+                });
+
+                rows.spawn(Node {
+                    width: Val::Percent(100.0),
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::SpaceBetween,
+                    ..default()
+                })
+                .with_children(|row| {
+                    row.spawn((
+                        SettingsText::DiagonalLabel,
+                        Text::new(loc.tr("DIAGONAL_MOVEMENT")),
+                        theme::text_font(assets.font_exo2.clone(), 24.0),
+                        TextColor(theme::TEXT_WHITE),
+                    ));
+
+                    let diag_key = if save_data.allow_diagonal_movement {
+                        "ENABLED"
+                    } else {
+                        "DISABLED"
+                    };
+                    row.spawn((
+                        SettingsButton::ToggleDiagonalMovement,
+                        UiButton,
+                        Hovered::default(),
+                        StyledButton::default(),
+                        theme::styled_button_node(240.0),
+                        BackgroundColor(theme::PANEL_BG),
+                        BorderColor::all(theme::BUTTON_BORDER),
+                    ))
+                    .with_children(|btn| {
+                        btn.spawn((
+                            SettingsText::DiagonalButton,
+                            Text::new(loc.tr(diag_key)),
                             theme::text_font(assets.font_exo2.clone(), 24.0),
                             TextColor(theme::TEXT_WHITE),
                         ));
@@ -608,6 +650,11 @@ fn handle_settings_buttons(
                 save_data.save_to_disk();
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
             }
+            SettingsButton::ToggleDiagonalMovement => {
+                save_data.allow_diagonal_movement = !save_data.allow_diagonal_movement;
+                save_data.save_to_disk();
+                sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
+            }
             SettingsButton::ResetData => {
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
                 if popup_q.is_empty() {
@@ -655,9 +702,17 @@ fn handle_settings_buttons(
                     )
                 }
                 SettingsText::LangButton => loc.locale.display_name().to_string(),
+                SettingsText::DiagonalButton => loc
+                    .tr(if save_data.allow_diagonal_movement {
+                        "ENABLED"
+                    } else {
+                        "DISABLED"
+                    })
+                    .to_string(),
                 SettingsText::MusicLabel => loc.tr("MUSIC_VOLUME").to_string(),
                 SettingsText::SfxLabel => loc.tr("SOUND_EFFECTS").to_string(),
                 SettingsText::LangLabel => loc.tr("LANGUAGE").to_string(),
+                SettingsText::DiagonalLabel => loc.tr("DIAGONAL_MOVEMENT").to_string(),
                 SettingsText::ResetButton => loc.tr("RESET_DATA").to_string(),
                 SettingsText::Return => loc.tr("RETURN").to_string(),
             };

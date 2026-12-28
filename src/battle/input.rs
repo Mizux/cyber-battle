@@ -9,14 +9,27 @@ use crate::data::battle::{Direction, DragMode, Faction};
 use super::combat::activate_cell_trap;
 use super::grid::{
     board_local_to_cell, cell_to_board_local, world_to_board_local, world_to_cell_checked,
-    BattleGrid, UnitId, GRID_PIXEL_HEIGHT, GRID_PIXEL_WIDTH,
+    BattleGrid, UnitId, GRID_PIXEL_HEIGHT, GRID_PIXEL_WIDTH, HALF_TILE, TILE_SIZE,
 };
 use super::logic::{find_chain_preview_endpoints, find_possible_chained_units};
 use super::state::*;
 use super::vfx::UnitVisualAnim;
 
+/// Half-extent of a dragged 1x1 unit collider (64x64 inside a 100x100 tile => 18 px margin per side).
+pub const PLAYER_COLLIDER_HALF_PX: f32 = 32.0;
+/// Half-extent of a 1x1 enemy collider (64x64 inside a 100x100 tile => 18 px margin per side).
+pub const ENEMY_1X1_COLLIDER_HALF_PX: f32 = 32.0;
+/// Half-extent of a 2x2 enemy collider (160x160 inside a 200x200 area => 20 px margin per side).
+pub const ENEMY_2X2_COLLIDER_HALF_PX: f32 = 80.0;
+/// Extra inset past an orthogonal tile edge before triggering a cell swap (0 px = swap on border crossing).
+pub const CELL_ENTRY_MARGIN_PX: f32 = 0.0;
+/// Corner chamfer inset (in px) applied to each 100x100 tile when diagonal movement is enabled.
+/// Widens the diagonal slip corridor around grid intersections so diagonal drags swap directly
+/// `(x, y) <-> (x±1, y±1)` without accidentally triggering orthogonal neighbors.
+pub const DIAGONAL_CORNER_MARGIN_PX: f32 = 28.0;
+
 /// Maximum board-local distance per collision sub-step during direct 1:1 touchscreen dragging.
-/// Kept well below both the smallest enemy AABB half-extent (32 px) and tile size (100 px)
+/// Kept well below both the smallest enemy collider half-extent (32 px) and tile size (100 px)
 /// so fast swipes can never tunnel through enemies or skip cell swaps.
 const TOUCH_SWEEP_STEP_PX: f32 = 8.0;
 /// Upper bound on sub-steps per swept segment (sufficient to cross the full 602x802 diagonal at 8 px/step).
@@ -435,16 +448,26 @@ pub fn handle_battle_input(
                             u.board_pos = new_pos;
                         }
 
-                        let candidate_cell = board_local_to_cell(new_pos);
-                        try_step_into_cell(
-                            &mut battle,
-                            &mut commands,
-                            &assets,
-                            &mut anim_q,
-                            &mut sfx_writer,
-                            &mut ctx,
-                            candidate_cell,
-                        );
+                        let current_cell = battle
+                            .units
+                            .get(&unit)
+                            .map(|u| u.cell)
+                            .unwrap_or(start_cell);
+                        if let Some(candidate_cell) = resolve_candidate_cell(
+                            new_pos,
+                            current_cell,
+                            battle.allow_diagonal_movement,
+                        ) {
+                            try_step_into_cell(
+                                &mut battle,
+                                &mut commands,
+                                &assets,
+                                &mut anim_q,
+                                &mut sfx_writer,
+                                &mut ctx,
+                                candidate_cell,
+                            );
+                        }
 
                         if ctx.died {
                             release_dragged_unit(
@@ -497,7 +520,7 @@ fn sweep_touch_targets(
         return;
     };
 
-    let half = 32.0;
+    let half = PLAYER_COLLIDER_HALF_PX;
     let min_x = half;
     let max_x = GRID_PIXEL_WIDTH - half;
     let min_y = half;
@@ -522,6 +545,7 @@ fn sweep_touch_targets(
         return;
     }
 
+    let allow_diagonal = battle.allow_diagonal_movement;
     let mut obstacles = collect_enemy_obstacles(battle, ctx.unit);
     let mut last_step_vel = Vec2::ZERO;
 
@@ -540,16 +564,7 @@ fn sweep_touch_targets(
 
         for _ in 0..steps {
             let old_pos = pos;
-            // Resolve X axis
-            let cand_x = Vec2::new((pos.x + step_delta.x).clamp(min_x, max_x), pos.y);
-            if !overlaps_any(cand_x, half, &obstacles) {
-                pos.x = cand_x.x;
-            }
-            // Resolve Y axis
-            let cand_y = Vec2::new(pos.x, (pos.y + step_delta.y).clamp(min_y, max_y));
-            if !overlaps_any(cand_y, half, &obstacles) {
-                pos.y = cand_y.y;
-            }
+            pos = advance_pos_substep(pos, step_delta, &obstacles, allow_diagonal);
 
             let step_moved = pos - old_pos;
             if step_moved.length_squared() < 1e-8 {
@@ -568,17 +583,18 @@ fn sweep_touch_targets(
                 u.board_pos = pos;
             }
 
-            // Up to 2 steps so crossing a cell corner diagonally completes both orthogonal steps in order.
+            // Up to 2 steps so crossing a cell corner orthogonally completes both steps in order.
             for _ in 0..2 {
-                let candidate_cell = board_local_to_cell(pos);
                 let current_cell = battle
                     .units
                     .get(&ctx.unit)
                     .map(|u| u.cell)
                     .unwrap_or(ctx.start_cell);
-                if candidate_cell == current_cell {
+                let Some(candidate_cell) =
+                    resolve_candidate_cell(pos, current_cell, allow_diagonal)
+                else {
                     break;
-                }
+                };
                 if try_step_into_cell(
                     battle,
                     commands,
@@ -639,9 +655,26 @@ fn try_step_into_cell(
         return false;
     }
 
-    // Prevent diagonal/multi-tile jumps cleanly by stepping orthogonally if needed
-    let step_cell = if BattleGrid::manhattan(current_cell, candidate_cell) > 1 {
-        choose_orthogonal_bridge(current_cell, candidate_cell, battle).unwrap_or(candidate_cell)
+    let delta = candidate_cell - current_cell;
+    let chebyshev = delta.x.abs().max(delta.y.abs());
+
+    // When diagonal movement is enabled, allow direct 1-tile diagonal swaps `(x, y) <-> (x±1, y±1)`.
+    // When disabled, require a strictly orthogonal step (bridging through an open/ally neighbor,
+    // and refusing to jump diagonally if both orthogonal neighbors are blocked).
+    let step_cell = if battle.allow_diagonal_movement {
+        if chebyshev > 1 {
+            IVec2::new(
+                current_cell.x + delta.x.signum(),
+                current_cell.y + delta.y.signum(),
+            )
+        } else {
+            candidate_cell
+        }
+    } else if BattleGrid::manhattan(current_cell, candidate_cell) > 1 {
+        let Some(bridge) = choose_orthogonal_bridge(current_cell, candidate_cell, battle) else {
+            return false;
+        };
+        bridge
     } else {
         candidate_cell
     };
@@ -784,26 +817,92 @@ fn update_drag_previews(battle: &mut BattleState, unit: UnitId, cell: IVec2) {
     battle.preview_lines = endpoints.into_iter().map(|e| (cell, e)).collect();
 }
 
-/// Collects board-local `(center, half_extents)` AABBs for all alive enemy units.
-fn collect_enemy_obstacles(battle: &BattleState, moving_unit: UnitId) -> Vec<(Vec2, Vec2)> {
-    let mut obstacles: Vec<(Vec2, Vec2)> = Vec::new();
+#[derive(Clone, Copy)]
+struct EnemyObstacle {
+    center: Vec2,
+    half_ext: f32,
+    is_2x2: bool,
+}
+
+/// Returns `Some(cell)` if `pos` has entered a different cell past the active cell-entry margin.
+fn resolve_candidate_cell(pos: Vec2, current_cell: IVec2, allow_diagonal: bool) -> Option<IVec2> {
+    let cell = board_local_to_cell(pos);
+    if cell == current_cell {
+        return None;
+    }
+    let center = cell_to_board_local(cell);
+    let dx = (pos.x - center.x).abs();
+    let dy = (pos.y - center.y).abs();
+    let edge_limit = HALF_TILE - CELL_ENTRY_MARGIN_PX;
+    if dx > edge_limit || dy > edge_limit {
+        return None;
+    }
+    if allow_diagonal && (dx + dy) > (TILE_SIZE - DIAGONAL_CORNER_MARGIN_PX) {
+        return None;
+    }
+    Some(cell)
+}
+
+/// Collects board-local obstacle colliders for all alive enemy units.
+fn collect_enemy_obstacles(battle: &BattleState, moving_unit: UnitId) -> Vec<EnemyObstacle> {
+    let mut obstacles: Vec<EnemyObstacle> = Vec::new();
     for (&uid, u) in &battle.units {
         if uid == moving_unit || u.faction == Faction::Player || !u.is_alive() {
             continue;
         }
-        let center = if u.is_2x2() {
-            cell_to_board_local(u.cell) + Vec2::new(50.0, 50.0)
+        let is_2x2 = u.is_2x2();
+        let center = if is_2x2 {
+            cell_to_board_local(u.cell) + Vec2::new(HALF_TILE, HALF_TILE)
         } else {
             cell_to_board_local(u.cell)
         };
-        let ext = if u.is_2x2() {
-            Vec2::splat(80.0)
+        let half_ext = if is_2x2 {
+            ENEMY_2X2_COLLIDER_HALF_PX
         } else {
-            Vec2::splat(32.0)
+            ENEMY_1X1_COLLIDER_HALF_PX
         };
-        obstacles.push((center, ext));
+        obstacles.push(EnemyObstacle {
+            center,
+            half_ext,
+            is_2x2,
+        });
     }
     obstacles
+}
+
+/// Advances a dragged unit by one small sub-step, sliding cleanly against board bounds and enemies.
+fn advance_pos_substep(
+    pos: Vec2,
+    step_delta: Vec2,
+    obstacles: &[EnemyObstacle],
+    allow_diagonal: bool,
+) -> Vec2 {
+    let half = PLAYER_COLLIDER_HALF_PX;
+    let min_x = half;
+    let max_x = GRID_PIXEL_WIDTH - half;
+    let min_y = half;
+    let max_y = GRID_PIXEL_HEIGHT - half;
+
+    if allow_diagonal {
+        let cand_both = Vec2::new(
+            (pos.x + step_delta.x).clamp(min_x, max_x),
+            (pos.y + step_delta.y).clamp(min_y, max_y),
+        );
+        if !overlaps_any(cand_both, half, obstacles, true) {
+            return cand_both;
+        }
+    }
+
+    let mut next = pos;
+    let cand_x = Vec2::new((next.x + step_delta.x).clamp(min_x, max_x), next.y);
+    if !overlaps_any(cand_x, half, obstacles, allow_diagonal) {
+        next.x = cand_x.x;
+    }
+    let cand_y = Vec2::new(next.x, (next.y + step_delta.y).clamp(min_y, max_y));
+    if !overlaps_any(cand_y, half, obstacles, allow_diagonal) {
+        next.y = cand_y.y;
+    }
+    next
 }
 
 /// Slides dragged 1x1 unit (`64x64` collider) against board bounds and enemy colliders cleanly.
@@ -813,40 +912,39 @@ fn slide_unit_with_enemy_collisions(
     battle: &BattleState,
     moving_unit: UnitId,
 ) -> Vec2 {
-    let half = 32.0;
-    let min_x = half;
-    let max_x = GRID_PIXEL_WIDTH - half;
-    let min_y = half;
-    let max_y = GRID_PIXEL_HEIGHT - half;
-
     let obstacles = collect_enemy_obstacles(battle, moving_unit);
+    let allow_diagonal = battle.allow_diagonal_movement;
 
     let steps = ((delta.length() / 12.0).ceil() as usize).clamp(1, 16);
     let step_delta = delta / steps as f32;
     let mut pos = start;
 
     for _ in 0..steps {
-        // Resolve X axis
-        let cand_x = Vec2::new((pos.x + step_delta.x).clamp(min_x, max_x), pos.y);
-        if !overlaps_any(cand_x, half, &obstacles) {
-            pos.x = cand_x.x;
-        }
-        // Resolve Y axis
-        let cand_y = Vec2::new(pos.x, (pos.y + step_delta.y).clamp(min_y, max_y));
-        if !overlaps_any(cand_y, half, &obstacles) {
-            pos.y = cand_y.y;
-        }
+        pos = advance_pos_substep(pos, step_delta, &obstacles, allow_diagonal);
     }
 
     pos
 }
 
-fn overlaps_any(pos: Vec2, half: f32, obstacles: &[(Vec2, Vec2)]) -> bool {
-    for &(center, ext) in obstacles {
-        let sum_x = half + ext.x;
-        let sum_y = half + ext.y;
-        if (pos.x - center.x).abs() < sum_x && (pos.y - center.y).abs() < sum_y {
-            return true;
+fn overlaps_any(pos: Vec2, half: f32, obstacles: &[EnemyObstacle], allow_diagonal: bool) -> bool {
+    for obs in obstacles {
+        let dx = (pos.x - obs.center.x).abs();
+        let dy = (pos.y - obs.center.y).abs();
+        if allow_diagonal {
+            // Rounded collider: keeps exact orthogonal clearance (`half + half_ext`) while
+            // allowing diagonal slips between diagonally adjacent enemies.
+            let core_half = if obs.is_2x2 { HALF_TILE } else { 0.0 };
+            let radius = (obs.half_ext - core_half) + half;
+            let cx = (dx - core_half).max(0.0);
+            let cy = (dy - core_half).max(0.0);
+            if cx * cx + cy * cy < radius * radius {
+                return true;
+            }
+        } else {
+            let sum = half + obs.half_ext;
+            if dx < sum && dy < sum {
+                return true;
+            }
         }
     }
     false
