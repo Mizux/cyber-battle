@@ -1844,6 +1844,101 @@ fn cutscenes_toml_loads_and_renders_all_four_cutscene_states() {
 }
 
 #[test]
+fn supports_toml_loads_and_renders_all_three_pairs() {
+    use std::time::Duration;
+
+    use crate::data::support::{get_support_dialogue, parse_supports_toml, SupportPair};
+    use crate::state::{AppState, NavigationContext};
+
+    // Error handling: invalid TOML, unknown pair key, and invalid support level keys
+    assert!(parse_supports_toml("not [valid toml").is_err());
+    assert!(
+        parse_supports_toml(
+            "[[unknown_pair.level_1]]\nspeaker = \"YACHIE\"\nline = \"hi\"\n"
+        )
+        .is_err()
+    );
+    assert!(
+        parse_supports_toml(
+            "[[yachie_and_saki.level_0]]\nspeaker = \"YACHIE\"\nline = \"hi\"\n"
+        )
+        .is_err()
+    );
+    assert!(
+        parse_supports_toml(
+            "[[yachie_and_saki.level_01]]\nspeaker = \"YACHIE\"\nline = \"hi\"\n"
+        )
+        .is_err()
+    );
+    assert!(
+        parse_supports_toml(
+            "[[yachie_and_saki.bad_level]]\nspeaker = \"YACHIE\"\nline = \"hi\"\n"
+        )
+        .is_err()
+    );
+
+    // All 3 pairs define level 1 dummy support dialogue
+    for pair in SupportPair::ALL {
+        let lines = get_support_dialogue(pair, 1)
+            .unwrap_or_else(|| panic!("Missing level 1 support dialogue for {:?}", pair));
+        assert!(!lines.is_empty());
+    }
+
+    let mut app = build_headless_test_app(
+        SaveData::default(),
+        None,
+        Some(Duration::from_millis(25)),
+    );
+
+    for (pair, expected_tag) in [
+        (
+            SupportPair::YachieAndSaki,
+            "[SupportDialogueCutscene - Yachie & Saki Lv. 1]",
+        ),
+        (
+            SupportPair::SakiAndYuuma,
+            "[SupportDialogueCutscene - Saki & Yuuma Lv. 1]",
+        ),
+        (
+            SupportPair::YuumaAndYachie,
+            "[SupportDialogueCutscene - Yuuma & Yachie Lv. 1]",
+        ),
+    ] {
+        app.world_mut()
+            .resource_mut::<NextState<AppState>>()
+            .set(AppState::PreBattle);
+        app.update();
+
+        app.world_mut()
+            .resource_mut::<NavigationContext>()
+            .selected_support = Some((pair, 1));
+        app.world_mut()
+            .resource_mut::<NextState<AppState>>()
+            .set(AppState::SupportDialogueCutscene);
+        // Run enough ticks for the typewriter effect to reveal the support tag + Lorem ipsum
+        for _ in 0..80 {
+            app.update();
+        }
+        assert_eq!(
+            *app.world().resource::<State<AppState>>().get(),
+            AppState::SupportDialogueCutscene,
+            "SupportDialogueCutscene unexpectedly auto-skipped for {:?}",
+            pair
+        );
+
+        let mut q = app.world_mut().query::<&Text>();
+        let all_texts: Vec<String> = q.iter(app.world()).map(|t| t.0.clone()).collect();
+        assert!(
+            all_texts.iter().any(|t| t.contains(expected_tag)),
+            "Expected SupportDialogueCutscene UI for {:?} to contain {}, got {:?}",
+            pair,
+            expected_tag,
+            all_texts
+        );
+    }
+}
+
+#[test]
 fn settings_reset_data_confirmation_popup_cancel_and_confirm() {
     use crate::state::AppState;
     use crate::ui::common::UiButtonActivated;

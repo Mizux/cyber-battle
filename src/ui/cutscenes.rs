@@ -4,7 +4,7 @@ use crate::assets::GameAssets;
 use crate::audio::PlaySfxEvent;
 use crate::data::characters::CharacterId;
 use crate::data::cutscenes::{get_chapter_cutscenes, DialogueEntry};
-use crate::data::support::SupportPair;
+use crate::data::support::{get_support_dialogue, SupportPair};
 use crate::localization::Localization;
 use crate::save_data::SaveData;
 use crate::state::{AppState, NavigationContext, SceneTransition};
@@ -352,9 +352,14 @@ fn enter_support_dialogue(
     mut commands: Commands,
     assets: Res<GameAssets>,
     loc: Res<Localization>,
+    nav: Res<NavigationContext>,
     mut state: ResMut<DialogueCutsceneState>,
     mut next_app_state: ResMut<NextState<AppState>>,
 ) {
+    let lines = nav
+        .selected_support
+        .and_then(|(pair, level)| get_support_dialogue(pair, level))
+        .unwrap_or(&[]);
     start_dialogue_cutscene(
         &mut commands,
         &assets,
@@ -363,7 +368,7 @@ fn enter_support_dialogue(
         &mut next_app_state,
         AppState::SupportDialogueCutscene,
         AppState::PreBattle,
-        &[],
+        lines,
     );
 }
 
