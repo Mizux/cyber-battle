@@ -223,6 +223,7 @@ pub fn spawn_unit_stats_container(
     };
 
     let (hp_s, hp_c) = fmt_val(stats.health, compare.map(|c| c.health));
+    let (lvl_s, lvl_c) = fmt_val(stats.level, compare.map(|c| c.level));
     let (atk_s, atk_c) = fmt_val(stats.attack, compare.map(|c| c.attack));
     let (def_s, def_c) = fmt_val(stats.defense, compare.map(|c| c.defense));
     let (satk_s, satk_c) = fmt_val(stats.spiritual_attack, compare.map(|c| c.spiritual_attack));
@@ -235,17 +236,17 @@ pub fn spawn_unit_stats_container(
             ..default()
         })
         .with_children(|col| {
-            // Row 1: HP
+            // Row 1: HP / LVL
             col.spawn(Node {
                 flex_direction: FlexDirection::Row,
-                column_gap: Val::Px(6.0),
+                column_gap: Val::Px(8.0),
                 ..default()
             })
             .with_children(|r| {
                 r.spawn((
                     Text::new("HP:"),
                     theme::text_font(assets.font_exo2.clone(), 18.0),
-                    TextColor(theme::BUTTON_BORDER),
+                    TextColor(theme::TEXT_WHITE),
                     Node {
                         min_width: Val::Px(48.0),
                         ..default()
@@ -255,6 +256,24 @@ pub fn spawn_unit_stats_container(
                     Text::new(hp_s),
                     theme::text_font(assets.font_exo2.clone(), 18.0),
                     TextColor(hp_c),
+                    Node {
+                        min_width: Val::Px(86.0),
+                        ..default()
+                    },
+                ));
+                r.spawn((
+                    Text::new("LVL:"),
+                    theme::text_font(assets.font_exo2.clone(), 18.0),
+                    TextColor(theme::TEXT_WHITE),
+                    Node {
+                        min_width: Val::Px(48.0),
+                        ..default()
+                    },
+                ));
+                r.spawn((
+                    Text::new(lvl_s),
+                    theme::text_font(assets.font_exo2.clone(), 18.0),
+                    TextColor(lvl_c),
                 ));
             });
 

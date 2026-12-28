@@ -1939,6 +1939,67 @@ fn supports_toml_loads_and_renders_all_three_pairs() {
 }
 
 #[test]
+fn squad_view_displays_unit_level_next_to_hp() {
+    use crate::state::{AppState, NavigationContext};
+
+    let mut save_data = SaveData::default();
+    save_data.characters[0].level = 15; // Active unit 0 (Yachie)
+    save_data.characters[6].level = 20; // Bench unit 6 (EagleSpirit)
+
+    let mut app = build_headless_test_app(save_data, None, None);
+    app.world_mut()
+        .resource_mut::<NextState<AppState>>()
+        .set(AppState::Squad);
+    for _ in 0..3 {
+        app.update();
+    }
+
+    let collect_hp_rows = |app: &mut App| -> Vec<Vec<String>> {
+        let mut rows = Vec::new();
+        let mut parent_q = app.world_mut().query::<&Children>();
+        let parents: Vec<Vec<Entity>> = parent_q
+            .iter(app.world())
+            .map(|ch| ch.iter().collect())
+            .collect();
+        for children in parents {
+            let texts: Vec<String> = children
+                .iter()
+                .filter_map(|&e| app.world().entity(e).get::<Text>().map(|t| t.0.clone()))
+                .collect();
+            if texts.first().map(String::as_str) == Some("HP:") {
+                rows.push(texts);
+            }
+        }
+        rows
+    };
+
+    let squad_rows = collect_hp_rows(&mut app);
+    assert_eq!(squad_rows.len(), 6);
+    assert_eq!(squad_rows[0][0], "HP:");
+    assert_eq!(squad_rows[0][2], "LVL:");
+    assert_eq!(squad_rows[0][3], "15");
+    assert_eq!(squad_rows[1][2], "LVL:");
+    assert_eq!(squad_rows[1][3], "10");
+
+    // Also verify ChangeUnit compares bench unit level against the selected squad unit (15 -> 20 = "+5")
+    app.world_mut()
+        .resource_mut::<NavigationContext>()
+        .changing_character_index = Some(0);
+    app.world_mut()
+        .resource_mut::<NextState<AppState>>()
+        .set(AppState::ChangeUnit);
+    for _ in 0..3 {
+        app.update();
+    }
+
+    let bench_rows = collect_hp_rows(&mut app);
+    assert_eq!(bench_rows.len(), 3);
+    assert_eq!(bench_rows[0][0], "HP:");
+    assert_eq!(bench_rows[0][2], "LVL:");
+    assert_eq!(bench_rows[0][3], "20 (+5)");
+}
+
+#[test]
 fn settings_reset_data_confirmation_popup_cancel_and_confirm() {
     use crate::state::AppState;
     use crate::ui::common::UiButtonActivated;
