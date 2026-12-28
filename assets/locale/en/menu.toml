@@ -32,6 +32,10 @@ MUSIC_VOLUME = "Music Volume"
 SFX_VOLUME = "SFX Volume"
 SOUND_EFFECTS = "Sound effects"
 LANGUAGE = "Language"
+RESET_DATA = "Reset Data"
+RESET_DATA_CONFIRM = "Reset all saved progress, squad, and settings to defaults?"
+CONFIRM = "Confirm"
+CANCEL = "Cancel"
 
 # ==============================================================================
 # Battle HUD & Prompts

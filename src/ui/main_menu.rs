@@ -42,29 +42,29 @@ enum TitleButton {
 }
 
 #[derive(Component)]
-enum SettingsButton {
+pub(crate) enum SettingsButton {
     MusicDown,
     MusicUp,
     SfxDown,
     SfxUp,
     ToggleLanguage,
+    ResetData,
+    ConfirmReset,
+    CancelReset,
     Return,
 }
 
-#[derive(Component)]
-struct MusicLabelText;
-
-#[derive(Component)]
-struct SfxLabelText;
-
-#[derive(Component)]
-struct LangLabelText;
-
-#[derive(Component)]
-struct MusicValueText;
-
-#[derive(Component)]
-struct SfxValueText;
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+enum SettingsText {
+    MusicLabel,
+    SfxLabel,
+    LangLabel,
+    MusicValue,
+    SfxValue,
+    LangButton,
+    ResetButton,
+    Return,
+}
 
 #[derive(Component)]
 struct MusicBarFill;
@@ -73,10 +73,7 @@ struct MusicBarFill;
 struct SfxBarFill;
 
 #[derive(Component)]
-struct LangButtonText;
-
-#[derive(Component)]
-struct SettingsReturnText;
+pub(crate) struct ResetConfirmPopup;
 
 #[derive(Component)]
 struct CreditsReturnButton;
@@ -226,8 +223,8 @@ fn spawn_settings_menu(
                     &assets,
                     loc.tr("MUSIC_VOLUME"),
                     save_data.music_volume,
-                    MusicLabelText,
-                    MusicValueText,
+                    SettingsText::MusicLabel,
+                    SettingsText::MusicValue,
                     MusicBarFill,
                     SettingsButton::MusicDown,
                     SettingsButton::MusicUp,
@@ -238,8 +235,8 @@ fn spawn_settings_menu(
                     &assets,
                     loc.tr("SOUND_EFFECTS"),
                     save_data.sound_effects_volume,
-                    SfxLabelText,
-                    SfxValueText,
+                    SettingsText::SfxLabel,
+                    SettingsText::SfxValue,
                     SfxBarFill,
                     SettingsButton::SfxDown,
                     SettingsButton::SfxUp,
@@ -254,7 +251,7 @@ fn spawn_settings_menu(
                 })
                 .with_children(|row| {
                     row.spawn((
-                        LangLabelText,
+                        SettingsText::LangLabel,
                         Text::new(loc.tr("LANGUAGE")),
                         theme::text_font(assets.font_exo2.clone(), 24.0),
                         TextColor(theme::TEXT_WHITE),
@@ -271,8 +268,34 @@ fn spawn_settings_menu(
                     ))
                     .with_children(|btn| {
                         btn.spawn((
-                            LangButtonText,
+                            SettingsText::LangButton,
                             Text::new(loc.locale.display_name()),
+                            theme::text_font(assets.font_exo2.clone(), 24.0),
+                            TextColor(theme::TEXT_WHITE),
+                        ));
+                    });
+                });
+
+                rows.spawn(Node {
+                    width: Val::Percent(100.0),
+                    justify_content: JustifyContent::Center,
+                    margin: UiRect::top(Val::Px(12.0)),
+                    ..default()
+                })
+                .with_children(|row| {
+                    row.spawn((
+                        SettingsButton::ResetData,
+                        UiButton,
+                        Hovered::default(),
+                        StyledButton::default(),
+                        theme::styled_button_node(240.0),
+                        BackgroundColor(theme::PANEL_BG),
+                        BorderColor::all(theme::BUTTON_BORDER),
+                    ))
+                    .with_children(|btn| {
+                        btn.spawn((
+                            SettingsText::ResetButton,
+                            Text::new(loc.tr("RESET_DATA")),
                             theme::text_font(assets.font_exo2.clone(), 24.0),
                             TextColor(theme::TEXT_WHITE),
                         ));
@@ -291,7 +314,7 @@ fn spawn_settings_menu(
             ))
             .with_children(|btn| {
                 btn.spawn((
-                    SettingsReturnText,
+                    SettingsText::Return,
                     Text::new(loc.tr("RETURN")),
                     theme::text_font(assets.font_exo2.clone(), 24.0),
                     TextColor(theme::TEXT_WHITE),
@@ -299,6 +322,89 @@ fn spawn_settings_menu(
             });
         });
     });
+}
+
+fn spawn_reset_confirm_popup(
+    commands: &mut Commands,
+    assets: &GameAssets,
+    loc: &Localization,
+) {
+    commands
+        .spawn((
+            DespawnOnExit(AppState::Settings),
+            ResetConfirmPopup,
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(0.0),
+                top: Val::Px(0.0),
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                padding: UiRect::all(Val::Px(32.0)),
+                ..default()
+            },
+            BackgroundColor(theme::DIM_OVERLAY),
+            GlobalZIndex(80),
+        ))
+        .with_children(|overlay| {
+            overlay
+                .spawn((
+                    Node {
+                        width: Val::Percent(100.0),
+                        max_width: Val::Px(540.0),
+                        padding: UiRect::all(Val::Px(32.0)),
+                        border: UiRect::all(Val::Px(2.0)),
+                        border_radius: BorderRadius::all(Val::Px(16.0)),
+                        flex_direction: FlexDirection::Column,
+                        align_items: AlignItems::Center,
+                        row_gap: Val::Px(24.0),
+                        ..default()
+                    },
+                    BackgroundColor(theme::PANEL_BG),
+                    BorderColor::all(theme::BUTTON_BORDER),
+                ))
+                .with_children(|dialog| {
+                    dialog.spawn((
+                        Text::new(loc.tr("RESET_DATA")),
+                        theme::text_font(assets.font_exo2.clone(), 28.0),
+                        TextColor(theme::TEXT_WHITE),
+                        TextLayout::justify(Justify::Center),
+                    ));
+                    dialog.spawn((
+                        Text::new(loc.tr("RESET_DATA_CONFIRM")),
+                        theme::text_font(assets.font_exo2.clone(), 22.0),
+                        TextColor(theme::TAB_INACTIVE_TEXT),
+                        TextLayout::justify(Justify::Center),
+                    ));
+                    dialog
+                        .spawn(Node {
+                            width: Val::Percent(100.0),
+                            flex_direction: FlexDirection::Row,
+                            justify_content: JustifyContent::Center,
+                            column_gap: Val::Px(20.0),
+                            ..default()
+                        })
+                        .with_children(|btns| {
+                            spawn_themed_button(
+                                btns,
+                                assets,
+                                loc.tr("CANCEL"),
+                                180.0,
+                                false,
+                                SettingsButton::CancelReset,
+                            );
+                            spawn_themed_button(
+                                btns,
+                                assets,
+                                loc.tr("CONFIRM"),
+                                180.0,
+                                false,
+                                SettingsButton::ConfirmReset,
+                            );
+                        });
+                });
+        });
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -432,24 +538,30 @@ fn spawn_volume_row<L: Component, V: Component, F: Component>(
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn handle_settings_buttons(
+    mut commands: Commands,
     assets: Res<GameAssets>,
+    keys: Res<ButtonInput<KeyCode>>,
     mut loc: ResMut<Localization>,
     mut save_data: ResMut<SaveData>,
     mut transition: ResMut<SceneTransition>,
     mut sfx_writer: MessageWriter<PlaySfxEvent>,
     mut clicks: MessageReader<UiButtonActivated>,
     btn_q: Query<&SettingsButton>,
+    popup_q: Query<Entity, With<ResetConfirmPopup>>,
     mut music_bar_q: Query<&mut Node, (With<MusicBarFill>, Without<SfxBarFill>)>,
     mut sfx_bar_q: Query<&mut Node, (With<SfxBarFill>, Without<MusicBarFill>)>,
-    mut music_val_q: Query<&mut Text, (With<MusicValueText>, Without<SfxValueText>, Without<LangButtonText>, Without<MusicLabelText>, Without<SfxLabelText>, Without<LangLabelText>, Without<SettingsReturnText>)>,
-    mut sfx_val_q: Query<&mut Text, (With<SfxValueText>, Without<MusicValueText>, Without<LangButtonText>, Without<MusicLabelText>, Without<SfxLabelText>, Without<LangLabelText>, Without<SettingsReturnText>)>,
-    mut lang_btn_q: Query<&mut Text, (With<LangButtonText>, Without<MusicValueText>, Without<SfxValueText>, Without<MusicLabelText>, Without<SfxLabelText>, Without<LangLabelText>, Without<SettingsReturnText>)>,
-    mut music_lbl_q: Query<&mut Text, (With<MusicLabelText>, Without<MusicValueText>, Without<SfxValueText>, Without<LangButtonText>, Without<SfxLabelText>, Without<LangLabelText>, Without<SettingsReturnText>)>,
-    mut sfx_lbl_q: Query<&mut Text, (With<SfxLabelText>, Without<MusicValueText>, Without<SfxValueText>, Without<LangButtonText>, Without<MusicLabelText>, Without<LangLabelText>, Without<SettingsReturnText>)>,
-    mut lang_lbl_q: Query<&mut Text, (With<LangLabelText>, Without<MusicValueText>, Without<SfxValueText>, Without<LangButtonText>, Without<MusicLabelText>, Without<SfxLabelText>, Without<SettingsReturnText>)>,
-    mut ret_lbl_q: Query<&mut Text, (With<SettingsReturnText>, Without<MusicValueText>, Without<SfxValueText>, Without<LangButtonText>, Without<MusicLabelText>, Without<SfxLabelText>, Without<LangLabelText>)>,
+    mut text_q: Query<(&SettingsText, &mut Text)>,
 ) {
     if transition.is_busy() {
+        return;
+    }
+
+    let popup_open = !popup_q.is_empty();
+    if popup_open && keys.just_released(KeyCode::Escape) {
+        sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
+        for e in &popup_q {
+            commands.entity(e).despawn();
+        }
         return;
     }
 
@@ -457,6 +569,10 @@ fn handle_settings_buttons(
         let Ok(btn) = btn_q.get(ev.0) else {
             continue;
         };
+        if popup_open && !matches!(btn, SettingsButton::ConfirmReset | SettingsButton::CancelReset)
+        {
+            continue;
+        }
         match btn {
             SettingsButton::MusicDown => {
                 save_data.music_volume =
@@ -492,6 +608,28 @@ fn handle_settings_buttons(
                 save_data.save_to_disk();
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
             }
+            SettingsButton::ResetData => {
+                sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
+                if popup_q.is_empty() {
+                    spawn_reset_confirm_popup(&mut commands, &assets, &loc);
+                }
+                return;
+            }
+            SettingsButton::CancelReset => {
+                sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
+                for e in &popup_q {
+                    commands.entity(e).despawn();
+                }
+                return;
+            }
+            SettingsButton::ConfirmReset => {
+                save_data.reset_to_default();
+                loc.set_locale(save_data.locale);
+                sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
+                for e in &popup_q {
+                    commands.entity(e).despawn();
+                }
+            }
             SettingsButton::Return => {
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
                 transition.goto(AppState::Title);
@@ -505,26 +643,24 @@ fn handle_settings_buttons(
         if let Ok(mut n) = sfx_bar_q.single_mut() {
             n.width = Val::Percent(save_data.sound_effects_volume * 100.0);
         }
-        if let Ok(mut t) = music_val_q.single_mut() {
-            t.0 = format!("{}%", (save_data.music_volume * 100.0).round() as i32);
-        }
-        if let Ok(mut t) = sfx_val_q.single_mut() {
-            t.0 = format!("{}%", (save_data.sound_effects_volume * 100.0).round() as i32);
-        }
-        if let Ok(mut t) = lang_btn_q.single_mut() {
-            t.0 = loc.locale.display_name().to_string();
-        }
-        if let Ok(mut t) = music_lbl_q.single_mut() {
-            t.0 = loc.tr("MUSIC_VOLUME").to_string();
-        }
-        if let Ok(mut t) = sfx_lbl_q.single_mut() {
-            t.0 = loc.tr("SOUND_EFFECTS").to_string();
-        }
-        if let Ok(mut t) = lang_lbl_q.single_mut() {
-            t.0 = loc.tr("LANGUAGE").to_string();
-        }
-        if let Ok(mut t) = ret_lbl_q.single_mut() {
-            t.0 = loc.tr("RETURN").to_string();
+        for (kind, mut text) in &mut text_q {
+            text.0 = match kind {
+                SettingsText::MusicValue => {
+                    format!("{}%", (save_data.music_volume * 100.0).round() as i32)
+                }
+                SettingsText::SfxValue => {
+                    format!(
+                        "{}%",
+                        (save_data.sound_effects_volume * 100.0).round() as i32
+                    )
+                }
+                SettingsText::LangButton => loc.locale.display_name().to_string(),
+                SettingsText::MusicLabel => loc.tr("MUSIC_VOLUME").to_string(),
+                SettingsText::SfxLabel => loc.tr("SOUND_EFFECTS").to_string(),
+                SettingsText::LangLabel => loc.tr("LANGUAGE").to_string(),
+                SettingsText::ResetButton => loc.tr("RESET_DATA").to_string(),
+                SettingsText::Return => loc.tr("RETURN").to_string(),
+            };
         }
     }
 }

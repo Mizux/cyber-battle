@@ -32,6 +32,10 @@ MUSIC_VOLUME = "Volumen de Música"
 SFX_VOLUME = "Volumen de Efectos"
 SOUND_EFFECTS = "Efectos de sonido"
 LANGUAGE = "Idioma"
+RESET_DATA = "Restablecer Datos"
+RESET_DATA_CONFIRM = "¿Restablecer todo el progreso guardado, escuadrón y configuración a los valores predeterminados?"
+CONFIRM = "Confirmar"
+CANCEL = "Cancelar"
 
 # ==============================================================================
 # HUD de batalla y avisos

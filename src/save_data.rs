@@ -104,6 +104,21 @@ impl SaveData {
         }
     }
 
+    #[cfg(all(not(target_arch = "wasm32"), not(test)))]
+    fn delete_raw() {
+        let _ = std::fs::remove_file(Self::save_path());
+    }
+
+    #[cfg(all(target_arch = "wasm32", not(test)))]
+    fn delete_raw() {
+        if let Some(storage) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
+            let _ = storage.remove_item(Self::STORAGE_KEY);
+        }
+    }
+
+    #[cfg(test)]
+    fn delete_raw() {}
+
     pub fn load_or_default() -> Self {
         if let Some(contents) = Self::load_raw()
             && let Ok(mut data) = serde_json::from_str::<SaveData>(&contents)
@@ -120,6 +135,11 @@ impl SaveData {
         if let Ok(json) = serde_json::to_string_pretty(self) {
             Self::save_raw(&json);
         }
+    }
+
+    pub fn reset_to_default(&mut self) {
+        *self = Self::default();
+        Self::delete_raw();
     }
 
     pub fn unlock_chapter(&mut self, chapter_id: ChapterId) {

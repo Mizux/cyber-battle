@@ -900,6 +900,10 @@ fn tutorial_swap_prompt_and_all_ui_keys_are_localized() {
         "MUSIC_VOLUME",
         "SOUND_EFFECTS",
         "LANGUAGE",
+        "RESET_DATA",
+        "RESET_DATA_CONFIRM",
+        "CONFIRM",
+        "CANCEL",
         "CLICK",
         "HOLD",
         "GIVE_UP",
@@ -1834,4 +1838,108 @@ fn cutscenes_toml_loads_and_renders_all_four_cutscene_states() {
             all_texts
         );
     }
+}
+
+#[test]
+fn settings_reset_data_confirmation_popup_cancel_and_confirm() {
+    use crate::state::AppState;
+    use crate::ui::common::UiButtonActivated;
+    use crate::ui::main_menu::{ResetConfirmPopup, SettingsButton};
+
+    let mut modified_save = SaveData::default();
+    modified_save.music_volume = 0.25;
+    modified_save.sound_effects_volume = 0.4;
+    modified_save.locale = Locale::Es;
+    modified_save.active_units = vec![0, 1];
+    modified_save.mark_chapter_cleared(ChapterId::GreavesOfClay);
+
+    let mut app = build_headless_test_app(modified_save, None, None);
+    app.world_mut()
+        .resource_mut::<NextState<AppState>>()
+        .set(AppState::Settings);
+    for _ in 0..3 {
+        app.update();
+    }
+
+    // Initially no confirmation popup
+    assert_eq!(
+        app.world_mut()
+            .query::<&ResetConfirmPopup>()
+            .iter(app.world())
+            .count(),
+        0
+    );
+
+    let find_button = |app: &mut App, pred: fn(&SettingsButton) -> bool| -> Entity {
+        app.world_mut()
+            .query::<(Entity, &SettingsButton)>()
+            .iter(app.world())
+            .find_map(|(e, b)| pred(b).then_some(e))
+            .expect("Expected SettingsButton entity")
+    };
+
+    // 1. Click ResetData -> spawns popup
+    let reset_btn = find_button(&mut app, |b| matches!(b, SettingsButton::ResetData));
+    app.world_mut()
+        .write_message(UiButtonActivated(reset_btn));
+    for _ in 0..2 {
+        app.update();
+    }
+    assert_eq!(
+        app.world_mut()
+            .query::<&ResetConfirmPopup>()
+            .iter(app.world())
+            .count(),
+        1
+    );
+
+    // 2. Click CancelReset -> closes popup without modifying SaveData
+    let cancel_btn = find_button(&mut app, |b| matches!(b, SettingsButton::CancelReset));
+    app.world_mut()
+        .write_message(UiButtonActivated(cancel_btn));
+    for _ in 0..2 {
+        app.update();
+    }
+    assert_eq!(
+        app.world_mut()
+            .query::<&ResetConfirmPopup>()
+            .iter(app.world())
+            .count(),
+        0
+    );
+    assert!((app.world().resource::<SaveData>().music_volume - 0.25).abs() < 1e-5);
+    assert!(
+        app.world()
+            .resource::<SaveData>()
+            .is_chapter_cleared(ChapterId::GreavesOfClay)
+    );
+
+    // 3. Re-open popup and click ConfirmReset -> closes popup and resets SaveData + Localization
+    let reset_btn = find_button(&mut app, |b| matches!(b, SettingsButton::ResetData));
+    app.world_mut()
+        .write_message(UiButtonActivated(reset_btn));
+    for _ in 0..2 {
+        app.update();
+    }
+    let confirm_btn = find_button(&mut app, |b| matches!(b, SettingsButton::ConfirmReset));
+    app.world_mut()
+        .write_message(UiButtonActivated(confirm_btn));
+    for _ in 0..2 {
+        app.update();
+    }
+    assert_eq!(
+        app.world_mut()
+            .query::<&ResetConfirmPopup>()
+            .iter(app.world())
+            .count(),
+        0
+    );
+
+    let save = app.world().resource::<SaveData>();
+    assert!((save.music_volume - 1.0).abs() < 1e-5);
+    assert!((save.sound_effects_volume - 1.0).abs() < 1e-5);
+    assert_eq!(save.locale, Locale::En);
+    assert_eq!(save.active_units, vec![0, 1, 2, 3, 4, 5]);
+    assert!(!save.is_chapter_cleared(ChapterId::GreavesOfClay));
+    assert_eq!(app.world().resource::<Localization>().locale, Locale::En);
 }
