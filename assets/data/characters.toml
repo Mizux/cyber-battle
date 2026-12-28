@@ -1,8 +1,8 @@
 [eagle_spirit]
 name = "EAGLE_SPIRIT"
 unit_type = "ANIMAL_SPIRIT"
-portrait = "player/eagle_1.png"
-full_portrait = "player/eagle_1_full.png"
+portrait = "players/eagle_1.png"
+full_portrait = "players/eagle_1_full.png"
 skills = ["CircleSlash"]
 weapon_type = "Sword"
 health_percentage = 0.88
@@ -14,8 +14,8 @@ spiritual_defense_percentage = 0.8
 [otter_spirit]
 name = "OTTER_SPIRIT"
 unit_type = "ANIMAL_SPIRIT"
-portrait = "player/otter_1.png"
-full_portrait = "player/otter_1_full.png"
+portrait = "players/otter_1.png"
+full_portrait = "players/otter_1_full.png"
 skills = ["HealChain"]
 weapon_type = "Staff"
 health_percentage = 0.64
@@ -27,8 +27,8 @@ spiritual_defense_percentage = 1.15
 [saki]
 name = "SAKI"
 unit_type = "ANIMAL_SPIRIT"
-portrait = "player/saki.png"
-full_portrait = "player/saki_full.png"
+portrait = "players/saki.png"
+full_portrait = "players/saki_full.png"
 skills = ["Shoot"]
 weapon_type = "Gun"
 health_percentage = 1.0
@@ -40,8 +40,8 @@ spiritual_defense_percentage = 0.9
 [wolf_spirit]
 name = "WOLF_SPIRIT"
 unit_type = "ANIMAL_SPIRIT"
-portrait = "player/wolf_1.png"
-full_portrait = "player/wolf_1_full.png"
+portrait = "players/wolf_1.png"
+full_portrait = "players/wolf_1_full.png"
 skills = ["WideBite"]
 weapon_type = "Spear"
 health_percentage = 0.95
@@ -53,8 +53,8 @@ spiritual_defense_percentage = 0.5
 [yachie]
 name = "YACHIE"
 unit_type = "ANIMAL_SPIRIT"
-portrait = "player/yachie.png"
-full_portrait = "player/yachie_full.png"
+portrait = "players/yachie.png"
+full_portrait = "players/yachie_full.png"
 skills = ["TailSweep"]
 weapon_type = "Sword"
 health_percentage = 0.9
@@ -66,8 +66,8 @@ spiritual_defense_percentage = 0.85
 [yuuma]
 name = "YUUMA"
 unit_type = "ANIMAL_SPIRIT"
-portrait = "player/yuuma.png"
-full_portrait = "player/yuuma_full.png"
+portrait = "players/yuuma.png"
+full_portrait = "players/yuuma_full.png"
 skills = ["Chomp"]
 weapon_type = "Spear"
 health_percentage = 1.2
