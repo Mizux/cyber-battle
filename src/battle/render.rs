@@ -556,31 +556,13 @@ pub fn sync_unit_visuals(
             if *idx >= unit.status_effects.len() {
                 *idx = 0;
             }
-            let se_def = unit.status_effects[*idx].def();
+            let se_id = unit.status_effects[*idx].id;
             *idx = (*idx + 1) % unit.status_effects.len();
 
-            match se_def.icon {
-                crate::data::status_effects::StatusEffectIcon::Texture(path) => {
-                    sprite.image = match path {
-                        "ui/icon_burn.png" => assets.burn_icon.clone(),
-                        _ => assets.letter_z_icon.clone(),
-                    };
-                    sprite.texture_atlas = None;
-                    icon.active = true;
-                    icon.fade_elapsed = 0.0;
-                }
-                crate::data::status_effects::StatusEffectIcon::UiAtlas { x, y, .. } => {
-                    let col = x / 64;
-                    let row = y / 64;
-                    sprite.image = assets.ui_icons.clone();
-                    sprite.texture_atlas = Some(TextureAtlas {
-                        layout: assets.ui_icons_layout.clone(),
-                        index: (row * 6 + col) as usize,
-                    });
-                    icon.active = true;
-                    icon.fade_elapsed = 0.0;
-                }
-                crate::data::status_effects::StatusEffectIcon::None => {}
+            if let Some(image) = assets.status_effect_icon(se_id) {
+                sprite.image = image;
+                icon.active = true;
+                icon.fade_elapsed = 0.0;
             }
         }
 

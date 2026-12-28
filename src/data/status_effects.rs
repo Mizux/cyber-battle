@@ -69,11 +69,17 @@ pub enum StatusEffectId {
     DefenseBonus,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum StatusEffectIcon {
-    None,
-    UiAtlas { x: u32, y: u32, w: u32, h: u32 },
-    Texture(&'static str),
+impl StatusEffectId {
+    pub const ALL: [StatusEffectId; 8] = [
+        StatusEffectId::Burn,
+        StatusEffectId::Demoralize,
+        StatusEffectId::Paralyze,
+        StatusEffectId::Poison,
+        StatusEffectId::Regenerate,
+        StatusEffectId::Sleep,
+        StatusEffectId::AttackBonus,
+        StatusEffectId::DefenseBonus,
+    ];
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,7 +97,7 @@ pub struct StatusEffectDef {
     pub id: StatusEffectId,
     pub status_effect_type: StatusEffectType,
     pub duration_turns: i32,
-    pub icon: StatusEffectIcon,
+    pub icon: Option<&'static str>,
     pub particles: StatusParticleKind,
     // StatsModifier fields
     pub modified_stat: StatsType,
@@ -174,7 +180,7 @@ pub const BURN: StatusEffectDef = StatusEffectDef {
     id: StatusEffectId::Burn,
     status_effect_type: StatusEffectType::Burn,
     duration_turns: 3,
-    icon: StatusEffectIcon::Texture("ui/icon_burn.png"),
+    icon: Some("ui/icon_status_burn.png"),
     particles: StatusParticleKind::Burn,
     modified_stat: StatsType::None,
     modified_stat_percentage: 0.0,
@@ -186,7 +192,7 @@ pub const DEMORALIZE: StatusEffectDef = StatusEffectDef {
     id: StatusEffectId::Demoralize,
     status_effect_type: StatusEffectType::Demoralize,
     duration_turns: 3,
-    icon: StatusEffectIcon::None,
+    icon: Some("ui/icon_status_demoralize.png"),
     particles: StatusParticleKind::Sleep,
     modified_stat: StatsType::None,
     modified_stat_percentage: 0.0,
@@ -198,12 +204,7 @@ pub const PARALYZE: StatusEffectDef = StatusEffectDef {
     id: StatusEffectId::Paralyze,
     status_effect_type: StatusEffectType::Paralyze,
     duration_turns: 3,
-    icon: StatusEffectIcon::UiAtlas {
-        x: 128,
-        y: 128,
-        w: 64,
-        h: 64,
-    },
+    icon: Some("ui/icon_status_paralyze.png"),
     particles: StatusParticleKind::Paralyze,
     modified_stat: StatsType::None,
     modified_stat_percentage: 0.0,
@@ -215,12 +216,7 @@ pub const POISON: StatusEffectDef = StatusEffectDef {
     id: StatusEffectId::Poison,
     status_effect_type: StatusEffectType::Poison,
     duration_turns: 3,
-    icon: StatusEffectIcon::UiAtlas {
-        x: 64,
-        y: 128,
-        w: 64,
-        h: 64,
-    },
+    icon: Some("ui/icon_status_poison.png"),
     particles: StatusParticleKind::Poison,
     modified_stat: StatsType::None,
     modified_stat_percentage: 0.0,
@@ -232,12 +228,7 @@ pub const REGENERATE: StatusEffectDef = StatusEffectDef {
     id: StatusEffectId::Regenerate,
     status_effect_type: StatusEffectType::Regenerate,
     duration_turns: 3,
-    icon: StatusEffectIcon::UiAtlas {
-        x: 0,
-        y: 128,
-        w: 64,
-        h: 64,
-    },
+    icon: Some("ui/icon_status_regenerate.png"),
     particles: StatusParticleKind::Regenerate,
     modified_stat: StatsType::None,
     modified_stat_percentage: 0.0,
@@ -249,7 +240,7 @@ pub const SLEEP: StatusEffectDef = StatusEffectDef {
     id: StatusEffectId::Sleep,
     status_effect_type: StatusEffectType::Sleep,
     duration_turns: 3,
-    icon: StatusEffectIcon::Texture("ui/icon_letter_z.png"),
+    icon: Some("ui/icon_status_sleep.png"),
     particles: StatusParticleKind::Sleep,
     modified_stat: StatsType::None,
     modified_stat_percentage: 0.0,
@@ -261,12 +252,7 @@ pub const ATTACK_BONUS: StatusEffectDef = StatusEffectDef {
     id: StatusEffectId::AttackBonus,
     status_effect_type: StatusEffectType::Buff,
     duration_turns: 3,
-    icon: StatusEffectIcon::UiAtlas {
-        x: 128,
-        y: 64,
-        w: 64,
-        h: 64,
-    },
+    icon: Some("ui/icon_status_attack_buff.png"),
     particles: StatusParticleKind::None,
     modified_stat: StatsType::Attack,
     modified_stat_percentage: 0.2,
@@ -278,12 +264,7 @@ pub const DEFENSE_BONUS: StatusEffectDef = StatusEffectDef {
     id: StatusEffectId::DefenseBonus,
     status_effect_type: StatusEffectType::Buff,
     duration_turns: 3,
-    icon: StatusEffectIcon::UiAtlas {
-        x: 0,
-        y: 64,
-        w: 64,
-        h: 64,
-    },
+    icon: Some("ui/icon_status_defense_buff.png"),
     particles: StatusParticleKind::None,
     modified_stat: StatsType::Defense,
     modified_stat_percentage: 0.2,

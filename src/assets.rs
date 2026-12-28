@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use bevy::prelude::*;
 
 use crate::data::characters::{get_character_def, CharacterId};
+use crate::data::status_effects::{get_status_effect_def, StatusEffectId};
 use crate::data::weapons::WeaponType;
 
 #[derive(Resource)]
@@ -23,7 +24,6 @@ pub struct GameAssets {
     pub grid_sprite: Handle<Image>,
     pub guide_sprite: Handle<Image>,
     pub cell_highlight: Handle<Image>,
-    pub ui_icons: Handle<Image>,
     pub sword_icon: Handle<Image>,
     pub gun_icon: Handle<Image>,
     pub spear_icon: Handle<Image>,
@@ -32,8 +32,8 @@ pub struct GameAssets {
     pub drag_icon: Handle<Image>,
     pub clock_icon: Handle<Image>,
     pub letter_z_icon: Handle<Image>,
-    pub burn_icon: Handle<Image>,
     pub arrow_right: Handle<Image>,
+    pub status_effect_icons: HashMap<StatusEffectId, Handle<Image>>,
 
     // Panels & borders
     pub red_panel: Handle<Image>,
@@ -75,7 +75,6 @@ pub struct GameAssets {
     pub vfx_circle_01: Handle<Image>,
     pub vfx_spark_all: Handle<Image>,
     pub vfx_spark_layout: Handle<TextureAtlasLayout>,
-    pub ui_icons_layout: Handle<TextureAtlasLayout>,
 
     // Audio
     pub music_battle: Handle<AudioSource>,
@@ -119,6 +118,10 @@ impl GameAssets {
         self.full_portraits[&character_id].clone()
     }
 
+    pub fn status_effect_icon(&self, id: StatusEffectId) -> Option<Handle<Image>> {
+        self.status_effect_icons.get(&id).cloned()
+    }
+
     #[cfg(test)]
     pub fn all_untyped_handles(&self) -> Vec<bevy::asset::UntypedHandle> {
         let mut out: Vec<bevy::asset::UntypedHandle> = vec![
@@ -130,7 +133,6 @@ impl GameAssets {
             self.grid_sprite.clone().untyped(),
             self.guide_sprite.clone().untyped(),
             self.cell_highlight.clone().untyped(),
-            self.ui_icons.clone().untyped(),
             self.sword_icon.clone().untyped(),
             self.gun_icon.clone().untyped(),
             self.spear_icon.clone().untyped(),
@@ -139,7 +141,6 @@ impl GameAssets {
             self.drag_icon.clone().untyped(),
             self.clock_icon.clone().untyped(),
             self.letter_z_icon.clone().untyped(),
-            self.burn_icon.clone().untyped(),
             self.arrow_right.clone().untyped(),
             self.red_panel.clone().untyped(),
             self.red_panel_border.clone().untyped(),
@@ -196,6 +197,9 @@ impl GameAssets {
             out.push(h.clone().untyped());
         }
         for h in self.full_portraits.values() {
+            out.push(h.clone().untyped());
+        }
+        for h in self.status_effect_icons.values() {
             out.push(h.clone().untyped());
         }
         out
@@ -284,14 +288,12 @@ fn build_game_assets(
         None,
         None,
     ));
-    // icon_atlas.png: 64x64 tiles (6 cols x 3 rows)
-    let ui_icons_layout = layouts.add(TextureAtlasLayout::from_grid(
-        UVec2::new(64, 64),
-        6,
-        3,
-        None,
-        None,
-    ));
+    let mut status_effect_icons = HashMap::new();
+    for id in StatusEffectId::ALL {
+        if let Some(path) = get_status_effect_def(id).icon {
+            status_effect_icons.insert(id, asset_server.load(path));
+        }
+    }
 
     let assets = GameAssets {
         font_exo2: asset_server.load("fonts/Exo2-Regular.ttf"),
@@ -306,7 +308,6 @@ fn build_game_assets(
         grid_sprite: asset_server.load("ui/board_grid.png"),
         guide_sprite: asset_server.load("ui/board_guide.png"),
         cell_highlight: asset_server.load("ui/board_cell_highlight.png"),
-        ui_icons: asset_server.load("ui/icon_atlas.png"),
         sword_icon: asset_server.load(WeaponType::Sword.texture_path()),
         gun_icon: asset_server.load(WeaponType::Gun.texture_path()),
         spear_icon: asset_server.load(WeaponType::Spear.texture_path()),
@@ -314,9 +315,9 @@ fn build_game_assets(
         click_icon: asset_server.load("ui/icon_click.png"),
         drag_icon: asset_server.load("ui/icon_drag.png"),
         clock_icon: asset_server.load("ui/icon_clock.png"),
-        letter_z_icon: asset_server.load("ui/icon_letter_z.png"),
-        burn_icon: asset_server.load("ui/icon_burn.png"),
+        letter_z_icon: asset_server.load("ui/icon_status_sleep.png"),
         arrow_right: asset_server.load("ui/icon_arrow_right.png"),
+        status_effect_icons,
 
         red_panel: asset_server.load("ui/panel_red.png"),
         red_panel_border: asset_server.load("ui/panel_red_border.png"),
@@ -361,7 +362,6 @@ fn build_game_assets(
         vfx_circle_01: asset_server.load("vfx/kenney/circle_01.png"),
         vfx_spark_all: asset_server.load("vfx/kenney/spark_all_512.png"),
         vfx_spark_layout,
-        ui_icons_layout,
 
         music_battle: asset_server.load("music/Unlocated_Hell.mp3"),
         sfx_button: asset_server.load("sfx/chess_place_2.wav"),

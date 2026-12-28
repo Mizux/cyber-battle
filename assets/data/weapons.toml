@@ -1,6 +1,6 @@
 [sword]
 localization_key = "SWORD"
-texture_path = "ui/icon_sword.png"
+texture_path = "ui/icon_weapon_sword.png"
 hit_sfx_path = "sfx/sfx_whitewidow_attack_impact.wav"
 hit_sfx_volume_db = -2.0
 is_physical = true
@@ -11,7 +11,7 @@ disadvantage_multiplier = 0.8
 
 [gun]
 localization_key = "GUN"
-texture_path = "ui/icon_gun.png"
+texture_path = "ui/icon_weapon_gun.png"
 hit_sfx_path = "sfx/gun_with_ricochet.wav"
 hit_sfx_volume_db = 0.0
 is_physical = true
@@ -22,7 +22,7 @@ disadvantage_multiplier = 0.8
 
 [spear]
 localization_key = "SPEAR"
-texture_path = "ui/icon_spear.png"
+texture_path = "ui/icon_weapon_spear.png"
 hit_sfx_path = "sfx/sfx_f2general_attack_impact_3.wav"
 hit_sfx_volume_db = -2.0
 is_physical = true
@@ -33,7 +33,7 @@ disadvantage_multiplier = 0.8
 
 [staff]
 localization_key = "STAFF"
-texture_path = "ui/icon_staff.png"
+texture_path = "ui/icon_weapon_staff.png"
 hit_sfx_path = "sfx/sfx_neutral_sunelemental_impact.wav"
 hit_sfx_volume_db = -2.0
 is_physical = false

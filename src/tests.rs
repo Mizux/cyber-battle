@@ -561,13 +561,13 @@ fn weapons_toml_loads_all_weapons_assets_and_handles_errors() {
     assert!(parse_weapons_toml("not [valid toml").is_err());
     assert!(
         parse_weapons_toml(
-            "[axe]\nlocalization_key = \"AXE\"\ntexture_path = \"ui/icon_sword.png\"\nhit_sfx_path = \"sfx/gun_with_ricochet.wav\"\nis_physical = true\n"
+            "[axe]\nlocalization_key = \"AXE\"\ntexture_path = \"ui/icon_weapon_sword.png\"\nhit_sfx_path = \"sfx/gun_with_ricochet.wav\"\nis_physical = true\n"
         )
         .is_err()
     );
     assert!(
         parse_weapons_toml(
-            "[sword]\nlocalization_key = \"SWORD\"\ntexture_path = \"ui/icon_sword.png\"\nhit_sfx_path = \"sfx/gun_with_ricochet.wav\"\nis_physical = true\n"
+            "[sword]\nlocalization_key = \"SWORD\"\ntexture_path = \"ui/icon_weapon_sword.png\"\nhit_sfx_path = \"sfx/gun_with_ricochet.wav\"\nis_physical = true\n"
         )
         .is_err()
     );
