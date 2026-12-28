@@ -337,12 +337,12 @@ fn build_game_assets(
         big_bar_yellow: asset_server.load("ui/bar_big_yellow.png"),
 
         pincer_highlights: [
-            asset_server.load("pincer_highlights/pincer_highlight_1.png"),
-            asset_server.load("pincer_highlights/pincer_highlight_2.png"),
-            asset_server.load("pincer_highlights/pincer_highlight_3.png"),
-            asset_server.load("pincer_highlights/pincer_highlight_4.png"),
-            asset_server.load("pincer_highlights/pincer_highlight_5.png"),
-            asset_server.load("pincer_highlights/pincer_highlight_6.png"),
+            asset_server.load("pincer_highlights/pincer_highlight_3x1.png"),
+            asset_server.load("pincer_highlights/pincer_highlight_4x1.png"),
+            asset_server.load("pincer_highlights/pincer_highlight_5x1.png"),
+            asset_server.load("pincer_highlights/pincer_highlight_6x1.png"),
+            asset_server.load("pincer_highlights/pincer_highlight_7x1.png"),
+            asset_server.load("pincer_highlights/pincer_highlight_8x1.png"),
         ],
         pincer_highlight_corner: asset_server.load("pincer_highlights/pincer_highlight_corner.png"),
 
