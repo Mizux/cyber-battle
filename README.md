@@ -36,14 +36,11 @@ The source code files (`.rs`) belonging to this project are licensed under the M
 
 The license for the assets varies, please see the following subsections for more information.
 
-The story text belongs to [Manwad](https://minmaximalistgames.itch.io/).
-
 ## Credits
 
-- [Manwad](https://minmaximalistgames.itch.io/): Writing.
 - [Panchamon](https://www.instagram.com/pancha_mon/): Character art.
 - [Saishoo](https://saishoo.itch.io/): Music.
-- [illusorybread / ax9880](https://illusorybread.itch.io/): Programming, UI
+- [Mizux](https://mizux.net): Programming, UI
 
 ### Graphics
 

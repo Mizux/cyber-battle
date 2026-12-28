@@ -13,10 +13,9 @@ use crate::theme::{self, StyledButton};
 use super::common::{spawn_screen_root, spawn_themed_button, UiButtonActivated};
 
 const CREDITS_TEXT: &str = "~ Team ~
-Manwad: Writing
 Panchamon: Character art
 Saishoo: Music
-illusorybread: Programming, UI
+Mizux: Programming, UI
 
 ~ Additional Graphics ~
 City background: Shinjuku Station South Entrance area at night, Tokyo, Japan (2015-01-24 by calvision @Pixabay 617590)
