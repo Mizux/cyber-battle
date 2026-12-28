@@ -6,8 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::ai::{AiBehavior, AiMode, AiPreference, MovementPreference};
 use super::battle::UnitSize;
-use super::jobs::get_job_def;
-use super::jobs::JobId;
+use super::characters::{get_character_def, CharacterId};
 use super::skills::SkillId;
 use super::weapons::WeaponType;
 
@@ -74,7 +73,7 @@ impl BattleInfo {
 
         for phase in &def.phases {
             for enemy in phase {
-                let weapon = get_job_def(enemy.archetype.job_id()).stats.weapon_type;
+                let weapon = get_character_def(enemy.archetype.character_id()).weapon_type;
                 match weapon {
                     WeaponType::Sword => info.sword_enemy_count += 1,
                     WeaponType::Gun => info.gun_enemy_count += 1,
@@ -176,15 +175,15 @@ pub enum EnemyArchetype {
 }
 
 impl EnemyArchetype {
-    pub fn job_id(self) -> JobId {
+    pub fn character_id(self) -> CharacterId {
         match self {
-            EnemyArchetype::HaniwaOrbling => JobId::HaniwaOrbling,
-            EnemyArchetype::Dracorin => JobId::Dracorin,
+            EnemyArchetype::HaniwaOrbling => CharacterId::HaniwaOrbling,
+            EnemyArchetype::Dracorin => CharacterId::Dracorin,
             EnemyArchetype::TrainingOrbling | EnemyArchetype::TrainingOrblingMoving => {
-                JobId::TrainingOrbling
+                CharacterId::TrainingOrbling
             }
-            EnemyArchetype::TestBoss => JobId::TrainingBoss,
-            EnemyArchetype::Fleer => JobId::TrainingOrbling,
+            EnemyArchetype::TestBoss => CharacterId::TrainingBoss,
+            EnemyArchetype::Fleer => CharacterId::TrainingOrbling,
         }
     }
 

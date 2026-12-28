@@ -7,7 +7,7 @@ use rand::Rng;
 
 use crate::data::battle::{Direction, Faction, PincerOrientation, UnitSize};
 use crate::data::chapters::{AiActionSpec, AiControllerSpec, EnemyArchetype};
-use crate::data::jobs::{get_job_def, JobId};
+use crate::data::characters::{get_character_def, CharacterId};
 use crate::data::skills::{get_skill_def, AreaOfEffect, SkillDef, SkillId, SkillType};
 use crate::data::stats::{calculate_damage, Stats};
 use crate::data::status_effects::{
@@ -23,7 +23,7 @@ pub struct UnitData {
     pub entity: Option<Entity>,
     pub name: String,
     pub faction: Faction,
-    pub job_id: JobId,
+    pub character_id: CharacterId,
     pub level: i32,
     pub size: UnitSize,
     pub base_stats: Stats,
@@ -47,17 +47,17 @@ pub struct UnitData {
 }
 
 impl UnitData {
-    pub fn new_player(id: UnitId, job_id: JobId, level: i32, cell: IVec2) -> Self {
-        let def = get_job_def(job_id);
-        let base_stats = Stats::from_template(def.stats, level);
+    pub fn new_player(id: UnitId, character_id: CharacterId, level: i32, cell: IVec2) -> Self {
+        let def = get_character_def(character_id);
+        let base_stats = def.compute_stats(level);
         let current_stats = base_stats.clone();
-        let skills = def.skills.to_vec();
+        let skills = def.skills.clone();
         let mut unit = Self {
             id,
             entity: None,
-            name: def.job_name.to_string(),
+            name: def.name.clone(),
             faction: Faction::Player,
-            job_id,
+            character_id,
             level,
             size: UnitSize::Single1x1,
             base_stats,
@@ -89,12 +89,12 @@ impl UnitData {
         turn_counter: i32,
         ai_spec: &AiControllerSpec,
     ) -> Self {
-        let job_id = archetype.job_id();
-        let def = get_job_def(job_id);
-        let base_stats = Stats::from_template(def.stats, level);
+        let character_id = archetype.character_id();
+        let def = get_character_def(character_id);
+        let base_stats = def.compute_stats(level);
         let max_turn_counter = base_stats.max_turn_counter;
         let current_stats = base_stats.clone();
-        let mut skills = def.skills.to_vec();
+        let mut skills = def.skills.clone();
         for action in &ai_spec.actions {
             if let Some(sk) = action.skill
                 && !skills.contains(&sk)
@@ -105,9 +105,9 @@ impl UnitData {
         let mut unit = Self {
             id,
             entity: None,
-            name: def.job_name.to_string(),
+            name: def.name.clone(),
             faction: Faction::Enemy,
-            job_id,
+            character_id,
             level,
             size: archetype.size(),
             base_stats,
@@ -171,7 +171,7 @@ impl UnitData {
         if self.faction == Faction::Enemy {
             self.skills.clone()
         } else {
-            get_job_def(self.job_id)
+            get_character_def(self.character_id)
                 .unlocked_skills(self.level)
                 .to_vec()
         }

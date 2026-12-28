@@ -6,7 +6,7 @@ use serde::Deserialize;
 use crate::assets::GameAssets;
 use crate::audio::PlaySfxEvent;
 use crate::data::support::SupportPair;
-use crate::data::jobs::JobId;
+use crate::data::characters::CharacterId;
 use crate::localization::Localization;
 use crate::save_data::SaveData;
 use crate::state::{AppState, NavigationContext, SceneTransition};
@@ -553,10 +553,10 @@ fn update_dialogue_cutscene(
                     full_text.chars().take(state.visible_chars).collect()
                 };
                 let speaker_portrait = match entry.speaker.as_str() {
-                    "YACHIE" => Some(assets.portrait(JobId::Yachie)),
-                    "SAKI" => Some(assets.portrait(JobId::Saki)),
-                    "YUUMA" => Some(assets.portrait(JobId::Yuuma)),
-                    "EAGLE_SPIRIT" => Some(assets.portrait(JobId::EagleSpirit)),
+                    "YACHIE" => Some(assets.portrait(CharacterId::Yachie)),
+                    "SAKI" => Some(assets.portrait(CharacterId::Saki)),
+                    "YUUMA" => Some(assets.portrait(CharacterId::Yuuma)),
+                    "EAGLE_SPIRIT" => Some(assets.portrait(CharacterId::EagleSpirit)),
                     _ => None,
                 };
 

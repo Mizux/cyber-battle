@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
+use super::characters::CharacterDef;
 use super::status_effects::StatusEffectType;
 use super::weapons::WeaponType;
 
@@ -54,25 +55,6 @@ pub const DEFAULT_STAT: i32 = 50;
 pub const STAT_GROWTH_PER_LEVEL: f64 = 0.1;
 
 #[derive(Debug, Clone)]
-pub struct StatsTemplate {
-    pub unit_name: &'static str,
-    pub unit_type: &'static str,
-    pub health_percentage: f64,
-    pub attack_percentage: f64,
-    pub defense_percentage: f64,
-    pub spiritual_attack_percentage: f64,
-    pub spiritual_defense_percentage: f64,
-    pub status_ailment_vulnerability: f32,
-    pub same_attribute_resistance: f32,
-    pub attribute: Attribute,
-    pub weapon_type: WeaponType,
-    pub max_turn_counter: i32,
-    pub can_randomize_turn_counter: bool,
-    pub movement_range: i32,
-    pub skill_activation_rate_modifier: f32,
-}
-
-#[derive(Debug, Clone)]
 pub struct Stats {
     pub unit_name: String,
     pub unit_type: String,
@@ -99,24 +81,24 @@ pub struct Stats {
 }
 
 impl Stats {
-    pub fn from_template(template: &StatsTemplate, level: i32) -> Self {
+    pub fn from_character(def: &CharacterDef, level: i32) -> Self {
         let mut s = Self {
-            unit_name: template.unit_name.to_string(),
-            unit_type: template.unit_type.to_string(),
-            health_percentage: template.health_percentage,
-            attack_percentage: template.attack_percentage,
-            defense_percentage: template.defense_percentage,
-            spiritual_attack_percentage: template.spiritual_attack_percentage,
-            spiritual_defense_percentage: template.spiritual_defense_percentage,
-            status_ailment_vulnerability: template.status_ailment_vulnerability,
+            unit_name: def.name.clone(),
+            unit_type: def.unit_type.clone(),
+            health_percentage: def.health_percentage,
+            attack_percentage: def.attack_percentage,
+            defense_percentage: def.defense_percentage,
+            spiritual_attack_percentage: def.spiritual_attack_percentage,
+            spiritual_defense_percentage: def.spiritual_defense_percentage,
+            status_ailment_vulnerability: def.status_ailment_vulnerability,
             status_ailment_vulnerabilities: HashMap::new(),
-            same_attribute_resistance: template.same_attribute_resistance,
-            attribute: template.attribute,
-            weapon_type: template.weapon_type,
-            max_turn_counter: template.max_turn_counter,
-            can_randomize_turn_counter: template.can_randomize_turn_counter,
-            movement_range: template.movement_range,
-            skill_activation_rate_modifier: template.skill_activation_rate_modifier,
+            same_attribute_resistance: def.same_attribute_resistance,
+            attribute: def.attribute,
+            weapon_type: def.weapon_type,
+            max_turn_counter: def.max_turn_counter,
+            can_randomize_turn_counter: def.can_randomize_turn_counter,
+            movement_range: def.movement_range,
+            skill_activation_rate_modifier: def.skill_activation_rate_modifier,
             level,
             health: 0,
             attack: 0,
@@ -209,185 +191,3 @@ pub fn get_attribute_resistance(
         0.0
     }
 }
-
-// Exact `.tres` templates from `stats/`
-
-pub const EAGLE_SPIRIT_STATS: StatsTemplate = StatsTemplate {
-    unit_name: "EAGLE_SPIRIT",
-    unit_type: "ANIMAL_SPIRIT",
-    health_percentage: 0.88,
-    attack_percentage: 1.04,
-    defense_percentage: 0.86,
-    spiritual_attack_percentage: 0.64,
-    spiritual_defense_percentage: 0.8,
-    status_ailment_vulnerability: 1.0,
-    same_attribute_resistance: 0.0,
-    attribute: Attribute::None,
-    weapon_type: WeaponType::Sword,
-    max_turn_counter: 1,
-    can_randomize_turn_counter: false,
-    movement_range: 5,
-    skill_activation_rate_modifier: 0.0,
-};
-
-pub const OTTER_SPIRIT_STATS: StatsTemplate = StatsTemplate {
-    unit_name: "OTTER_SPIRIT",
-    unit_type: "ANIMAL_SPIRIT",
-    health_percentage: 0.64,
-    attack_percentage: 0.5,
-    defense_percentage: 0.7,
-    spiritual_attack_percentage: 1.25,
-    spiritual_defense_percentage: 1.15,
-    status_ailment_vulnerability: 1.0,
-    same_attribute_resistance: 0.0,
-    attribute: Attribute::None,
-    weapon_type: WeaponType::Staff,
-    max_turn_counter: 1,
-    can_randomize_turn_counter: false,
-    movement_range: 5,
-    skill_activation_rate_modifier: 0.0,
-};
-
-pub const SAKI_STATS: StatsTemplate = StatsTemplate {
-    unit_name: "SAKI",
-    unit_type: "ANIMAL_SPIRIT",
-    health_percentage: 1.0,
-    attack_percentage: 1.4,
-    defense_percentage: 0.9,
-    spiritual_attack_percentage: 0.8,
-    spiritual_defense_percentage: 0.9,
-    status_ailment_vulnerability: 1.0,
-    same_attribute_resistance: 0.0,
-    attribute: Attribute::None,
-    weapon_type: WeaponType::Gun,
-    max_turn_counter: 1,
-    can_randomize_turn_counter: false,
-    movement_range: 5,
-    skill_activation_rate_modifier: 0.0,
-};
-
-pub const WOLF_SPIRIT_STATS: StatsTemplate = StatsTemplate {
-    unit_name: "WOLF_SPIRIT",
-    unit_type: "ANIMAL_SPIRIT",
-    health_percentage: 0.95,
-    attack_percentage: 0.95,
-    defense_percentage: 1.13,
-    spiritual_attack_percentage: 0.72,
-    spiritual_defense_percentage: 0.5,
-    status_ailment_vulnerability: 1.0,
-    same_attribute_resistance: 0.0,
-    attribute: Attribute::None,
-    weapon_type: WeaponType::Spear,
-    max_turn_counter: 1,
-    can_randomize_turn_counter: false,
-    movement_range: 5,
-    skill_activation_rate_modifier: 0.0,
-};
-
-pub const YACHIE_STATS: StatsTemplate = StatsTemplate {
-    unit_name: "YACHIE",
-    unit_type: "ANIMAL_SPIRIT",
-    health_percentage: 0.9,
-    attack_percentage: 1.3,
-    defense_percentage: 1.0,
-    spiritual_attack_percentage: 0.95,
-    spiritual_defense_percentage: 0.85,
-    status_ailment_vulnerability: 1.0,
-    same_attribute_resistance: 0.0,
-    attribute: Attribute::None,
-    weapon_type: WeaponType::Sword,
-    max_turn_counter: 1,
-    can_randomize_turn_counter: false,
-    movement_range: 5,
-    skill_activation_rate_modifier: 0.0,
-};
-
-pub const YUUMA_STATS: StatsTemplate = StatsTemplate {
-    unit_name: "YUUMA",
-    unit_type: "ANIMAL_SPIRIT",
-    health_percentage: 1.2,
-    attack_percentage: 1.2,
-    defense_percentage: 1.0,
-    spiritual_attack_percentage: 0.9,
-    spiritual_defense_percentage: 0.7,
-    status_ailment_vulnerability: 1.0,
-    same_attribute_resistance: 0.0,
-    attribute: Attribute::None,
-    weapon_type: WeaponType::Spear,
-    max_turn_counter: 1,
-    can_randomize_turn_counter: false,
-    movement_range: 5,
-    skill_activation_rate_modifier: 0.0,
-};
-
-pub const DRACORIN_STATS: StatsTemplate = StatsTemplate {
-    unit_name: "DRACORIN",
-    unit_type: "HANIWA",
-    health_percentage: 1.08,
-    attack_percentage: 1.44551,
-    defense_percentage: 0.921067,
-    spiritual_attack_percentage: 0.0321224,
-    spiritual_defense_percentage: 2.87833,
-    status_ailment_vulnerability: 1.0,
-    same_attribute_resistance: 0.0,
-    attribute: Attribute::None,
-    weapon_type: WeaponType::Spear,
-    max_turn_counter: 3,
-    can_randomize_turn_counter: false,
-    movement_range: 4,
-    skill_activation_rate_modifier: 0.0,
-};
-
-pub const HANIWA_ORBLING_STATS: StatsTemplate = StatsTemplate {
-    unit_name: "HANIWA_ORBLING",
-    unit_type: "HANIWA",
-    health_percentage: 0.792,
-    attack_percentage: 1.18025,
-    defense_percentage: 0.713636,
-    spiritual_attack_percentage: 0.0131139,
-    spiritual_defense_percentage: 1.98232,
-    status_ailment_vulnerability: 1.0,
-    same_attribute_resistance: 0.0,
-    attribute: Attribute::None,
-    weapon_type: WeaponType::Sword,
-    max_turn_counter: 2,
-    can_randomize_turn_counter: false,
-    movement_range: 5,
-    skill_activation_rate_modifier: 0.0,
-};
-
-pub const TRAINING_BOSS_STATS: StatsTemplate = StatsTemplate {
-    unit_name: "TRAINING_BOSS",
-    unit_type: "HANIWA",
-    health_percentage: 10.0,
-    attack_percentage: 1.0,
-    defense_percentage: 0.8,
-    spiritual_attack_percentage: 0.2,
-    spiritual_defense_percentage: 1.2,
-    status_ailment_vulnerability: 1.0,
-    same_attribute_resistance: 0.0,
-    attribute: Attribute::None,
-    weapon_type: WeaponType::Sword,
-    max_turn_counter: 1,
-    can_randomize_turn_counter: false,
-    movement_range: 6,
-    skill_activation_rate_modifier: 0.0,
-};
-
-pub const TRAINING_ORBLING_STATS: StatsTemplate = StatsTemplate {
-    unit_name: "TRAINING_ORBLING",
-    unit_type: "HANIWA",
-    health_percentage: 0.2,
-    attack_percentage: 0.2,
-    defense_percentage: 0.2,
-    spiritual_attack_percentage: 0.2,
-    spiritual_defense_percentage: 0.2,
-    status_ailment_vulnerability: 1.0,
-    same_attribute_resistance: 0.0,
-    attribute: Attribute::None,
-    weapon_type: WeaponType::Sword,
-    max_turn_counter: 1,
-    can_randomize_turn_counter: false,
-    movement_range: 5,
-    skill_activation_rate_modifier: 0.0,
-};

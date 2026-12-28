@@ -6,7 +6,7 @@ use rand::Rng;
 use crate::assets::GameAssets;
 use crate::audio::{MusicCommand, PlaySfxEvent};
 use crate::data::battle::DragMode;
-use crate::data::jobs::get_job_def;
+use crate::data::characters::get_character_def;
 use crate::data::skills::get_skill_def;
 use crate::localization::Localization;
 use crate::save_data::SaveData;
@@ -847,7 +847,7 @@ fn spawn_in_battle_inspect_overlay(
     unit: &super::logic::UnitData,
     active_tab: usize,
 ) {
-    let job_def = get_job_def(unit.job_id);
+    let char_def = get_character_def(unit.character_id);
     let is_enemy = !unit.is_player();
     let unlocked = unit.unlocked_skills();
 
@@ -871,7 +871,7 @@ fn spawn_in_battle_inspect_overlay(
         ))
         .with_children(|root| {
             root.spawn((
-                Text::new(loc.tr(job_def.job_name).to_uppercase()),
+                Text::new(loc.tr(&char_def.name).to_uppercase()),
                 theme::text_font(assets.font_exo2.clone(), 28.0),
                 TextColor(theme::TEXT_WHITE),
                 Node {
@@ -889,7 +889,7 @@ fn spawn_in_battle_inspect_overlay(
             })
             .with_children(|row| {
                 row.spawn((
-                    ImageNode::new(assets.full_portrait(unit.job_id)),
+                    ImageNode::new(assets.full_portrait(unit.character_id)),
                     Node {
                         width: Val::Px(260.0),
                         height: Val::Px(260.0),
@@ -924,7 +924,7 @@ fn spawn_in_battle_inspect_overlay(
                         ))
                         .with_children(|icon_box| {
                             icon_box.spawn((
-                                ImageNode::new(assets.portrait(unit.job_id)),
+                                ImageNode::new(assets.portrait(unit.character_id)),
                                 Node {
                                     width: Val::Px(90.0),
                                     height: Val::Px(90.0),

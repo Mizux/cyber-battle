@@ -140,7 +140,7 @@ pub fn spawn_unit_entity(
         theme::ENEMY_GLOW
     };
 
-    let portrait = assets.portrait(unit.job_id);
+    let portrait = assets.portrait(unit.character_id);
     let weapon_icon = assets.weapon_icon(unit.current_stats.weapon_type);
     let hp_fill_img = if is_player {
         assets.hp_bar_player.clone()

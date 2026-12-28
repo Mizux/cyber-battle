@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use bevy::prelude::*;
 
-use crate::data::jobs::{get_job_def, JobId};
+use crate::data::characters::{get_character_def, CharacterId};
 use crate::data::weapons::WeaponType;
 
 #[derive(Resource)]
@@ -14,8 +14,8 @@ pub struct GameAssets {
     pub font_cinzel: Handle<Font>,
 
     // Portraits & full portraits
-    pub portraits: HashMap<JobId, Handle<Image>>,
-    pub full_portraits: HashMap<JobId, Handle<Image>>,
+    pub portraits: HashMap<CharacterId, Handle<Image>>,
+    pub full_portraits: HashMap<CharacterId, Handle<Image>>,
 
     // UI sprites
     pub title_logo: Handle<Image>,
@@ -111,12 +111,12 @@ impl GameAssets {
         }
     }
 
-    pub fn portrait(&self, job_id: JobId) -> Handle<Image> {
-        self.portraits[&job_id].clone()
+    pub fn portrait(&self, character_id: CharacterId) -> Handle<Image> {
+        self.portraits[&character_id].clone()
     }
 
-    pub fn full_portrait(&self, job_id: JobId) -> Handle<Image> {
-        self.full_portraits[&job_id].clone()
+    pub fn full_portrait(&self, character_id: CharacterId) -> Handle<Image> {
+        self.full_portraits[&character_id].clone()
     }
 
     #[cfg(test)]
@@ -227,25 +227,12 @@ fn build_game_assets(
     asset_server: &AssetServer,
     layouts: &mut Assets<TextureAtlasLayout>,
 ) -> GameAssets {
-    let all_jobs = [
-        JobId::EagleSpirit,
-        JobId::OtterSpirit,
-        JobId::Saki,
-        JobId::WolfSpirit,
-        JobId::Yachie,
-        JobId::Yuuma,
-        JobId::Dracorin,
-        JobId::HaniwaOrbling,
-        JobId::TrainingBoss,
-        JobId::TrainingOrbling,
-    ];
-
     let mut portraits = HashMap::new();
     let mut full_portraits = HashMap::new();
-    for job_id in all_jobs {
-        let def = get_job_def(job_id);
-        portraits.insert(job_id, asset_server.load(def.portrait));
-        full_portraits.insert(job_id, asset_server.load(def.full_portrait));
+    for character_id in CharacterId::ALL {
+        let def = get_character_def(character_id);
+        portraits.insert(character_id, asset_server.load(def.portrait.as_str()));
+        full_portraits.insert(character_id, asset_server.load(def.full_portrait.as_str()));
     }
 
     // Build exact sprite sheet TextureAtlasLayouts matching Godot `.tscn` AtlasTextures

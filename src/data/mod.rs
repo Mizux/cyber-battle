@@ -5,7 +5,7 @@ pub mod battle;
 #[allow(dead_code)]
 pub mod chapters;
 #[allow(dead_code)]
-pub mod jobs;
+pub mod characters;
 #[allow(dead_code)]
 pub mod skills;
 #[allow(dead_code)]

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::data::battle::DragMode;
 use crate::data::chapters::ChapterId;
-use crate::data::jobs::{JobId, OwnedJob};
+use crate::data::characters::{CharacterId, OwnedCharacter};
 use crate::data::support::SupportPair;
 use crate::localization::Locale;
 
@@ -23,7 +23,8 @@ pub struct ChapterSaveData {
 #[derive(Resource, Debug, Clone, Serialize, Deserialize)]
 pub struct SaveData {
     pub version: u32,
-    pub jobs: Vec<OwnedJob>,
+    #[serde(alias = "jobs")]
+    pub characters: Vec<OwnedCharacter>,
     pub active_units: Vec<usize>,
     pub music_volume: f32,
     pub sound_effects_volume: f32,
@@ -39,16 +40,16 @@ impl Default for SaveData {
         // Exact port of `save_data/default_save_data.tres` + `game_data.gd` (level 10)
         Self {
             version: 1,
-            jobs: vec![
-                OwnedJob::new(JobId::Yachie, 10),
-                OwnedJob::new(JobId::Saki, 10),
-                OwnedJob::new(JobId::Yuuma, 10),
-                OwnedJob::new(JobId::EagleSpirit, 10),
-                OwnedJob::new(JobId::OtterSpirit, 10),
-                OwnedJob::new(JobId::WolfSpirit, 10),
-                OwnedJob::new(JobId::EagleSpirit, 10),
-                OwnedJob::new(JobId::OtterSpirit, 10),
-                OwnedJob::new(JobId::WolfSpirit, 10),
+            characters: vec![
+                OwnedCharacter::new(CharacterId::Yachie, 10),
+                OwnedCharacter::new(CharacterId::Saki, 10),
+                OwnedCharacter::new(CharacterId::Yuuma, 10),
+                OwnedCharacter::new(CharacterId::EagleSpirit, 10),
+                OwnedCharacter::new(CharacterId::OtterSpirit, 10),
+                OwnedCharacter::new(CharacterId::WolfSpirit, 10),
+                OwnedCharacter::new(CharacterId::EagleSpirit, 10),
+                OwnedCharacter::new(CharacterId::OtterSpirit, 10),
+                OwnedCharacter::new(CharacterId::WolfSpirit, 10),
             ],
             active_units: vec![0, 1, 2, 3, 4, 5],
             music_volume: 1.0,
@@ -155,28 +156,28 @@ impl SaveData {
         }
     }
 
-    pub fn swap_jobs(&mut self, old_job_idx: Option<usize>, new_job_idx: usize) {
-        if new_job_idx >= self.jobs.len() {
+    pub fn swap_characters(&mut self, old_char_idx: Option<usize>, new_char_idx: usize) {
+        if new_char_idx >= self.characters.len() {
             return;
         }
-        if let Some(old_idx) = old_job_idx {
+        if let Some(old_idx) = old_char_idx {
             let Some(old_slot) = self.active_units.iter().position(|&i| i == old_idx) else {
                 return;
             };
-            let existing_new_slot = self.active_units.iter().position(|&i| i == new_job_idx);
-            self.active_units[old_slot] = new_job_idx;
+            let existing_new_slot = self.active_units.iter().position(|&i| i == new_char_idx);
+            self.active_units[old_slot] = new_char_idx;
             if let Some(new_slot) = existing_new_slot {
                 self.active_units[new_slot] = old_idx;
             }
         } else if self.active_units.len() < MAX_SQUAD_SIZE
-            && !self.active_units.contains(&new_job_idx)
+            && !self.active_units.contains(&new_char_idx)
         {
-            self.active_units.push(new_job_idx);
+            self.active_units.push(new_char_idx);
         }
     }
 
-    pub fn remove_job(&mut self, job_idx: usize) {
-        if let Some(pos) = self.active_units.iter().position(|&i| i == job_idx) {
+    pub fn remove_character(&mut self, char_idx: usize) {
+        if let Some(pos) = self.active_units.iter().position(|&i| i == char_idx) {
             self.active_units.remove(pos);
         }
     }

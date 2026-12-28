@@ -16,12 +16,9 @@ use crate::battle::logic::{
 };
 use crate::data::battle::{Direction, PincerOrientation};
 use crate::data::chapters::{get_battle_def, ChapterId, EnemyArchetype};
-use crate::data::jobs::{get_job_def, JobId};
+use crate::data::characters::{get_character_def, CharacterId};
 use crate::data::skills::{get_skill_def, SkillId};
-use crate::data::stats::{
-    calculate_damage, get_weapon_type_advantage, Attribute, Stats, DRACORIN_STATS,
-    HANIWA_ORBLING_STATS, TRAINING_BOSS_STATS, TRAINING_ORBLING_STATS,
-};
+use crate::data::stats::{calculate_damage, get_weapon_type_advantage, Attribute, Stats};
 use crate::data::status_effects::{StatusEffectId, StatusEffectType};
 use crate::data::weapons::WeaponType;
 use crate::localization::{Locale, Localization};
@@ -29,26 +26,26 @@ use crate::save_data::SaveData;
 
 #[test]
 fn stats_match_godot_formulas_exactly() {
-    let orbling = Stats::from_template(&HANIWA_ORBLING_STATS, 10);
+    let orbling = get_character_def(CharacterId::HaniwaOrbling).compute_stats(10);
     assert_eq!(orbling.health, 1188);
     assert_eq!(orbling.attack, 59);
     assert_eq!(orbling.defense, 36);
     assert_eq!(orbling.spiritual_attack, 1);
     assert_eq!(orbling.spiritual_defense, 99);
 
-    let dracorin = Stats::from_template(&DRACORIN_STATS, 10);
+    let dracorin = get_character_def(CharacterId::Dracorin).compute_stats(10);
     assert_eq!(dracorin.health, 1620);
     assert_eq!(dracorin.attack, 72);
     assert_eq!(dracorin.defense, 46);
     assert_eq!(dracorin.spiritual_attack, 2);
     assert_eq!(dracorin.spiritual_defense, 144);
 
-    let training = Stats::from_template(&TRAINING_ORBLING_STATS, 5);
+    let training = get_character_def(CharacterId::TrainingOrbling).compute_stats(5);
     assert_eq!(training.health, 150);
     assert_eq!(training.attack, 5);
     assert_eq!(training.defense, 5);
 
-    let boss = Stats::from_template(&TRAINING_BOSS_STATS, 10);
+    let boss = get_character_def(CharacterId::TrainingBoss).compute_stats(10);
     assert_eq!(boss.health, 15000);
     assert_eq!(boss.attack, 50);
     assert_eq!(boss.defense, 40);
@@ -65,8 +62,8 @@ fn weapon_triangle_and_damage_formula() {
     assert_eq!(get_weapon_type_advantage(WeaponType::Sword, WeaponType::Sword), 1.0);
     assert_eq!(get_weapon_type_advantage(WeaponType::Staff, WeaponType::Sword), 1.0);
 
-    let saki = Stats::from_template(get_job_def(JobId::Saki).stats, 10); // Gun, ATK=70
-    let dracorin = Stats::from_template(&DRACORIN_STATS, 10); // Spear, DEF=46
+    let saki = Stats::from_character(get_character_def(CharacterId::Saki), 10); // Gun, ATK=70
+    let dracorin = Stats::from_character(get_character_def(CharacterId::Dracorin), 10); // Spear, DEF=46
     // Gun beats Spear -> 2.0x: int(1.57 * 1.0 * 70 * 70 / 46 * 2.0) = int(334.478) = 334
     let dmg = calculate_damage(&saki, &dracorin, 1.0, WeaponType::Gun, Attribute::None);
     assert_eq!(dmg, 334);
@@ -116,9 +113,9 @@ fn horizontal_vertical_corner_and_2x2_pincers_with_chains() {
     let e1 = UnitId(10);
     let e2 = UnitId(11);
 
-    let u_p1 = UnitData::new_player(p1, JobId::Yachie, 10, IVec2::new(1, 3));
-    let u_p2 = UnitData::new_player(p2, JobId::Saki, 10, IVec2::new(4, 3));
-    let u_p3 = UnitData::new_player(p3, JobId::OtterSpirit, 10, IVec2::new(4, 1));
+    let u_p1 = UnitData::new_player(p1, CharacterId::Yachie, 10, IVec2::new(1, 3));
+    let u_p2 = UnitData::new_player(p2, CharacterId::Saki, 10, IVec2::new(4, 3));
+    let u_p3 = UnitData::new_player(p3, CharacterId::OtterSpirit, 10, IVec2::new(4, 1));
     let ai_spec = EnemyArchetype::HaniwaOrbling.ai_spec();
     let u_e1 = UnitData::new_enemy(e1, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(2, 3), 1, &ai_spec);
     let u_e2 = UnitData::new_enemy(e2, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(3, 3), 1, &ai_spec);
@@ -144,8 +141,8 @@ fn horizontal_vertical_corner_and_2x2_pincers_with_chains() {
     let p5 = UnitId(5);
     let e3 = UnitId(12);
     for u in [
-        UnitData::new_player(p4, JobId::Yuuma, 10, IVec2::new(1, 0)),
-        UnitData::new_player(p5, JobId::WolfSpirit, 10, IVec2::new(0, 1)),
+        UnitData::new_player(p4, CharacterId::Yuuma, 10, IVec2::new(1, 0)),
+        UnitData::new_player(p5, CharacterId::WolfSpirit, 10, IVec2::new(0, 1)),
         UnitData::new_enemy(e3, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(0, 0), 1, &ai_spec),
     ] {
         grid.set_unit(u.cell, Some(u.id));
@@ -168,12 +165,12 @@ fn horizontal_vertical_corner_and_2x2_pincers_with_chains() {
     let tp2 = UnitId(25);
     let te1 = UnitId(26);
     for u in [
-        UnitData::new_player(vp1, JobId::Yachie, 10, IVec2::new(2, 1)),
+        UnitData::new_player(vp1, CharacterId::Yachie, 10, IVec2::new(2, 1)),
         UnitData::new_enemy(ve1, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(2, 2), 1, &ai_spec),
-        UnitData::new_player(vp2, JobId::Saki, 10, IVec2::new(2, 3)),
+        UnitData::new_player(vp2, CharacterId::Saki, 10, IVec2::new(2, 3)),
         UnitData::new_enemy(te1, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(0, 7), 1, &ai_spec),
-        UnitData::new_player(tp1, JobId::Yuuma, 10, IVec2::new(1, 7)),
-        UnitData::new_player(tp2, JobId::WolfSpirit, 10, IVec2::new(0, 6)),
+        UnitData::new_player(tp1, CharacterId::Yuuma, 10, IVec2::new(1, 7)),
+        UnitData::new_player(tp2, CharacterId::WolfSpirit, 10, IVec2::new(0, 6)),
     ] {
         vgrid.set_unit(u.cell, Some(u.id));
         vunits.insert(u.id, u);
@@ -199,8 +196,8 @@ fn horizontal_vertical_corner_and_2x2_pincers_with_chains() {
     for c in BattleGrid::cells_in_2x2_area(boss.cell) {
         bgrid.set_unit(c, Some(boss_id));
     }
-    let up1 = UnitData::new_player(bp1, JobId::Yachie, 10, IVec2::new(1, 5));
-    let up2 = UnitData::new_player(bp2, JobId::Saki, 10, IVec2::new(4, 5));
+    let up1 = UnitData::new_player(bp1, CharacterId::Yachie, 10, IVec2::new(1, 5));
+    let up2 = UnitData::new_player(bp2, CharacterId::Saki, 10, IVec2::new(4, 5));
     bgrid.set_unit(up1.cell, Some(bp1));
     bgrid.set_unit(up2.cell, Some(bp2));
     bunits.insert(bp1, up1);
@@ -220,7 +217,7 @@ fn aoe_shapes_and_pusher() {
     let mut rng = StdRng::seed_from_u64(42);
 
     let p1 = UnitId(1);
-    let u1 = UnitData::new_player(p1, JobId::Yachie, 10, IVec2::new(2, 3));
+    let u1 = UnitData::new_player(p1, CharacterId::Yachie, 10, IVec2::new(2, 3));
     grid.set_unit(u1.cell, Some(p1));
     units.insert(p1, u1.clone());
 
@@ -272,8 +269,8 @@ fn aoe_shapes_and_pusher() {
 #[test]
 fn status_effects_buffs_poison_sleep_and_cure() {
     let mut rng = StdRng::seed_from_u64(7);
-    let caster = UnitData::new_player(UnitId(1), JobId::OtterSpirit, 10, IVec2::new(0, 0));
-    let mut target = UnitData::new_player(UnitId(2), JobId::Yachie, 10, IVec2::new(1, 0));
+    let caster = UnitData::new_player(UnitId(1), CharacterId::OtterSpirit, 10, IVec2::new(0, 0));
+    let mut target = UnitData::new_player(UnitId(2), CharacterId::Yachie, 10, IVec2::new(1, 0));
     let base_atk = target.base_stats.attack;
     let base_def = target.base_stats.defense;
 
@@ -353,7 +350,7 @@ fn ai_pathfinding_and_coordinated_pincer() {
     let e2 = UnitId(11);
     let ai_spec = EnemyArchetype::HaniwaOrbling.ai_spec();
 
-    let up1 = UnitData::new_player(p1, JobId::Yachie, 10, IVec2::new(2, 3));
+    let up1 = UnitData::new_player(p1, CharacterId::Yachie, 10, IVec2::new(2, 3));
     let ue1 = UnitData::new_enemy(e1, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(1, 3), 2, &ai_spec);
     let ue2 = UnitData::new_enemy(e2, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(4, 2), 0, &ai_spec);
 
@@ -401,14 +398,27 @@ fn localization_save_data_and_chapters() {
     assert_eq!(loc.tr("TEST_BATTLE"), "Batalla de Prueba");
 
     let mut save = SaveData::default();
-    assert_eq!(save.jobs.len(), 9);
+    assert_eq!(save.characters.len(), 9);
     assert_eq!(save.active_units, vec![0, 1, 2, 3, 4, 5]);
-    save.swap_jobs(Some(0), 6);
+    save.swap_characters(Some(0), 6);
     assert_eq!(save.active_units[0], 6);
-    save.remove_job(6);
+    save.remove_character(6);
     assert_eq!(save.active_units.len(), 5);
-    save.swap_jobs(None, 0);
+    save.swap_characters(None, 0);
     assert_eq!(save.active_units.len(), 6);
+
+    // Verify legacy save JSON using "jobs" / "job_id" still deserializes cleanly.
+    let json = serde_json::to_string(&save).expect("serialize SaveData");
+    let legacy_json = json
+        .replace("\"characters\"", "\"jobs\"")
+        .replace("\"character_id\"", "\"job_id\"");
+    let parsed_legacy: SaveData =
+        serde_json::from_str(&legacy_json).expect("deserialize legacy SaveData");
+    assert_eq!(parsed_legacy.characters.len(), save.characters.len());
+    assert_eq!(
+        parsed_legacy.characters[0].character_id,
+        save.characters[0].character_id
+    );
 
     let tut = get_battle_def(ChapterId::Tutorial);
     assert_eq!(tut.phases.len(), 5);
@@ -440,7 +450,7 @@ fn fleer_flee_flag_and_escape_ai() {
     let fleer_id = UnitId(10);
     let ai_spec = EnemyArchetype::Fleer.ai_spec();
 
-    let player = UnitData::new_player(p1, JobId::Yachie, 10, IVec2::new(3, 5));
+    let player = UnitData::new_player(p1, CharacterId::Yachie, 10, IVec2::new(3, 5));
     let fleer = UnitData::new_enemy(fleer_id, EnemyArchetype::Fleer, 10, IVec2::new(2, 2), 0, &ai_spec);
     assert!(fleer.can_flee_when_enemy_enters_nearby_cell);
 
@@ -665,31 +675,52 @@ fn toml_localization_files_key_parity() {
 }
 
 #[test]
-fn all_job_portrait_assets_exist() {
-    for job_id in [
-        JobId::EagleSpirit,
-        JobId::OtterSpirit,
-        JobId::Saki,
-        JobId::WolfSpirit,
-        JobId::Yachie,
-        JobId::Yuuma,
-        JobId::Dracorin,
-        JobId::HaniwaOrbling,
-        JobId::TrainingBoss,
-        JobId::TrainingOrbling,
-    ] {
-        let def = get_job_def(job_id);
+fn characters_toml_loads_all_characters_and_handles_errors() {
+    use crate::data::characters::parse_characters_toml;
+
+    for char_id in CharacterId::ALL {
+        let def = get_character_def(char_id);
+        assert_eq!(def.id, char_id);
+        assert!(!def.name.is_empty());
         assert!(
-            Path::new("assets").join(def.portrait).exists(),
+            Path::new("assets").join(&def.portrait).exists(),
             "Missing portrait: {}",
             def.portrait
         );
         assert!(
-            Path::new("assets").join(def.full_portrait).exists(),
+            Path::new("assets").join(&def.full_portrait).exists(),
             "Missing full portrait: {}",
             def.full_portrait
         );
     }
+
+    let saki = get_character_def(CharacterId::Saki);
+    assert_eq!(saki.name, "SAKI");
+    assert_eq!(saki.weapon_type, WeaponType::Gun);
+    assert_eq!(saki.skills, vec![SkillId::Shoot]);
+    assert_eq!(saki.unlocked_skills(10), &[SkillId::Shoot]);
+    assert_eq!(saki.unlocked_skills(9), &[]);
+
+    let dracorin = get_character_def(CharacterId::Dracorin);
+    assert_eq!(dracorin.max_turn_counter, 3);
+    assert_eq!(dracorin.movement_range, 4);
+    assert!(dracorin.skills.is_empty());
+
+    // Error handling: invalid TOML, unknown character key, missing required character entries
+    assert!(parse_characters_toml("not [valid toml").is_err());
+    assert!(
+        parse_characters_toml(
+            "[unknown_char]\nname = \"X\"\nunit_type = \"HANIWA\"\nportrait = \"a.png\"\nfull_portrait = \"b.png\"\nweapon_type = \"Sword\"\nhealth_percentage = 1.0\nattack_percentage = 1.0\ndefense_percentage = 1.0\nspiritual_attack_percentage = 1.0\nspiritual_defense_percentage = 1.0\n"
+        )
+        .is_err()
+    );
+    assert!(
+        parse_characters_toml(
+            "[saki]\nname = \"SAKI\"\nunit_type = \"ANIMAL_SPIRIT\"\nportrait = \"player/saki.png\"\nfull_portrait = \"player/saki_full.png\"\nweapon_type = \"Gun\"\nhealth_percentage = 1.0\nattack_percentage = 1.4\ndefense_percentage = 0.9\nspiritual_attack_percentage = 0.8\nspiritual_defense_percentage = 0.9\n"
+        )
+        .is_err()
+    );
+
     assert_eq!(Direction::Up.next_clockwise(), Direction::Right);
     assert_eq!(Direction::Right.next_clockwise(), Direction::Down);
     assert_eq!(Direction::Down.next_clockwise(), Direction::Left);
@@ -845,7 +876,7 @@ fn tutorial_swap_prompt_and_all_ui_keys_are_localized() {
         "Unexpected ES tutorial prompt: {es_prompt:?}"
     );
 
-    // 2. Verify every UI, HUD, chapter, job, skill, enum, and description key exists in EN & ES.
+    // 2. Verify every UI, HUD, chapter, character, skill, enum, and description key exists in EN & ES.
     let mut required_keys: Vec<&'static str> = vec![
         "START",
         "CONTINUE",
@@ -894,19 +925,8 @@ fn tutorial_swap_prompt_and_all_ui_keys_are_localized() {
     for ch in ChapterId::ALL {
         required_keys.push(ch.title_key());
     }
-    for job in [
-        JobId::EagleSpirit,
-        JobId::OtterSpirit,
-        JobId::Saki,
-        JobId::WolfSpirit,
-        JobId::Yachie,
-        JobId::Yuuma,
-        JobId::Dracorin,
-        JobId::HaniwaOrbling,
-        JobId::TrainingBoss,
-        JobId::TrainingOrbling,
-    ] {
-        required_keys.push(get_job_def(job).job_name);
+    for char_id in CharacterId::ALL {
+        required_keys.push(get_character_def(char_id).name.as_str());
     }
     for skill in SkillId::ALL {
         required_keys.push(get_skill_def(skill).skill_name.as_str());

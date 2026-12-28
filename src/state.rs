@@ -27,16 +27,16 @@ pub enum AppState {
 pub struct NavigationContext {
     pub return_stack: Vec<AppState>,
     pub selected_chapter: ChapterId,
-    /// When opening `ChangeUnit`, the job index in `SaveData.jobs` being replaced (None if adding).
-    pub changing_job_index: Option<usize>,
+    /// When opening `ChangeUnit`, the character index in `SaveData.characters` being replaced (None if adding).
+    pub changing_character_index: Option<usize>,
     /// Slot index in `SaveData.active_units` before opening `ChangeUnit` (for highlight pulse).
     pub changed_slot_index: Option<usize>,
-    /// Job index before change (to detect if a swap happened).
-    pub changed_job_before: Option<usize>,
+    /// Character index before change (to detect if a swap happened).
+    pub changed_character_before: Option<usize>,
     /// Squad count before entering `ChangeUnit` (to highlight added unit).
     pub squad_count_before_change: usize,
-    /// When opening `ViewUnit`, which job index in `SaveData.jobs` is being viewed.
-    pub viewing_job_index: Option<usize>,
+    /// When opening `ViewUnit`, which character index in `SaveData.characters` is being viewed.
+    pub viewing_character_index: Option<usize>,
     /// Support dialogue pair and level when entering `SupportDialogueCutscene`.
     pub selected_support: Option<(SupportPair, u32)>,
     /// Incremented when returning to `Battle` via Try Again so `OnEnter(Battle)` restarts cleanly.
@@ -48,11 +48,11 @@ impl Default for NavigationContext {
         Self {
             return_stack: Vec::new(),
             selected_chapter: ChapterId::Tutorial,
-            changing_job_index: None,
+            changing_character_index: None,
             changed_slot_index: None,
-            changed_job_before: None,
+            changed_character_before: None,
             squad_count_before_change: 0,
-            viewing_job_index: None,
+            viewing_character_index: None,
             selected_support: None,
             battle_restart_requested: false,
         }

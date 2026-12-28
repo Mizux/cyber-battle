@@ -4,7 +4,7 @@ use bevy::ui::{InteractionDisabled, Pressed};
 use bevy::ui_widgets::{Activate, Button as UiButton};
 
 use crate::assets::GameAssets;
-use crate::data::jobs::{get_job_def, JobId};
+use crate::data::characters::{get_character_def, CharacterId};
 use crate::data::stats::Stats;
 use crate::state::AppState;
 use crate::theme::{self, StyledButton};
@@ -129,11 +129,11 @@ pub fn spawn_themed_button<M: Component>(
 pub fn spawn_unit_icon<M: Component>(
     parent: &mut ChildSpawnerCommands,
     assets: &GameAssets,
-    job_id: JobId,
+    character_id: CharacterId,
     marker: M,
     highlighted: bool,
 ) {
-    let def = get_job_def(job_id);
+    let def = get_character_def(character_id);
     parent
         .spawn((
             marker,
@@ -168,7 +168,7 @@ pub fn spawn_unit_icon<M: Component>(
             ));
             // Portrait
             icon_root.spawn((
-                ImageNode::new(assets.portrait(job_id)),
+                ImageNode::new(assets.portrait(character_id)),
                 Node {
                     width: Val::Px(94.0),
                     height: Val::Px(94.0),
@@ -187,7 +187,7 @@ pub fn spawn_unit_icon<M: Component>(
             ));
             // Weapon icon top-right
             icon_root.spawn((
-                ImageNode::new(assets.weapon_icon(def.stats.weapon_type)),
+                ImageNode::new(assets.weapon_icon(def.weapon_type)),
                 Node {
                     position_type: PositionType::Absolute,
                     right: Val::Px(-8.0),

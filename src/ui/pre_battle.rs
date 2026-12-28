@@ -23,7 +23,7 @@ enum PreBattleButton {
 
 #[derive(Component)]
 enum SquadButton {
-    Change { slot: usize, job_idx: usize },
+    Change { slot: usize, char_idx: usize },
     AddUnit,
     Return,
 }
@@ -31,7 +31,7 @@ enum SquadButton {
 #[derive(Component)]
 struct SquadIconButton {
     slot: usize,
-    job_idx: usize,
+    char_idx: usize,
 }
 
 #[derive(Resource, Default)]
@@ -253,7 +253,7 @@ fn handle_pre_battle_buttons(
             }
             PreBattleButton::Squad => {
                 nav.changed_slot_index = None;
-                nav.changed_job_before = None;
+                nav.changed_character_before = None;
                 transition.goto(AppState::Squad);
             }
             PreBattleButton::MainMenu => {
@@ -277,9 +277,10 @@ fn enter_squad_menu(
     squad_state.needs_rebuild = false;
 
     let mut highlight_slot = None;
-    if let (Some(slot), Some(before_job)) = (nav.changed_slot_index, nav.changed_job_before)
+    if let (Some(slot), Some(before_char)) =
+        (nav.changed_slot_index, nav.changed_character_before)
         && save_data.active_units.len() >= nav.squad_count_before_change
-        && save_data.active_units.get(slot).copied() != Some(before_job)
+        && save_data.active_units.get(slot).copied() != Some(before_char)
     {
         highlight_slot = Some(slot);
     } else if nav.squad_count_before_change > 0
@@ -334,8 +335,8 @@ fn build_squad_ui(
                 ..default()
             })
             .with_children(|list| {
-                for (slot, &job_idx) in save_data.active_units.iter().enumerate() {
-                    let Some(owned) = save_data.jobs.get(job_idx) else {
+                for (slot, &char_idx) in save_data.active_units.iter().enumerate() {
+                    let Some(owned) = save_data.characters.get(char_idx) else {
                         continue;
                     };
                     let stats = owned.compute_stats();
@@ -354,8 +355,8 @@ fn build_squad_ui(
                         spawn_unit_icon(
                             row,
                             assets,
-                            owned.job_id,
-                            SquadIconButton { slot, job_idx },
+                            owned.character_id,
+                            SquadIconButton { slot, char_idx },
                             is_highlighted,
                         );
 
@@ -367,7 +368,7 @@ fn build_squad_ui(
                         })
                         .with_children(|info| {
                             info.spawn((
-                                Text::new(loc.tr(def.job_name)),
+                                Text::new(loc.tr(&def.name)),
                                 theme::text_font(assets.font_exo2.clone(), 24.0),
                                 TextColor(theme::TEXT_WHITE),
                             ));
@@ -380,7 +381,7 @@ fn build_squad_ui(
                             loc.tr("CHANGE"),
                             120.0,
                             false,
-                            SquadButton::Change { slot, job_idx },
+                            SquadButton::Change { slot, char_idx },
                         );
                     });
                 }
@@ -431,20 +432,20 @@ fn handle_squad_buttons(
     for ev in clicks.read() {
         if let Ok(btn) = btn_q.get(ev.0) {
             match btn {
-                SquadButton::Change { slot, job_idx } => {
+                SquadButton::Change { slot, char_idx } => {
                     sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
-                    nav.changing_job_index = Some(*job_idx);
+                    nav.changing_character_index = Some(*char_idx);
                     nav.changed_slot_index = Some(*slot);
-                    nav.changed_job_before = Some(*job_idx);
+                    nav.changed_character_before = Some(*char_idx);
                     nav.squad_count_before_change = save_data.active_units.len();
                     transition.goto(AppState::ChangeUnit);
                     return;
                 }
                 SquadButton::AddUnit => {
                     sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
-                    nav.changing_job_index = None;
+                    nav.changing_character_index = None;
                     nav.changed_slot_index = None;
-                    nav.changed_job_before = None;
+                    nav.changed_character_before = None;
                     nav.squad_count_before_change = save_data.active_units.len();
                     transition.goto(AppState::ChangeUnit);
                     return;
@@ -453,7 +454,7 @@ fn handle_squad_buttons(
                     if save_data.active_units.len() >= MIN_SQUAD_SIZE {
                         sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
                         nav.changed_slot_index = None;
-                        nav.changed_job_before = None;
+                        nav.changed_character_before = None;
                         transition.goto(AppState::PreBattle);
                         return;
                     }
@@ -467,7 +468,7 @@ fn handle_squad_buttons(
                 squad_state.last_click = None;
                 squad_state.selected_swap_slot = None;
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
-                nav.viewing_job_index = Some(icon.job_idx);
+                nav.viewing_character_index = Some(icon.char_idx);
                 nav.return_stack.push(AppState::Squad);
                 transition.goto(AppState::ViewUnit);
                 return;
@@ -533,10 +534,10 @@ fn spawn_change_unit_menu(
 ) {
     click_state.last_click = None;
     let compare_stats = nav
-        .changing_job_index
-        .and_then(|idx| save_data.jobs.get(idx))
-        .map(|j| j.compute_stats());
-    let remove_disabled = nav.changing_job_index.is_none();
+        .changing_character_index
+        .and_then(|idx| save_data.characters.get(idx))
+        .map(|c| c.compute_stats());
+    let remove_disabled = nav.changing_character_index.is_none();
 
     spawn_screen_root(&mut commands, AppState::ChangeUnit, 40.0).with_children(|root| {
         root.spawn(Node {
@@ -567,8 +568,8 @@ fn spawn_change_unit_menu(
                 ..default()
             })
             .with_children(|list| {
-                for (job_idx, owned) in save_data.jobs.iter().enumerate() {
-                    if save_data.active_units.contains(&job_idx) {
+                for (char_idx, owned) in save_data.characters.iter().enumerate() {
+                    if save_data.active_units.contains(&char_idx) {
                         continue;
                     }
                     let stats = owned.compute_stats();
@@ -582,7 +583,13 @@ fn spawn_change_unit_menu(
                         ..default()
                     })
                     .with_children(|row| {
-                        spawn_unit_icon(row, &assets, owned.job_id, BenchIconButton(job_idx), false);
+                        spawn_unit_icon(
+                            row,
+                            &assets,
+                            owned.character_id,
+                            BenchIconButton(char_idx),
+                            false,
+                        );
 
                         row.spawn(Node {
                             flex_grow: 1.0,
@@ -592,7 +599,7 @@ fn spawn_change_unit_menu(
                         })
                         .with_children(|info| {
                             info.spawn((
-                                Text::new(loc.tr(def.job_name)),
+                                Text::new(loc.tr(&def.name)),
                                 theme::text_font(assets.font_exo2.clone(), 24.0),
                                 TextColor(theme::TEXT_WHITE),
                             ));
@@ -610,7 +617,7 @@ fn spawn_change_unit_menu(
                             loc.tr("CHOOSE"),
                             120.0,
                             false,
-                            ChangeUnitButton::Choose(job_idx),
+                            ChangeUnitButton::Choose(char_idx),
                         );
                     });
                 }
@@ -649,17 +656,17 @@ fn handle_change_unit_buttons(
     for ev in clicks.read() {
         if let Ok(btn) = btn_q.get(ev.0) {
             match btn {
-                ChangeUnitButton::Choose(new_job_idx) => {
+                ChangeUnitButton::Choose(new_char_idx) => {
                     sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
-                    save_data.swap_jobs(nav.changing_job_index, *new_job_idx);
+                    save_data.swap_characters(nav.changing_character_index, *new_char_idx);
                     save_data.save_to_disk();
                     transition.goto(AppState::Squad);
                     return;
                 }
                 ChangeUnitButton::Remove => {
-                    if let Some(old_idx) = nav.changing_job_index {
+                    if let Some(old_idx) = nav.changing_character_index {
                         sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
-                        save_data.remove_job(old_idx);
+                        save_data.remove_character(old_idx);
                         save_data.save_to_disk();
                         transition.goto(AppState::Squad);
                         return;
@@ -678,7 +685,7 @@ fn handle_change_unit_buttons(
             {
                 click_state.last_click = None;
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
-                nav.viewing_job_index = Some(icon.0);
+                nav.viewing_character_index = Some(icon.0);
                 nav.return_stack.push(AppState::ChangeUnit);
                 transition.goto(AppState::ViewUnit);
                 return;
@@ -696,9 +703,9 @@ fn spawn_view_unit_menu(
     nav: Res<NavigationContext>,
 ) {
     let owned = nav
-        .viewing_job_index
-        .and_then(|i| save_data.jobs.get(i))
-        .or_else(|| save_data.jobs.first());
+        .viewing_character_index
+        .and_then(|i| save_data.characters.get(i))
+        .or_else(|| save_data.characters.first());
     let Some(owned) = owned else {
         return;
     };
@@ -717,7 +724,7 @@ fn spawn_view_unit_menu(
         })
         .with_children(|col| {
             col.spawn((
-                Text::new(loc.tr(def.job_name).to_uppercase()),
+                Text::new(loc.tr(&def.name).to_uppercase()),
                 theme::text_font(assets.font_exo2.clone(), 28.0),
                 TextColor(theme::TEXT_WHITE),
             ));
@@ -731,7 +738,7 @@ fn spawn_view_unit_menu(
             })
             .with_children(|row| {
                 row.spawn((
-                    ImageNode::new(assets.full_portrait(owned.job_id)),
+                    ImageNode::new(assets.full_portrait(owned.character_id)),
                     Node {
                         width: Val::Px(270.0),
                         height: Val::Px(270.0),
@@ -747,7 +754,13 @@ fn spawn_view_unit_menu(
                     ..default()
                 })
                 .with_children(|right| {
-                    spawn_unit_icon(right, &assets, owned.job_id, Name::new("ViewIcon"), false);
+                    spawn_unit_icon(
+                        right,
+                        &assets,
+                        owned.character_id,
+                        Name::new("ViewIcon"),
+                        false,
+                    );
                     spawn_unit_stats_container(right, &assets, &stats, None);
                 });
             });
@@ -768,7 +781,7 @@ fn spawn_view_unit_menu(
                 BorderColor::all(theme::DISABLED_BORDER),
             ))
             .with_children(|panel| {
-                for &skill_id in def.skills {
+                for &skill_id in &def.skills {
                     let sk = get_skill_def(skill_id);
                     let is_locked = !unlocked.contains(&skill_id);
                     let desc = sk.format_label(&loc, true, true);

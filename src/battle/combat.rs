@@ -115,8 +115,8 @@ pub fn init_battle_inner(
         .min(battle_def.player_spawn_cells.len());
 
     for i in 0..count {
-        let job_idx = save_data.active_units[i];
-        let Some(owned) = save_data.jobs.get(job_idx) else {
+        let char_idx = save_data.active_units[i];
+        let Some(owned) = save_data.characters.get(char_idx) else {
             continue;
         };
         let level = if battle_def.fixed_player_units_level > 0 {
@@ -126,7 +126,7 @@ pub fn init_battle_inner(
         };
         let cell = battle_def.player_spawn_cells[i];
         let uid = state.alloc_unit_id();
-        let mut unit = UnitData::new_player(uid, owned.job_id, level, cell);
+        let mut unit = UnitData::new_player(uid, owned.character_id, level, cell);
         let entity = spawn_unit_entity(commands, assets, loc, &unit, 0.0, false);
         unit.entity = Some(entity);
         state.grid.set_unit(cell, Some(uid));
