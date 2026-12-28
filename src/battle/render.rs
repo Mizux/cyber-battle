@@ -54,7 +54,7 @@ pub struct UnitStatusIconSprite {
 #[derive(Component)]
 pub struct DynamicOverlaySprite;
 
-/// Spawns the static battle backdrop (`city_bg.png` + plum tint + `grid.png`).
+/// Spawns the static battle backdrop (`bg_city.png` + plum tint + `board_grid.png`).
 pub fn spawn_battle_board_visuals(commands: &mut Commands, assets: &GameAssets) {
     // Base plum backdrop
     commands.spawn((
@@ -89,7 +89,7 @@ pub fn spawn_battle_board_visuals(commands: &mut Commands, assets: &GameAssets) 
         Transform::from_xyz(0.0, 0.0, 0.4),
     ));
 
-    // 6x8 Grid sprite (`grid.png`, 602x802 centered at board center)
+    // 6x8 Grid sprite (`board_grid.png`, 602x802 centered at board center)
     let grid_center = board_local_to_world(Vec2::new(
         GRID_PIXEL_WIDTH * 0.5,
         GRID_PIXEL_HEIGHT * 0.5,
@@ -562,7 +562,7 @@ pub fn sync_unit_visuals(
             match se_def.icon {
                 crate::data::status_effects::StatusEffectIcon::Texture(path) => {
                     sprite.image = match path {
-                        "ui/burn.png" => assets.burn_icon.clone(),
+                        "ui/icon_burn.png" => assets.burn_icon.clone(),
                         _ => assets.letter_z_icon.clone(),
                     };
                     sprite.texture_atlas = None;
@@ -631,7 +631,7 @@ pub fn draw_battle_overlays(
         commands.entity(e).despawn();
     }
 
-    // 1. Tutorial guide markers (`guide.png`)
+    // 1. Tutorial guide markers (`board_guide.png`)
     if battle.battle_def.is_tutorial {
         let pulse = 1.0 + (time.elapsed_secs() * 3.5).sin() * 0.04;
         for &c in tutorial_guide_cells(battle.current_wave) {
@@ -676,7 +676,7 @@ pub fn draw_battle_overlays(
         }
     }
 
-    // 3. Delayed skill highlights (`cell_highlight.png`, pulsing bounce every 1.0s)
+    // 3. Delayed skill highlights (`board_cell_highlight.png`, pulsing bounce every 1.0s)
     let cycle = time.elapsed_secs() % 1.0;
     let bounce_scale = if cycle < 0.7 {
         1.0
