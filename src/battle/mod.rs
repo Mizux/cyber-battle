@@ -1,5 +1,6 @@
 pub mod ai;
 pub mod combat;
+pub mod dissolve;
 pub mod grid;
 pub mod hud;
 pub mod input;
@@ -20,28 +21,30 @@ pub struct BattlePlugin;
 
 impl Plugin for BattlePlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
-            OnEnter(AppState::Battle),
-            (combat::init_battle, hud::spawn_battle_hud),
-        )
-        .add_systems(OnExit(AppState::Battle), cleanup_battle_resources)
-        .add_systems(
-            Update,
-            (
-                handle_battle_restart,
-                input::handle_battle_input,
-                combat::step_battle_state_machine,
-                render::sync_unit_visuals,
-                render::draw_battle_overlays,
-                vfx::update_vfx_systems,
-                vfx::emit_status_effect_particles,
-                hud::handle_battle_hud_actions,
-                hud::update_battle_hud_display,
-                hud::update_battle_reward_counters,
+        app.add_plugins(dissolve::PortraitDissolvePlugin)
+            .add_systems(
+                OnEnter(AppState::Battle),
+                (combat::init_battle, hud::spawn_battle_hud),
             )
-                .chain()
-                .run_if(in_state(AppState::Battle)),
-        );
+            .add_systems(OnExit(AppState::Battle), cleanup_battle_resources)
+            .add_systems(
+                Update,
+                (
+                    handle_battle_restart,
+                    input::handle_battle_input,
+                    combat::step_battle_state_machine,
+                    render::sync_unit_visuals,
+                    render::draw_battle_overlays,
+                    dissolve::update_portrait_dissolve_vfx,
+                    vfx::update_vfx_systems,
+                    vfx::emit_status_effect_particles,
+                    hud::handle_battle_hud_actions,
+                    hud::update_battle_hud_display,
+                    hud::update_battle_reward_counters,
+                )
+                    .chain()
+                    .run_if(in_state(AppState::Battle)),
+            );
     }
 }
 

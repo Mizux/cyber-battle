@@ -15,6 +15,9 @@ use crate::save_data::{SaveData, MIN_SQUAD_SIZE};
 use crate::state::NavigationContext;
 
 use super::ai::{decide_enemy_action, decide_move_after_skill, EnemyAiState, EnemyDecision};
+use super::dissolve::{
+    portrait_dissolve_duration, spawn_death_portrait_dissolve, PortraitDissolveSpawner,
+};
 use super::grid::{
     board_local_to_world, cell_to_board_local, cell_to_world, unit_visual_offset_world,
     BattleGrid, UnitId,
@@ -240,6 +243,7 @@ pub fn step_battle_state_machine(
     mut battle: ResMut<BattleState>,
     mut sfx_writer: MessageWriter<PlaySfxEvent>,
     mut music_writer: MessageWriter<MusicCommand>,
+    mut dissolve_spawner: PortraitDissolveSpawner,
     mut anim_q: Query<&mut UnitVisualAnim>,
 ) {
     let dt = time.delta_secs();
@@ -536,18 +540,20 @@ pub fn step_battle_state_machine(
             next,
         } => {
             if !queue.is_empty() {
+                wait_finish_timer = (wait_finish_timer - dt).max(0.0);
                 stagger_timer -= dt;
                 if stagger_timer <= 0.0 {
                     if let Some(dead_id) = queue.pop_front() {
-                        trigger_unit_death(
+                        let death_wait = trigger_unit_death(
                             dead_id,
                             &mut battle,
                             &mut commands,
                             &assets,
+                            &mut dissolve_spawner,
                             &mut anim_q,
                             &mut sfx_writer,
                         );
-                        wait_finish_timer = wait_finish_timer.max(1.2);
+                        wait_finish_timer = wait_finish_timer.max(death_wait);
                     }
                     stagger_timer = 0.5;
                 }
@@ -1405,17 +1411,20 @@ fn trigger_unit_death(
     battle: &mut BattleState,
     commands: &mut Commands,
     assets: &GameAssets,
+    dissolve_spawner: &mut PortraitDissolveSpawner,
     anim_q: &mut Query<&mut UnitVisualAnim>,
     sfx_writer: &mut MessageWriter<PlaySfxEvent>,
-) {
+) -> f32 {
     battle.grid.clear_unit_everywhere(uid);
     battle.delayed_highlights.remove(&uid);
 
     let Some(u) = battle.units.get_mut(&uid) else {
-        return;
+        return 0.0;
     };
     u.death_animation_started = true;
-    let world = cell_to_world(u.cell) + unit_visual_offset_world(u.is_2x2());
+    let is_2x2 = u.is_2x2();
+    let world = cell_to_world(u.cell) + unit_visual_offset_world(is_2x2);
+    let character_id = u.character_id;
     let is_player = u.is_player();
     let is_escaped = u.is_escaped;
     let ent = u.entity;
@@ -1426,6 +1435,7 @@ fn trigger_unit_death(
         {
             anim.disappear_timer = Some(0.0);
         }
+        1.2
     } else {
         if let Some(e) = ent
             && let Ok(mut anim) = anim_q.get_mut(e)
@@ -1433,12 +1443,22 @@ fn trigger_unit_death(
             anim.death_timer = Some(0.0);
         }
         spawn_death_burst(commands, assets, world);
+        spawn_death_portrait_dissolve(
+            commands,
+            assets,
+            dissolve_spawner,
+            character_id,
+            world,
+            is_player,
+            is_2x2,
+        );
         let sfx = if is_player {
             assets.sfx_youkai_death.clone()
         } else {
             assets.sfx_pot_break_2.clone()
         };
         sfx_writer.write(PlaySfxEvent::with_db(sfx, 3.0));
+        portrait_dissolve_duration(is_2x2)
     }
 }
 

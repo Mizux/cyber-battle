@@ -2550,3 +2550,258 @@ fn diagonal_movement_setting_and_drag_behavior() {
         "With diagonal movement enabled, unit should slip cleanly between two diagonally adjacent enemies"
     );
 }
+
+#[test]
+fn killed_characters_spawn_full_portrait_dissolve_and_escaped_units_do_not() {
+    use std::time::Duration;
+
+    use bevy::shader::Shader;
+
+    use crate::assets::GameAssets;
+    use crate::battle::combat::start_dead_check;
+    use crate::battle::dissolve::{
+        PortraitDissolveMaterial, PortraitDissolveVfx, PORTRAIT_DISSOLVE_SHADER_PATH,
+    };
+    use crate::battle::state::{BattlePhase, BattleState, PostDeadNext};
+    use crate::battle::vfx::SimpleParticle;
+    use crate::state::{AppState, NavigationContext};
+
+    // 1. Verify the dissolve WESL shader asset exists on disk and compiles through Bevy's WESL ShaderCache.
+    let shader_disk_path = Path::new("assets").join(PORTRAIT_DISSOLVE_SHADER_PATH);
+    let shader_src = std::fs::read_to_string(&shader_disk_path)
+        .unwrap_or_else(|e| panic!("Missing shader {:?}: {e}", shader_disk_path));
+    let parsed_shader = Shader::from_wesl(shader_src, PORTRAIT_DISSOLVE_SHADER_PATH);
+    assert!(
+        !parsed_shader.imports.is_empty(),
+        "Expected WESL shader to register Bevy 2D imports"
+    );
+    {
+        use bevy::shader::{ShaderCache, ShaderCacheSource, ShaderDefVal};
+
+        let mut cache: ShaderCache<String, ()> = ShaderCache::new((), |_, src, _| match src {
+            ShaderCacheSource::Wgsl(wgsl) => Ok(wgsl),
+            ShaderCacheSource::SpirV(_) => Ok(String::new()),
+        });
+        let stub_shaders = [
+            (
+                "embedded://bevy_sprite_render/mesh2d/vertex_output.wesl",
+                "struct VertexOutput { @builtin(position) position: vec4<f32>, @location(0) world_position: vec4<f32>, @location(1) world_normal: vec3<f32>, @location(2) uv: vec2<f32>, @location(5) @interpolate(flat) instance_index: u32 };",
+            ),
+            (
+                "embedded://bevy_sprite_render/mesh2d/view_bindings.wesl",
+                "struct ViewStub { color_grading: vec4<f32> }; @group(0) @binding(0) var<uniform> view: ViewStub;",
+            ),
+            (
+                "embedded://bevy_core_pipeline/tonemapping.wesl",
+                "fn tone_mapping(c: vec4<f32>, g: vec4<f32>) -> vec4<f32> { return c; }",
+            ),
+            (
+                "embedded://bevy_render/color_operations.wesl",
+                "fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> { return c; } fn linear_rgb_to_oklab(c: vec3<f32>) -> vec3<f32> { return c; }",
+            ),
+        ];
+        let mut shader_assets = Assets::<Shader>::default();
+        for (path, src) in stub_shaders {
+            let shader = Shader::from_wesl(src, path);
+            let id = shader_assets.add(shader.clone()).id();
+            cache.set_shader(id, shader);
+        }
+        let main_id = shader_assets.add(parsed_shader.clone()).id();
+        cache.set_shader(main_id, parsed_shader);
+
+        for defs in [
+            vec![ShaderDefVal::UInt("MATERIAL_BIND_GROUP".into(), 2)],
+            vec![
+                ShaderDefVal::UInt("MATERIAL_BIND_GROUP".into(), 2),
+                "TONEMAP_IN_SHADER".into(),
+                "SRGB_OUTPUT".into(),
+            ],
+            vec![
+                ShaderDefVal::UInt("MATERIAL_BIND_GROUP".into(), 2),
+                "OKLAB_OUTPUT".into(),
+            ],
+        ] {
+            let compiled = cache
+                .get(0, main_id, &defs)
+                .unwrap_or_else(|e| panic!("WESL compilation failed for {defs:?}: {e:?}"));
+            assert!(
+                compiled.contains("fn fragment"),
+                "Compiled WGSL should include fragment entrypoint"
+            );
+        }
+    }
+
+    // 2. Boot headless battle app with fixed 50ms ticks.
+    let mut app = build_headless_test_app(
+        SaveData::default(),
+        None,
+        Some(Duration::from_millis(50)),
+    );
+    app.world_mut()
+        .resource_mut::<NavigationContext>()
+        .selected_chapter = ChapterId::GreavesOfClay;
+    app.world_mut()
+        .resource_mut::<NextState<AppState>>()
+        .set(AppState::Battle);
+    for _ in 0..3 {
+        app.update();
+    }
+
+    // Wait briefly so full portrait images load from disk (tests aspect-ratio sync & silhouette sampling).
+    for _ in 0..50 {
+        app.update();
+        let all_loaded = {
+            let assets = app.world().resource::<GameAssets>();
+            let images = app.world().resource::<Assets<Image>>();
+            assets
+                .full_portraits
+                .values()
+                .all(|h| images.get(h).is_some())
+        };
+        if all_loaded {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+
+    // 3. Kill one enemy AND one player character simultaneously, and mark another enemy as escaped.
+    let (killed_enemy, killed_enemy_char, killed_player, killed_player_char, escaped_enemy) = {
+        let mut battle = app.world_mut().resource_mut::<BattleState>();
+        let e0 = battle.current_wave_enemy_ids[0];
+        let e1 = battle.current_wave_enemy_ids[1];
+        let p0 = battle.player_unit_ids[0];
+
+        let e0_char = battle.units[&e0].character_id;
+        let p0_char = battle.units[&p0].character_id;
+
+        // Kill p0 and e0; mark e1 as escaped (must NOT show death portrait dissolve).
+        battle.units.get_mut(&p0).unwrap().current_stats.health = 0;
+        battle.units.get_mut(&e0).unwrap().current_stats.health = 0;
+        let e1_mut = battle.units.get_mut(&e1).unwrap();
+        e1_mut.current_stats.health = 0;
+        e1_mut.is_escaped = true;
+
+        start_dead_check(
+            &mut battle,
+            PostDeadNext::StartPlayerTurn { same_cell: false },
+        );
+        (e0, e0_char, p0, p0_char, e1)
+    };
+
+    // Frame 1: first queued dead unit (killed_player) triggers immediately!
+    app.update();
+    {
+        let mut q = app.world_mut().query::<&PortraitDissolveVfx>();
+        let active: Vec<_> = q.iter(app.world()).collect();
+        assert_eq!(
+            active.len(),
+            1,
+            "First killed unit should immediately spawn a full-portrait dissolve"
+        );
+        assert_eq!(active[0].character_id, killed_player_char);
+        assert!(active[0].is_player);
+        let expected_handle = app
+            .world()
+            .resource::<GameAssets>()
+            .full_portrait(killed_player_char);
+        assert_eq!(active[0].portrait_image.id(), expected_handle.id());
+        let mat = app
+            .world()
+            .resource::<Assets<PortraitDissolveMaterial>>()
+            .get(&active[0].material)
+            .expect("PortraitDissolveMaterial asset should exist");
+        assert_eq!(mat.portrait_texture.id(), expected_handle.id());
+    }
+
+    // Advance 0.55s (11 ticks @ 50ms): second dead unit (killed_enemy) triggers while first is dissolving!
+    for _ in 0..11 {
+        app.update();
+    }
+    {
+        let mut q = app.world_mut().query::<&PortraitDissolveVfx>();
+        let active: Vec<_> = q.iter(app.world()).collect();
+        assert_eq!(
+            active.len(),
+            2,
+            "Second killed unit should spawn while first portrait is still dissolving"
+        );
+        let enemy_vfx = active
+            .iter()
+            .find(|v| v.character_id == killed_enemy_char && !v.is_player)
+            .expect("Enemy full-portrait dissolve should be active");
+        let player_vfx = active
+            .iter()
+            .find(|v| v.character_id == killed_player_char && v.is_player)
+            .expect("Player full-portrait dissolve should still be active");
+
+        // Newer portrait layers cleanly in front of older portrait.
+        assert!(enemy_vfx.base_z > player_vfx.base_z);
+
+        // First portrait must have progressed well into dissolve (> 0.1) and emitted ash particles.
+        let player_mat = app
+            .world()
+            .resource::<Assets<PortraitDissolveMaterial>>()
+            .get(&player_vfx.material)
+            .unwrap();
+        assert!(
+            player_mat.uniform.params.x > 0.1,
+            "Expected dissolve progress to advance, got {}",
+            player_mat.uniform.params.x
+        );
+
+        let particle_count = app
+            .world_mut()
+            .query::<&SimpleParticle>()
+            .iter(app.world())
+            .count();
+        assert!(
+            particle_count > 0,
+            "Expected rising ash/ember particles during portrait dissolve"
+        );
+    }
+
+    // Advance 0.55s more: escaped_enemy triggers now — must NOT spawn a 3rd portrait dissolve!
+    for _ in 0..11 {
+        app.update();
+    }
+    {
+        let escaped_started = app.world().resource::<BattleState>().units[&escaped_enemy]
+            .death_animation_started;
+        assert!(
+            escaped_started,
+            "Escaped enemy should have been processed in DeadCheck"
+        );
+        let mut q = app.world_mut().query::<&PortraitDissolveVfx>();
+        let active_chars: Vec<CharacterId> = q.iter(app.world()).map(|v| v.character_id).collect();
+        // Only killed_player (if not yet finished) and killed_enemy should ever appear; never a 3rd portrait.
+        assert!(
+            active_chars.len() <= 2,
+            "Escaped unit must not spawn a death portrait dissolve: {active_chars:?}"
+        );
+    }
+
+    // Advance enough ticks for all dissolves and DeadCheck wait timers to finish cleanly.
+    for _ in 0..40 {
+        app.update();
+    }
+    {
+        let remaining = app
+            .world_mut()
+            .query::<&PortraitDissolveVfx>()
+            .iter(app.world())
+            .count();
+        assert_eq!(
+            remaining, 0,
+            "All portrait dissolve VFX entities should despawn once finished"
+        );
+        let battle = app.world().resource::<BattleState>();
+        assert!(battle.units[&killed_player].removed_from_play);
+        assert!(battle.units[&killed_enemy].removed_from_play);
+        assert!(battle.units[&escaped_enemy].removed_from_play);
+        assert!(
+            !matches!(battle.phase, BattlePhase::DeadCheck { .. }),
+            "Battle should advance cleanly past DeadCheck after dissolves finish, got {:?}",
+            battle.phase
+        );
+    }
+}
