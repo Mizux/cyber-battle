@@ -897,10 +897,16 @@ fn tutorial_swap_prompt_and_all_ui_keys_are_localized() {
         "POST_BATTLE",
         "CHOOSE_A_PAIR",
         "DRAG_MODE",
+        "SETTINGS_TAB_GAMEPLAY",
+        "SETTINGS_TAB_SOUND",
+        "SETTINGS_TAB_GRAPHIC",
         "MUSIC_VOLUME",
         "SOUND_EFFECTS",
         "LANGUAGE",
         "DIAGONAL_MOVEMENT",
+        "DISSOLVE_ANIMATION",
+        "UNIT_DISSOLVE_DURATION",
+        "BOSS_DISSOLVE_DURATION",
         "ENABLED",
         "DISABLED",
         "RESET_DATA",
@@ -2182,6 +2188,9 @@ fn settings_reset_data_confirmation_popup_cancel_and_confirm() {
     modified_save.music_volume = 0.25;
     modified_save.sound_effects_volume = 0.4;
     modified_save.locale = Locale::Es;
+    modified_save.dissolve_animation_enabled = false;
+    modified_save.unit_dissolve_duration = 4.25;
+    modified_save.boss_dissolve_duration = 5.0;
     modified_save.active_units = vec![0, 1];
     modified_save.mark_chapter_cleared(ChapterId::GreavesOfClay);
 
@@ -2272,6 +2281,9 @@ fn settings_reset_data_confirmation_popup_cancel_and_confirm() {
     assert!((save.sound_effects_volume - 1.0).abs() < 1e-5);
     assert_eq!(save.locale, Locale::En);
     assert!(save.allow_diagonal_movement);
+    assert!(save.dissolve_animation_enabled);
+    assert!((save.unit_dissolve_duration - 1.5).abs() < 1e-5);
+    assert!((save.boss_dissolve_duration - 2.0).abs() < 1e-5);
     assert_eq!(save.active_units, vec![0, 1, 2, 3, 4, 5]);
     assert!(!save.is_chapter_cleared(ChapterId::GreavesOfClay));
     assert_eq!(app.world().resource::<Localization>().locale, Locale::En);
@@ -2781,7 +2793,7 @@ fn killed_characters_spawn_full_portrait_dissolve_and_escaped_units_do_not() {
     }
 
     // Advance enough ticks for all dissolves and DeadCheck wait timers to finish cleanly.
-    for _ in 0..40 {
+    for _ in 0..55 {
         app.update();
     }
     {
@@ -2804,4 +2816,280 @@ fn killed_characters_spawn_full_portrait_dissolve_and_escaped_units_do_not() {
             battle.phase
         );
     }
+}
+
+#[test]
+fn settings_three_tabs_and_dissolve_duration_with_pop_in_hold() {
+    use std::time::Duration;
+
+    use crate::battle::combat::start_dead_check;
+    use crate::battle::dissolve::{
+        pop_in_hold_seconds, PortraitDissolveMaterial, PortraitDissolveVfx,
+        DEFAULT_BOSS_DISSOLVE_DURATION, DEFAULT_UNIT_DISSOLVE_DURATION, MAX_DISSOLVE_DURATION,
+        MIN_DISSOLVE_DURATION,
+    };
+    use crate::battle::state::{BattlePhase, BattleState, PostDeadNext};
+    use crate::state::{AppState, NavigationContext};
+    use crate::ui::common::UiButtonActivated;
+    use crate::ui::main_menu::{SettingsButton, SettingsMenuState, SettingsTab, SettingsTabPanel};
+
+    let mut app = build_headless_test_app(
+        SaveData::default(),
+        None,
+        Some(Duration::from_millis(50)),
+    );
+    app.world_mut()
+        .resource_mut::<NextState<AppState>>()
+        .set(AppState::Settings);
+    for _ in 0..3 {
+        app.update();
+    }
+
+    let find_btn = |app: &mut App, pred: fn(&SettingsButton) -> bool| -> Entity {
+        app.world_mut()
+            .query::<(Entity, &SettingsButton)>()
+            .iter(app.world())
+            .find_map(|(e, b)| pred(b).then_some(e))
+            .expect("Expected matching SettingsButton")
+    };
+
+    let is_descendant_of_tab = |app: &mut App, mut entity: Entity, tab: SettingsTab| -> bool {
+        while let Some(parent) = app.world().entity(entity).get::<ChildOf>() {
+            entity = parent.parent();
+            if app
+                .world()
+                .entity(entity)
+                .get::<SettingsTabPanel>()
+                .is_some_and(|p| p.0 == tab)
+            {
+                return true;
+            }
+        }
+        false
+    };
+
+    let visible_tabs = |app: &mut App| -> Vec<SettingsTab> {
+        app.world_mut()
+            .query::<(&SettingsTabPanel, &Node)>()
+            .iter(app.world())
+            .filter_map(|(p, n)| (n.display == Display::Flex).then_some(p.0))
+            .collect()
+    };
+
+    // 1. Default tab is Gameplay, and each control lives in its expected tab panel.
+    assert_eq!(
+        app.world().resource::<SettingsMenuState>().active_tab,
+        SettingsTab::Gameplay
+    );
+    assert_eq!(visible_tabs(&mut app), vec![SettingsTab::Gameplay]);
+
+    for pred in [
+        (|b: &SettingsButton| matches!(b, SettingsButton::ToggleLanguage)) as fn(&SettingsButton) -> bool,
+        |b| matches!(b, SettingsButton::ToggleDiagonalMovement),
+        |b| matches!(b, SettingsButton::ToggleDissolveAnimation),
+        |b| matches!(b, SettingsButton::ResetData),
+    ] {
+        let btn = find_btn(&mut app, pred);
+        assert!(is_descendant_of_tab(&mut app, btn, SettingsTab::Gameplay));
+    }
+    for pred in [
+        (|b: &SettingsButton| matches!(b, SettingsButton::MusicDown)) as fn(&SettingsButton) -> bool,
+        |b| matches!(b, SettingsButton::MusicUp),
+        |b| matches!(b, SettingsButton::SfxDown),
+        |b| matches!(b, SettingsButton::SfxUp),
+    ] {
+        let btn = find_btn(&mut app, pred);
+        assert!(is_descendant_of_tab(&mut app, btn, SettingsTab::Sound));
+    }
+    for pred in [
+        (|b: &SettingsButton| matches!(b, SettingsButton::UnitDissolveDown)) as fn(&SettingsButton) -> bool,
+        |b| matches!(b, SettingsButton::UnitDissolveUp),
+        |b| matches!(b, SettingsButton::BossDissolveDown),
+        |b| matches!(b, SettingsButton::BossDissolveUp),
+    ] {
+        let btn = find_btn(&mut app, pred);
+        assert!(is_descendant_of_tab(&mut app, btn, SettingsTab::Graphic));
+    }
+
+    // 2. Switch to Sound tab, then Graphic tab; verify active panel visibility updates cleanly.
+    let sound_tab_btn = find_btn(&mut app, |b| {
+        matches!(b, SettingsButton::SelectTab(SettingsTab::Sound))
+    });
+    app.world_mut()
+        .write_message(UiButtonActivated(sound_tab_btn));
+    app.update();
+    assert_eq!(visible_tabs(&mut app), vec![SettingsTab::Sound]);
+
+    let graphic_tab_btn = find_btn(&mut app, |b| {
+        matches!(b, SettingsButton::SelectTab(SettingsTab::Graphic))
+    });
+    app.world_mut()
+        .write_message(UiButtonActivated(graphic_tab_btn));
+    app.update();
+    assert_eq!(visible_tabs(&mut app), vec![SettingsTab::Graphic]);
+
+    // 3. Test 0.25s stepping and [1.0, 5.0] clamping for unit & boss dissolve duration.
+    assert!(
+        (app.world().resource::<SaveData>().unit_dissolve_duration - DEFAULT_UNIT_DISSOLVE_DURATION)
+            .abs()
+            < 1e-5
+    );
+    assert!(
+        (app.world().resource::<SaveData>().boss_dissolve_duration - DEFAULT_BOSS_DISSOLVE_DURATION)
+            .abs()
+            < 1e-5
+    );
+
+    let unit_down = find_btn(&mut app, |b| matches!(b, SettingsButton::UnitDissolveDown));
+    let unit_up = find_btn(&mut app, |b| matches!(b, SettingsButton::UnitDissolveUp));
+    let boss_up = find_btn(&mut app, |b| matches!(b, SettingsButton::BossDissolveUp));
+
+    // Clamp at MIN (1.0s)
+    for _ in 0..6 {
+        app.world_mut().write_message(UiButtonActivated(unit_down));
+        app.update();
+    }
+    assert!(
+        (app.world().resource::<SaveData>().unit_dissolve_duration - MIN_DISSOLVE_DURATION).abs()
+            < 1e-5
+    );
+
+    // Step unit up to 4.0s (12 steps of 0.25s from 1.0s)
+    for _ in 0..12 {
+        app.world_mut().write_message(UiButtonActivated(unit_up));
+        app.update();
+    }
+    assert!((app.world().resource::<SaveData>().unit_dissolve_duration - 4.0).abs() < 1e-5);
+
+    // Clamp boss at MAX (5.0s)
+    for _ in 0..20 {
+        app.world_mut().write_message(UiButtonActivated(boss_up));
+        app.update();
+    }
+    assert!(
+        (app.world().resource::<SaveData>().boss_dissolve_duration - MAX_DISSOLVE_DURATION).abs()
+            < 1e-5
+    );
+
+    // 4. Enter Battle with unit_dissolve_duration = 4.0s -> verify pop_in_hold == 4.0 / 8.0 == 0.5s!
+    assert!((pop_in_hold_seconds(4.0) - 0.5).abs() < 1e-5);
+    app.world_mut()
+        .resource_mut::<NavigationContext>()
+        .selected_chapter = ChapterId::GreavesOfClay;
+    app.world_mut()
+        .resource_mut::<NextState<AppState>>()
+        .set(AppState::Battle);
+    for _ in 0..3 {
+        app.update();
+    }
+
+    {
+        let mut battle = app.world_mut().resource_mut::<BattleState>();
+        assert!(battle.dissolve_animation_enabled);
+        assert!((battle.unit_dissolve_duration - 4.0).abs() < 1e-5);
+        assert!((battle.boss_dissolve_duration - 5.0).abs() < 1e-5);
+
+        let e0 = battle.current_wave_enemy_ids[0];
+        battle.units.get_mut(&e0).unwrap().current_stats.health = 0;
+        start_dead_check(
+            &mut battle,
+            PostDeadNext::StartPlayerTurn { same_cell: false },
+        );
+    }
+
+    // Frame 1 spawns the dissolve with duration = 4.0s
+    app.update();
+    // Advance 9 ticks = 0.45s (still inside the 0.50s = 4.0/8 pop-in hold -> dissolve_progress == 0.0!)
+    for _ in 0..9 {
+        app.update();
+    }
+    {
+        let mut q = app.world_mut().query::<&PortraitDissolveVfx>();
+        let vfx = q.single(app.world()).expect("Unit dissolve should be active");
+        assert!((vfx.duration - 4.0).abs() < 1e-5);
+        let mat = app
+            .world()
+            .resource::<Assets<PortraitDissolveMaterial>>()
+            .get(&vfx.material)
+            .unwrap();
+        assert!(
+            mat.uniform.params.x <= 1e-5,
+            "Dissolve progress should still be 0.0 during 1/8 pop-in hold (t={:.2}s < 0.50s), got {}",
+            vfx.elapsed,
+            mat.uniform.params.x
+        );
+    }
+
+    // Advance 4 more ticks -> t = 0.65s (> 0.50s pop-in hold) -> dissolve must now be progressing!
+    for _ in 0..4 {
+        app.update();
+    }
+    {
+        let mut q = app.world_mut().query::<&PortraitDissolveVfx>();
+        let vfx = q.single(app.world()).expect("Unit dissolve should still be active");
+        let mat = app
+            .world()
+            .resource::<Assets<PortraitDissolveMaterial>>()
+            .get(&vfx.material)
+            .unwrap();
+        assert!(
+            mat.uniform.params.x > 0.01,
+            "Dissolve progress should advance after 1/8 pop-in hold (t={:.2}s > 0.50s), got {}",
+            vfx.elapsed,
+            mat.uniform.params.x
+        );
+    }
+
+    // 5. Disable Dissolve Animation in Settings -> verify killed units skip full-portrait dissolve
+    //    while still removing the unit cleanly after the normal tile death fade.
+    app.world_mut()
+        .resource_mut::<NextState<AppState>>()
+        .set(AppState::Settings);
+    for _ in 0..3 {
+        app.update();
+    }
+    let toggle_dissolve = find_btn(&mut app, |b| {
+        matches!(b, SettingsButton::ToggleDissolveAnimation)
+    });
+    app.world_mut()
+        .write_message(UiButtonActivated(toggle_dissolve));
+    app.update();
+    assert!(!app.world().resource::<SaveData>().dissolve_animation_enabled);
+
+    app.world_mut()
+        .resource_mut::<NextState<AppState>>()
+        .set(AppState::Battle);
+    for _ in 0..3 {
+        app.update();
+    }
+    let killed_id = {
+        let mut battle = app.world_mut().resource_mut::<BattleState>();
+        assert!(!battle.dissolve_animation_enabled);
+        let e0 = battle.current_wave_enemy_ids[0];
+        battle.units.get_mut(&e0).unwrap().current_stats.health = 0;
+        start_dead_check(
+            &mut battle,
+            PostDeadNext::StartPlayerTurn { same_cell: false },
+        );
+        e0
+    };
+
+    for _ in 0..5 {
+        app.update();
+        let count = app
+            .world_mut()
+            .query::<&PortraitDissolveVfx>()
+            .iter(app.world())
+            .count();
+        assert_eq!(
+            count, 0,
+            "Disabled dissolve setting must not spawn full-portrait dissolve VFX"
+        );
+    }
+    for _ in 0..30 {
+        app.update();
+    }
+    let battle = app.world().resource::<BattleState>();
+    assert!(battle.units[&killed_id].removed_from_play);
+    assert!(!matches!(battle.phase, BattlePhase::DeadCheck { .. }));
 }

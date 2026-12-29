@@ -205,6 +205,9 @@ pub struct BattleState {
     pub phase: BattlePhase,
     pub drag_mode: DragMode,
     pub allow_diagonal_movement: bool,
+    pub dissolve_animation_enabled: bool,
+    pub unit_dissolve_duration: f32,
+    pub boss_dissolve_duration: f32,
 
     pub player_turn_count: u32,
     pub total_drag_time_seconds: f32,

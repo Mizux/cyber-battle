@@ -16,7 +16,7 @@ use crate::state::NavigationContext;
 
 use super::ai::{decide_enemy_action, decide_move_after_skill, EnemyAiState, EnemyDecision};
 use super::dissolve::{
-    portrait_dissolve_duration, spawn_death_portrait_dissolve, PortraitDissolveSpawner,
+    clamp_dissolve_duration, spawn_death_portrait_dissolve, PortraitDissolveSpawner,
 };
 use super::grid::{
     board_local_to_world, cell_to_board_local, cell_to_world, unit_visual_offset_world,
@@ -79,6 +79,9 @@ pub fn init_battle_inner(
         phase: BattlePhase::PlayerIdle,
         drag_mode: save_data.drag_mode,
         allow_diagonal_movement: save_data.allow_diagonal_movement,
+        dissolve_animation_enabled: save_data.dissolve_animation_enabled,
+        unit_dissolve_duration: clamp_dissolve_duration(save_data.unit_dissolve_duration),
+        boss_dissolve_duration: clamp_dissolve_duration(save_data.boss_dissolve_duration),
         player_turn_count: 0,
         total_drag_time_seconds: 0.0,
         money_earned: 0,
@@ -1418,6 +1421,10 @@ fn trigger_unit_death(
     battle.grid.clear_unit_everywhere(uid);
     battle.delayed_highlights.remove(&uid);
 
+    let dissolve_enabled = battle.dissolve_animation_enabled;
+    let unit_dissolve_dur = battle.unit_dissolve_duration;
+    let boss_dissolve_dur = battle.boss_dissolve_duration;
+
     let Some(u) = battle.units.get_mut(&uid) else {
         return 0.0;
     };
@@ -1443,22 +1450,33 @@ fn trigger_unit_death(
             anim.death_timer = Some(0.0);
         }
         spawn_death_burst(commands, assets, world);
-        spawn_death_portrait_dissolve(
-            commands,
-            assets,
-            dissolve_spawner,
-            character_id,
-            world,
-            is_player,
-            is_2x2,
-        );
         let sfx = if is_player {
             assets.sfx_youkai_death.clone()
         } else {
             assets.sfx_pot_break_2.clone()
         };
         sfx_writer.write(PlaySfxEvent::with_db(sfx, 3.0));
-        portrait_dissolve_duration(is_2x2)
+
+        if dissolve_enabled {
+            let duration = clamp_dissolve_duration(if is_2x2 {
+                boss_dissolve_dur
+            } else {
+                unit_dissolve_dur
+            });
+            spawn_death_portrait_dissolve(
+                commands,
+                assets,
+                dissolve_spawner,
+                character_id,
+                world,
+                is_player,
+                is_2x2,
+                duration,
+            );
+            duration
+        } else {
+            1.2
+        }
     }
 }
 

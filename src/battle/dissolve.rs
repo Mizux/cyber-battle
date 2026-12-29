@@ -15,25 +15,42 @@ use super::vfx::SimpleParticle;
 
 pub const PORTRAIT_DISSOLVE_SHADER_PATH: &str = "shaders/portrait_dissolve.wesl";
 
-/// Total lifetime (seconds) of the Terra Battle-style full-portrait death dissolve for standard units.
-pub const PORTRAIT_DISSOLVE_DURATION: f32 = 1.35;
+/// Minimum configurable portrait dissolve duration (seconds).
+pub const MIN_DISSOLVE_DURATION: f32 = 1.0;
 
-/// Slightly grander dissolve lifetime for 2x2 boss units.
-pub const BOSS_PORTRAIT_DISSOLVE_DURATION: f32 = 1.60;
+/// Maximum configurable portrait dissolve duration (seconds).
+pub const MAX_DISSOLVE_DURATION: f32 = 5.0;
 
-/// Duration of the initial lethal impact pop-in before the portrait begins disintegrating.
-const POP_IN_HOLD_SECONDS: f32 = 0.16;
+/// Step increment for portrait dissolve duration controls (seconds).
+pub const DISSOLVE_DURATION_STEP: f32 = 0.25;
+
+/// Default full-portrait death dissolve lifetime (seconds) for standard 1x1 units.
+pub const DEFAULT_UNIT_DISSOLVE_DURATION: f32 = 1.5;
+
+/// Default full-portrait death dissolve lifetime (seconds) for 2x2 boss units.
+pub const DEFAULT_BOSS_DISSOLVE_DURATION: f32 = 2.0;
 
 /// Base Z layer for full-portrait death dissolves (above board VFX & damage numbers, below UI HUD).
 const PORTRAIT_DISSOLVE_BASE_Z: f32 = 30.0;
 
-/// Returns the full-portrait dissolve duration for a killed unit.
-pub fn portrait_dissolve_duration(is_2x2: bool) -> f32 {
-    if is_2x2 {
-        BOSS_PORTRAIT_DISSOLVE_DURATION
-    } else {
-        PORTRAIT_DISSOLVE_DURATION
+/// Clamps a dissolve duration into `[MIN_DISSOLVE_DURATION, MAX_DISSOLVE_DURATION]`.
+pub fn clamp_dissolve_duration(seconds: f32) -> f32 {
+    if !seconds.is_finite() {
+        return DEFAULT_UNIT_DISSOLVE_DURATION;
     }
+    seconds.clamp(MIN_DISSOLVE_DURATION, MAX_DISSOLVE_DURATION)
+}
+
+/// Steps a dissolve duration by `delta_steps * 0.25s`, snapped cleanly to the step grid.
+pub fn step_dissolve_duration(current: f32, delta_steps: i32) -> f32 {
+    let stepped = current + delta_steps as f32 * DISSOLVE_DURATION_STEP;
+    let snapped = (stepped / DISSOLVE_DURATION_STEP).round() * DISSOLVE_DURATION_STEP;
+    snapped.clamp(MIN_DISSOLVE_DURATION, MAX_DISSOLVE_DURATION)
+}
+
+/// Computes the initial pop-in hold duration as 1/8 of the active dissolve duration.
+pub fn pop_in_hold_seconds(duration: f32) -> f32 {
+    duration / 8.0
 }
 
 /// GPU uniform buffer for `assets/shaders/portrait_dissolve.wesl` (five `vec4<f32>` = 80 bytes,
@@ -196,6 +213,7 @@ pub fn spawn_death_portrait_dissolve(
     unit_world_pos: Vec2,
     is_player: bool,
     is_2x2: bool,
+    duration: f32,
 ) -> Entity {
     let mut rng = rand::rng();
     let portrait_image = assets.full_portrait(character_id);
@@ -268,7 +286,7 @@ pub fn spawn_death_portrait_dissolve(
         ))
         .id();
 
-    let duration = portrait_dissolve_duration(is_2x2);
+    let duration = clamp_dissolve_duration(duration);
     let shake_sign = if rng.random::<bool>() { 1.0 } else { -1.0 };
 
     let root = commands
@@ -358,6 +376,7 @@ fn spawn_dissolve_ash_particle(
     world_pos: Vec2,
     z: f32,
     is_player: bool,
+    lifetime_scale: f32,
     rng: &mut impl Rng,
 ) {
     let use_star = rng.random_bool(0.55);
@@ -401,7 +420,7 @@ fn spawn_dissolve_ash_particle(
             gravity: Vec2::new(rng.random_range(-18.0..18.0), 110.0),
             damping: 65.0,
             elapsed: 0.0,
-            lifetime: rng.random_range(0.45..0.85),
+            lifetime: rng.random_range(0.45..0.85) * lifetime_scale,
             start_color,
             end_color,
             start_scale: peak_scale * 0.4,
@@ -467,46 +486,48 @@ pub fn update_portrait_dissolve_vfx(
         }
 
         let t = vfx.elapsed;
-        let dissolve_span = (vfx.duration - POP_IN_HOLD_SECONDS - 0.04).max(0.1);
-        let dissolve_raw = ((t - POP_IN_HOLD_SECONDS) / dissolve_span).clamp(0.0, 1.0);
-        // Gentle acceleration curve: character stays clearly legible for a beat, then sweeps away cleanly.
+        let pop_in_hold = pop_in_hold_seconds(vfx.duration);
+        let dissolve_tail = (vfx.duration * 0.03).clamp(0.03, 0.12);
+        let dissolve_span = (vfx.duration - pop_in_hold - dissolve_tail).max(0.1);
+        let dissolve_raw = ((t - pop_in_hold) / dissolve_span).clamp(0.0, 1.0);
+        // Gentle acceleration curve: character stays clearly legible for the pop-in hold, then sweeps away cleanly.
         let dissolve_progress = dissolve_raw.powf(1.15);
 
-        // Quick crisp fade-in over first 0.08s.
-        let master_alpha = (t / 0.08).clamp(0.0, 1.0);
+        // Scale pop-in fade, fatal impact flash, scale bounce, and hit-shake proportionally with `pop_in_hold`.
+        let fade_in_dur = (pop_in_hold * 0.5).max(0.02);
+        let master_alpha = (t / fade_in_dur).clamp(0.0, 1.0);
 
-        // Bright fatal-hit impact flash that decays swiftly before dissolve dominates.
-        let flash = if t < 0.24 {
-            let p = (t / 0.24).clamp(0.0, 1.0);
+        let flash_dur = (pop_in_hold * 1.5).max(0.05);
+        let flash = if t < flash_dur {
+            let p = (t / flash_dur).clamp(0.0, 1.0);
             (1.0 - p) * (1.0 - p)
         } else {
             0.0
         };
 
-        // Punchy pop-in overshoot (0.86 -> 1.03 -> 1.00), then subtle weightless expansion as it vaporizes.
-        let anim_scale = if t < 0.12 {
-            let p = t / 0.12;
+        let pop_peak_dur = (pop_in_hold * 0.75).max(0.03);
+        let pop_settle_dur = (pop_in_hold * 1.35).max(pop_peak_dur + 0.02);
+        let anim_scale = if t < pop_peak_dur {
+            let p = t / pop_peak_dur;
             let ease_out = 1.0 - (1.0 - p).powi(3);
             0.86 + 0.17 * ease_out
-        } else if t < 0.22 {
-            let p = (t - 0.12) / 0.10;
+        } else if t < pop_settle_dur {
+            let p = (t - pop_peak_dur) / (pop_settle_dur - pop_peak_dur);
             1.03 - 0.03 * p
         } else {
             1.0 + dissolve_progress * 0.045
         };
 
-        // Damped horizontal recoil hit-shake during the fatal impact beat + gentle upward float while dissolving.
-        let shake_x = if t < 0.32 {
-            let decay = (-t * 13.0).exp();
-            (t * 62.0).sin() * 14.0 * decay * vfx.shake_sign
+        let shake_dur = (pop_in_hold * 2.0).max(0.08);
+        let (shake_x, shake_rot) = if t < shake_dur {
+            let u = t / shake_dur;
+            let decay = (-u * 4.2).exp();
+            (
+                (u * 19.5).sin() * 14.0 * decay * vfx.shake_sign,
+                (u * 17.0).sin() * 0.038 * decay * vfx.shake_sign,
+            )
         } else {
-            0.0
-        };
-        let shake_rot = if t < 0.32 {
-            let decay = (-t * 13.0).exp();
-            (t * 54.0).sin() * 0.038 * decay * vfx.shake_sign
-        } else {
-            0.0
+            (0.0, 0.0)
         };
         let float_y = dissolve_progress * 22.0;
 
@@ -533,6 +554,9 @@ pub fn update_portrait_dissolve_vfx(
             let img_ref = images.get(&vfx.portrait_image);
             let particle_z = vfx.base_z + 0.25;
             let origin = root_tf.translation.truncate();
+            let lifetime_scale = (vfx.duration / DEFAULT_UNIT_DISSOLVE_DURATION)
+                .sqrt()
+                .clamp(0.85, 1.45);
 
             if !vfx.dissolve_burst_emitted {
                 vfx.dissolve_burst_emitted = true;
@@ -548,6 +572,7 @@ pub fn update_portrait_dissolve_vfx(
                         origin + offset,
                         particle_z,
                         vfx.is_player,
+                        lifetime_scale,
                         &mut rng,
                     );
                 }
@@ -568,6 +593,7 @@ pub fn update_portrait_dissolve_vfx(
                     origin + offset,
                     particle_z,
                     vfx.is_player,
+                    lifetime_scale,
                     &mut rng,
                 );
             }

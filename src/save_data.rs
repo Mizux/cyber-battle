@@ -24,6 +24,18 @@ fn default_allow_diagonal_movement() -> bool {
     true
 }
 
+fn default_dissolve_animation_enabled() -> bool {
+    true
+}
+
+fn default_unit_dissolve_duration() -> f32 {
+    crate::battle::dissolve::DEFAULT_UNIT_DISSOLVE_DURATION
+}
+
+fn default_boss_dissolve_duration() -> f32 {
+    crate::battle::dissolve::DEFAULT_BOSS_DISSOLVE_DURATION
+}
+
 #[derive(Resource, Debug, Clone, Serialize, Deserialize)]
 pub struct SaveData {
     pub version: u32,
@@ -36,6 +48,12 @@ pub struct SaveData {
     pub drag_mode: DragMode,
     #[serde(default = "default_allow_diagonal_movement")]
     pub allow_diagonal_movement: bool,
+    #[serde(default = "default_dissolve_animation_enabled")]
+    pub dissolve_animation_enabled: bool,
+    #[serde(default = "default_unit_dissolve_duration")]
+    pub unit_dissolve_duration: f32,
+    #[serde(default = "default_boss_dissolve_duration")]
+    pub boss_dissolve_duration: f32,
     pub supports: HashMap<SupportPair, u32>,
     pub unlocked_chapters: Vec<ChapterSaveData>,
     pub current_chapter: ChapterId,
@@ -63,6 +81,9 @@ impl Default for SaveData {
             locale: Locale::En,
             drag_mode: DragMode::Click,
             allow_diagonal_movement: true,
+            dissolve_animation_enabled: true,
+            unit_dissolve_duration: crate::battle::dissolve::DEFAULT_UNIT_DISSOLVE_DURATION,
+            boss_dissolve_duration: crate::battle::dissolve::DEFAULT_BOSS_DISSOLVE_DURATION,
             supports: HashMap::new(),
             unlocked_chapters: ChapterId::ALL
                 .into_iter()
@@ -133,6 +154,10 @@ impl SaveData {
             for chapter_id in ChapterId::ALL {
                 data.unlock_chapter(chapter_id);
             }
+            data.unit_dissolve_duration =
+                crate::battle::dissolve::clamp_dissolve_duration(data.unit_dissolve_duration);
+            data.boss_dissolve_duration =
+                crate::battle::dissolve::clamp_dissolve_duration(data.boss_dissolve_duration);
             return data;
         }
         Self::default()
