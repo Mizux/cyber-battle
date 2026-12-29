@@ -24,6 +24,19 @@ pub struct DragBarFill;
 #[derive(Component)]
 pub struct TurnCountHudText;
 
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BattleRewardCounter {
+    Money,
+    Exp,
+    Chest,
+}
+
+#[derive(Component)]
+pub struct BattleRewardsHudRow;
+
+#[derive(Component)]
+pub struct WeaponTriangleHudRow;
+
 #[derive(Component)]
 pub enum BattleHudButton {
     ToggleDragMode,
@@ -92,7 +105,7 @@ pub fn spawn_battle_hud_inner(
 ) {
     commands.insert_resource(HudInspectTracker::default());
 
-    // 1. Top HUD Bar (`720 x 120`, 20px margins, matching `board/battle.tscn`)
+    // 1. Top HUD Bar (`720 x 120`, matching `board/battle.tscn`)
     commands
         .spawn((
             DespawnOnExit(AppState::Battle),
@@ -102,7 +115,12 @@ pub fn spawn_battle_hud_inner(
                 top: Val::Px(0.0),
                 width: Val::Percent(100.0),
                 height: Val::Px(120.0),
-                padding: UiRect::all(Val::Px(20.0)),
+                padding: UiRect {
+                    left: Val::Px(20.0),
+                    right: Val::Px(20.0),
+                    top: Val::Px(12.0),
+                    bottom: Val::Px(12.0),
+                },
                 flex_direction: FlexDirection::Row,
                 align_items: AlignItems::Center,
                 column_gap: Val::Px(14.0),
@@ -112,11 +130,11 @@ pub fn spawn_battle_hud_inner(
             Pickable::IGNORE,
         ))
         .with_children(|bar| {
-            // Left column (250px): Drag Timer row + Weapon Triangle legend
+            // Left column (250px): Drag Timer row + Battle Rewards row (Money, EXP, Chests)
             bar.spawn((
                 Node {
                     width: Val::Px(250.0),
-                    height: Val::Px(80.0),
+                    height: Val::Px(96.0),
                     flex_direction: FlexDirection::Column,
                     justify_content: JustifyContent::SpaceBetween,
                     ..default()
@@ -127,7 +145,7 @@ pub fn spawn_battle_hud_inner(
                 // Drag timer row
                 left.spawn((
                     Node {
-                        height: Val::Px(32.0),
+                        height: Val::Px(52.0),
                         flex_direction: FlexDirection::Row,
                         align_items: AlignItems::Center,
                         column_gap: Val::Px(8.0),
@@ -173,37 +191,53 @@ pub fn spawn_battle_hud_inner(
                     });
                 });
 
-                // Weapon triangle row: Sword > Gun > Spear > Sword
+                // Battle reward counters row: Money, EXP, Chests
                 left.spawn((
+                    BattleRewardsHudRow,
                     Node {
+                        width: Val::Percent(100.0),
                         height: Val::Px(32.0),
                         flex_direction: FlexDirection::Row,
                         align_items: AlignItems::Center,
-                        column_gap: Val::Px(0.0),
+                        justify_content: JustifyContent::SpaceBetween,
+                        column_gap: Val::Px(8.0),
                         ..default()
                     },
                     Pickable::IGNORE,
                 ))
-                .with_children(|tri| {
-                    let icons = [
-                        assets.sword_icon.clone(),
-                        assets.arrow_right.clone(),
-                        assets.gun_icon.clone(),
-                        assets.arrow_right.clone(),
-                        assets.spear_icon.clone(),
-                        assets.arrow_right.clone(),
-                        assets.sword_icon.clone(),
-                    ];
-                    for (idx, icon) in icons.into_iter().enumerate() {
-                        let size = if idx % 2 == 1 { 22.0 } else { 30.0 };
-                        tri.spawn((
-                            ImageNode::new(icon),
-                            Node {
-                                width: Val::Px(size),
-                                height: Val::Px(size),
-                                ..default()
-                            },
-                        ));
+                .with_children(|rewards| {
+                    for (icon, kind) in [
+                        (assets.coin_icon.clone(), BattleRewardCounter::Money),
+                        (assets.exp_icon.clone(), BattleRewardCounter::Exp),
+                        (assets.chest_icon.clone(), BattleRewardCounter::Chest),
+                    ] {
+                        rewards
+                            .spawn((
+                                Node {
+                                    flex_direction: FlexDirection::Row,
+                                    align_items: AlignItems::Center,
+                                    column_gap: Val::Px(5.0),
+                                    ..default()
+                                },
+                                Pickable::IGNORE,
+                            ))
+                            .with_children(|item| {
+                                item.spawn((
+                                    ImageNode::new(icon),
+                                    Node {
+                                        width: Val::Px(26.0),
+                                        height: Val::Px(26.0),
+                                        flex_shrink: 0.0,
+                                        ..default()
+                                    },
+                                ));
+                                item.spawn((
+                                    kind,
+                                    Text::new("0"),
+                                    theme::text_font(assets.font_exo2.clone(), 18.0),
+                                    TextColor(theme::TEXT_WHITE),
+                                ));
+                            });
                     }
                 });
             });
@@ -212,6 +246,7 @@ pub fn spawn_battle_hud_inner(
             bar.spawn((
                 Node {
                     flex_grow: 1.0,
+                    height: Val::Px(96.0),
                     flex_direction: FlexDirection::Column,
                     align_items: AlignItems::Center,
                     justify_content: JustifyContent::Center,
@@ -233,74 +268,137 @@ pub fn spawn_battle_hud_inner(
                 ));
             });
 
-            // Drag mode toggle button (`Click` / `Hold`)
+            // Right column: Action buttons row (`Click`/`Hold`, `Give up`) + Weapon triangle row below
             let (dm_icon, dm_key) = match save_data.drag_mode {
                 DragMode::Click => (assets.click_icon.clone(), "CLICK"),
                 DragMode::Hold => (assets.drag_icon.clone(), "HOLD"),
             };
             bar.spawn((
-                BattleHudButton::ToggleDragMode,
-                UiButton,
-                Hovered::default(),
-                StyledButton::default(),
                 Node {
-                    width: Val::Px(112.0),
-                    height: Val::Px(64.0),
-                    padding: UiRect::horizontal(Val::Px(8.0)),
-                    border: UiRect::all(Val::Px(2.0)),
-                    border_radius: BorderRadius::all(Val::Px(14.0)),
-                    flex_direction: FlexDirection::Row,
+                    height: Val::Px(96.0),
+                    flex_direction: FlexDirection::Column,
                     align_items: AlignItems::Center,
-                    justify_content: JustifyContent::Center,
-                    column_gap: Val::Px(6.0),
+                    justify_content: JustifyContent::SpaceBetween,
                     ..default()
                 },
-                BackgroundColor(theme::PANEL_BG),
-                BorderColor::all(theme::BUTTON_BORDER),
+                Pickable::IGNORE,
             ))
-            .with_children(|btn| {
-                btn.spawn((
-                    DragModeButtonIcon,
-                    ImageNode::new(dm_icon),
-                    Node {
-                        width: Val::Px(26.0),
-                        height: Val::Px(26.0),
-                        ..default()
-                    },
-                ));
-                btn.spawn((
-                    DragModeButtonLabel,
-                    Text::new(loc.tr(dm_key)),
-                    theme::text_font(assets.font_exo2.clone(), 18.0),
-                    TextColor(theme::TEXT_WHITE),
-                ));
-            });
+            .with_children(|right| {
+                right
+                    .spawn((
+                        Node {
+                            height: Val::Px(52.0),
+                            flex_direction: FlexDirection::Row,
+                            align_items: AlignItems::Center,
+                            column_gap: Val::Px(10.0),
+                            ..default()
+                        },
+                        Pickable::IGNORE,
+                    ))
+                    .with_children(|btns| {
+                        // Drag mode toggle button (`Click` / `Hold`)
+                        btns.spawn((
+                            BattleHudButton::ToggleDragMode,
+                            UiButton,
+                            Hovered::default(),
+                            StyledButton::default(),
+                            Node {
+                                width: Val::Px(112.0),
+                                height: Val::Px(52.0),
+                                padding: UiRect::horizontal(Val::Px(8.0)),
+                                border: UiRect::all(Val::Px(2.0)),
+                                border_radius: BorderRadius::all(Val::Px(14.0)),
+                                flex_direction: FlexDirection::Row,
+                                align_items: AlignItems::Center,
+                                justify_content: JustifyContent::Center,
+                                column_gap: Val::Px(6.0),
+                                ..default()
+                            },
+                            BackgroundColor(theme::PANEL_BG),
+                            BorderColor::all(theme::BUTTON_BORDER),
+                        ))
+                        .with_children(|btn| {
+                            btn.spawn((
+                                DragModeButtonIcon,
+                                ImageNode::new(dm_icon),
+                                Node {
+                                    width: Val::Px(26.0),
+                                    height: Val::Px(26.0),
+                                    ..default()
+                                },
+                            ));
+                            btn.spawn((
+                                DragModeButtonLabel,
+                                Text::new(loc.tr(dm_key)),
+                                theme::text_font(assets.font_exo2.clone(), 18.0),
+                                TextColor(theme::TEXT_WHITE),
+                            ));
+                        });
 
-            // Give up button
-            bar.spawn((
-                BattleHudButton::GiveUp,
-                UiButton,
-                Hovered::default(),
-                StyledButton::default(),
-                Node {
-                    min_width: Val::Px(104.0),
-                    height: Val::Px(64.0),
-                    padding: UiRect::horizontal(Val::Px(12.0)),
-                    border: UiRect::all(Val::Px(2.0)),
-                    border_radius: BorderRadius::all(Val::Px(14.0)),
-                    align_items: AlignItems::Center,
-                    justify_content: JustifyContent::Center,
-                    ..default()
-                },
-                BackgroundColor(theme::PANEL_BG),
-                BorderColor::all(theme::BUTTON_BORDER),
-            ))
-            .with_children(|btn| {
-                btn.spawn((
-                    Text::new(loc.tr("GIVE_UP")),
-                    theme::text_font(assets.font_exo2.clone(), 20.0),
-                    TextColor(theme::TEXT_WHITE),
-                ));
+                        // Give up button
+                        btns.spawn((
+                            BattleHudButton::GiveUp,
+                            UiButton,
+                            Hovered::default(),
+                            StyledButton::default(),
+                            Node {
+                                min_width: Val::Px(104.0),
+                                height: Val::Px(52.0),
+                                padding: UiRect::horizontal(Val::Px(12.0)),
+                                border: UiRect::all(Val::Px(2.0)),
+                                border_radius: BorderRadius::all(Val::Px(14.0)),
+                                align_items: AlignItems::Center,
+                                justify_content: JustifyContent::Center,
+                                ..default()
+                            },
+                            BackgroundColor(theme::PANEL_BG),
+                            BorderColor::all(theme::BUTTON_BORDER),
+                        ))
+                        .with_children(|btn| {
+                            btn.spawn((
+                                Text::new(loc.tr("GIVE_UP")),
+                                theme::text_font(assets.font_exo2.clone(), 20.0),
+                                TextColor(theme::TEXT_WHITE),
+                            ));
+                        });
+                    });
+
+                // Weapon triangle row: Sword > Gun > Spear > Sword
+                right
+                    .spawn((
+                        WeaponTriangleHudRow,
+                        Node {
+                            height: Val::Px(32.0),
+                            flex_direction: FlexDirection::Row,
+                            align_items: AlignItems::Center,
+                            justify_content: JustifyContent::Center,
+                            column_gap: Val::Px(0.0),
+                            ..default()
+                        },
+                        Pickable::IGNORE,
+                    ))
+                    .with_children(|tri| {
+                        let icons = [
+                            assets.sword_icon.clone(),
+                            assets.arrow_right.clone(),
+                            assets.gun_icon.clone(),
+                            assets.arrow_right.clone(),
+                            assets.spear_icon.clone(),
+                            assets.arrow_right.clone(),
+                            assets.sword_icon.clone(),
+                        ];
+                        for (idx, icon) in icons.into_iter().enumerate() {
+                            let size = if idx % 2 == 1 { 22.0 } else { 30.0 };
+                            tri.spawn((
+                                ImageNode::new(icon),
+                                Node {
+                                    width: Val::Px(size),
+                                    height: Val::Px(size),
+                                    ..default()
+                                },
+                            ));
+                        }
+                    });
             });
         });
 
@@ -747,6 +845,24 @@ pub fn update_battle_hud_display(
     }
 }
 
+/// Syncs the battle reward counter texts (Money, EXP, Chests) from `BattleState`.
+pub fn update_battle_reward_counters(
+    battle: Res<BattleState>,
+    mut reward_q: Query<(&BattleRewardCounter, &mut Text)>,
+) {
+    for (kind, mut txt) in &mut reward_q {
+        let value = match kind {
+            BattleRewardCounter::Money => battle.money_earned,
+            BattleRewardCounter::Exp => battle.exp_earned,
+            BattleRewardCounter::Chest => battle.chests_earned,
+        };
+        let s = value.to_string();
+        if txt.0 != s {
+            txt.0 = s;
+        }
+    }
+}
+
 /// Handles all battle HUD and overlay button activations.
 #[allow(clippy::too_many_arguments)]
 pub fn handle_battle_hud_actions(
@@ -951,7 +1067,7 @@ fn spawn_in_battle_inspect_overlay(
                         assets,
                         "HP:",
                         format!("{}/{}", cur.health, base.health),
-                        theme::BUTTON_BORDER,
+                        theme::TEXT_WHITE,
                         theme::TEXT_WHITE,
                     );
                     spawn_stat_pair_line(

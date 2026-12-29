@@ -37,6 +37,7 @@ impl Plugin for BattlePlugin {
                 vfx::emit_status_effect_particles,
                 hud::handle_battle_hud_actions,
                 hud::update_battle_hud_display,
+                hud::update_battle_reward_counters,
             )
                 .chain()
                 .run_if(in_state(AppState::Battle)),

@@ -2000,6 +2000,179 @@ fn squad_view_displays_unit_level_next_to_hp() {
 }
 
 #[test]
+fn battle_hud_places_rewards_on_left_and_weapon_triangle_below_right_buttons() {
+    use crate::assets::GameAssets;
+    use crate::battle::hud::{
+        BattleHudButton, BattleRewardCounter, BattleRewardsHudRow, DragBarFill,
+        WeaponTriangleHudRow,
+    };
+    use crate::battle::state::BattleState;
+    use crate::state::{AppState, NavigationContext};
+
+    let mut app = build_headless_test_app(SaveData::default(), None, None);
+    app.world_mut()
+        .resource_mut::<NavigationContext>()
+        .selected_chapter = ChapterId::GreavesOfClay;
+    app.world_mut()
+        .resource_mut::<NextState<AppState>>()
+        .set(AppState::Battle);
+    for _ in 0..3 {
+        app.update();
+    }
+
+    // 1. Verify WeaponTriangleHudRow is directly below the ToggleDragMode + GiveUp button row in the right column.
+    let tri_entity = app
+        .world_mut()
+        .query_filtered::<Entity, With<WeaponTriangleHudRow>>()
+        .single(app.world())
+        .expect("WeaponTriangleHudRow should exist in battle HUD");
+    let right_col = app
+        .world()
+        .entity(tri_entity)
+        .get::<ChildOf>()
+        .expect("WeaponTriangleHudRow should have a parent right column")
+        .parent();
+    let right_children: Vec<Entity> = app
+        .world()
+        .entity(right_col)
+        .get::<Children>()
+        .expect("Right column should have children")
+        .iter()
+        .collect();
+    assert_eq!(
+        right_children.len(),
+        2,
+        "Right HUD column should have 2 rows: buttons row + weapon triangle row"
+    );
+    assert_eq!(
+        right_children[1], tri_entity,
+        "Weapon triangle should be the second row below the buttons"
+    );
+    let buttons_row = right_children[0];
+    let button_kinds: Vec<bool> = app
+        .world()
+        .entity(buttons_row)
+        .get::<Children>()
+        .expect("Buttons row should have children")
+        .iter()
+        .filter_map(|e| app.world().entity(e).get::<BattleHudButton>())
+        .map(|b| matches!(b, BattleHudButton::ToggleDragMode | BattleHudButton::GiveUp))
+        .collect();
+    assert_eq!(button_kinds, vec![true, true]);
+    assert_eq!(
+        app.world()
+            .entity(tri_entity)
+            .get::<Children>()
+            .expect("Weapon triangle should have 7 icon children")
+            .len(),
+        7
+    );
+
+    // 2. Verify BattleRewardsHudRow is in the left column below the drag timer bar, with coin/exp/chest icons.
+    let rewards_entity = app
+        .world_mut()
+        .query_filtered::<Entity, With<BattleRewardsHudRow>>()
+        .single(app.world())
+        .expect("BattleRewardsHudRow should exist in battle HUD");
+    let left_col = app
+        .world()
+        .entity(rewards_entity)
+        .get::<ChildOf>()
+        .expect("BattleRewardsHudRow should have a parent left column")
+        .parent();
+    assert_ne!(left_col, right_col);
+    let left_children: Vec<Entity> = app
+        .world()
+        .entity(left_col)
+        .get::<Children>()
+        .expect("Left column should have children")
+        .iter()
+        .collect();
+    assert_eq!(left_children.len(), 2);
+    assert_eq!(left_children[1], rewards_entity);
+
+    // DragBarFill is an ancestor-descendant of left_children[0]
+    let drag_fill = app
+        .world_mut()
+        .query_filtered::<Entity, With<DragBarFill>>()
+        .single(app.world())
+        .expect("DragBarFill should exist");
+    let mut cur = drag_fill;
+    let mut under_left_top_row = false;
+    while let Some(parent) = app.world().entity(cur).get::<ChildOf>() {
+        cur = parent.parent();
+        if cur == left_children[0] {
+            under_left_top_row = true;
+            break;
+        }
+    }
+    assert!(
+        under_left_top_row,
+        "Drag timer bar should be in the first row of the left HUD column"
+    );
+
+    // Verify all 3 reward icons match GameAssets handles and start at "0"
+    let (coin_id, exp_id, chest_id) = {
+        let assets = app.world().resource::<GameAssets>();
+        (
+            assets.coin_icon.id(),
+            assets.exp_icon.id(),
+            assets.chest_icon.id(),
+        )
+    };
+    let reward_items: Vec<Entity> = app
+        .world()
+        .entity(rewards_entity)
+        .get::<Children>()
+        .expect("Rewards row should have 3 items")
+        .iter()
+        .collect();
+    assert_eq!(reward_items.len(), 3);
+    let mut icon_ids = Vec::new();
+    for item in reward_items {
+        for child in app.world().entity(item).get::<Children>().unwrap().iter() {
+            if let Some(img) = app.world().entity(child).get::<ImageNode>() {
+                icon_ids.push(img.image.id());
+            }
+        }
+    }
+    assert_eq!(icon_ids, vec![coin_id, exp_id, chest_id]);
+
+    let read_counters = |app: &mut App| -> HashMap<&'static str, String> {
+        let mut q = app.world_mut().query::<(&BattleRewardCounter, &Text)>();
+        q.iter(app.world())
+            .map(|(k, t)| {
+                let name = match k {
+                    BattleRewardCounter::Money => "money",
+                    BattleRewardCounter::Exp => "exp",
+                    BattleRewardCounter::Chest => "chest",
+                };
+                (name, t.0.clone())
+            })
+            .collect()
+    };
+
+    let initial = read_counters(&mut app);
+    assert_eq!(initial.get("money").map(String::as_str), Some("0"));
+    assert_eq!(initial.get("exp").map(String::as_str), Some("0"));
+    assert_eq!(initial.get("chest").map(String::as_str), Some("0"));
+
+    // 3. Updating BattleState reward counters reflects live in the HUD.
+    {
+        let mut battle = app.world_mut().resource_mut::<BattleState>();
+        battle.money_earned = 250;
+        battle.exp_earned = 120;
+        battle.chests_earned = 3;
+    }
+    app.update();
+
+    let updated = read_counters(&mut app);
+    assert_eq!(updated.get("money").map(String::as_str), Some("250"));
+    assert_eq!(updated.get("exp").map(String::as_str), Some("120"));
+    assert_eq!(updated.get("chest").map(String::as_str), Some("3"));
+}
+
+#[test]
 fn settings_reset_data_confirmation_popup_cancel_and_confirm() {
     use crate::state::AppState;
     use crate::ui::common::UiButtonActivated;

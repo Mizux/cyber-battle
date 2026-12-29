@@ -208,6 +208,9 @@ pub struct BattleState {
 
     pub player_turn_count: u32,
     pub total_drag_time_seconds: f32,
+    pub money_earned: u32,
+    pub exp_earned: u32,
+    pub chests_earned: u32,
     pub drag_bar_percent: f32,
     pub drag_bar_resetting: bool,
     pub drag_bar_reset_elapsed: f32,
