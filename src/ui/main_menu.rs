@@ -6,14 +6,14 @@ use bevy::ui_widgets::Button as UiButton;
 use crate::assets::GameAssets;
 use crate::audio::PlaySfxEvent;
 use crate::battle::dissolve::{
-    step_dissolve_duration, MAX_DISSOLVE_DURATION, MIN_DISSOLVE_DURATION,
+    MAX_DISSOLVE_DURATION, MIN_DISSOLVE_DURATION, step_dissolve_duration,
 };
 use crate::localization::{Locale, Localization};
 use crate::save_data::SaveData;
 use crate::state::{AppState, SceneTransition};
 use crate::theme::{self, StyledButton};
 
-use super::common::{spawn_screen_root, spawn_themed_button, UiButtonActivated};
+use super::common::{UiButtonActivated, spawn_screen_root, spawn_themed_button};
 
 const CREDITS_TEXT: &str = "~ Team ~
 Panchamon: Character art
@@ -158,11 +158,7 @@ impl Plugin for MainMenuPlugin {
     }
 }
 
-fn spawn_title_screen(
-    mut commands: Commands,
-    assets: Res<GameAssets>,
-    loc: Res<Localization>,
-) {
+fn spawn_title_screen(mut commands: Commands, assets: Res<GameAssets>, loc: Res<Localization>) {
     spawn_screen_root(&mut commands, AppState::Title, 50.0).with_children(|root| {
         root.spawn(Node {
             width: Val::Percent(100.0),
@@ -200,7 +196,14 @@ fn spawn_title_screen(
                 ..default()
             })
             .with_children(|btns| {
-                spawn_themed_button(btns, &assets, loc.tr("START"), 240.0, false, TitleButton::Start);
+                spawn_themed_button(
+                    btns,
+                    &assets,
+                    loc.tr("START"),
+                    240.0,
+                    false,
+                    TitleButton::Start,
+                );
                 spawn_themed_button(
                     btns,
                     &assets,
@@ -218,7 +221,14 @@ fn spawn_title_screen(
                     TitleButton::Credits,
                 );
                 #[cfg(not(target_arch = "wasm32"))]
-                spawn_themed_button(btns, &assets, loc.tr("QUIT"), 240.0, false, TitleButton::Quit);
+                spawn_themed_button(
+                    btns,
+                    &assets,
+                    loc.tr("QUIT"),
+                    240.0,
+                    false,
+                    TitleButton::Quit,
+                );
             });
         });
     });
@@ -624,11 +634,7 @@ fn spawn_toggle_row(
         });
 }
 
-fn spawn_reset_confirm_popup(
-    commands: &mut Commands,
-    assets: &GameAssets,
-    loc: &Localization,
-) {
+fn spawn_reset_confirm_popup(commands: &mut Commands, assets: &GameAssets, loc: &Localization) {
     commands
         .spawn((
             DespawnOnExit(AppState::Settings),
@@ -876,7 +882,11 @@ fn handle_settings_buttons(
         let Ok(btn) = btn_q.get(ev.0) else {
             continue;
         };
-        if popup_open && !matches!(btn, SettingsButton::ConfirmReset | SettingsButton::CancelReset)
+        if popup_open
+            && !matches!(
+                btn,
+                SettingsButton::ConfirmReset | SettingsButton::CancelReset
+            )
         {
             continue;
         }
@@ -901,13 +911,15 @@ fn handle_settings_buttons(
             }
             SettingsButton::SfxDown => {
                 save_data.sound_effects_volume =
-                    (((save_data.sound_effects_volume - 0.05) * 20.0).round() / 20.0).clamp(0.0, 1.0);
+                    (((save_data.sound_effects_volume - 0.05) * 20.0).round() / 20.0)
+                        .clamp(0.0, 1.0);
                 save_data.save_to_disk();
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
             }
             SettingsButton::SfxUp => {
                 save_data.sound_effects_volume =
-                    (((save_data.sound_effects_volume + 0.05) * 20.0).round() / 20.0).clamp(0.0, 1.0);
+                    (((save_data.sound_effects_volume + 0.05) * 20.0).round() / 20.0)
+                        .clamp(0.0, 1.0);
                 save_data.save_to_disk();
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
             }
@@ -1072,11 +1084,7 @@ fn handle_settings_buttons(
     }
 }
 
-fn spawn_credits_menu(
-    mut commands: Commands,
-    assets: Res<GameAssets>,
-    loc: Res<Localization>,
-) {
+fn spawn_credits_menu(mut commands: Commands, assets: Res<GameAssets>, loc: Res<Localization>) {
     spawn_screen_root(&mut commands, AppState::Credits, 50.0).with_children(|root| {
         root.spawn(Node {
             width: Val::Percent(100.0),
