@@ -782,7 +782,7 @@ fn build_headless_test_app(
     .insert_resource(localization)
     .init_state::<AppState>()
     .add_systems(Startup, crate::setup_camera)
-    .add_systems(Update, crate::disable_msaa_on_touch)
+    .add_systems(Update, (crate::sync_ui_scale, crate::disable_msaa_on_touch))
     .add_plugins((
         GameAssetsPlugin,
         AudioManagerPlugin,
@@ -3092,4 +3092,55 @@ fn settings_three_tabs_and_dissolve_duration_with_pop_in_hold() {
     let battle = app.world().resource::<BattleState>();
     assert!(battle.units[&killed_id].removed_from_play);
     assert!(!matches!(battle.phase, BattlePhase::DeadCheck { .. }));
+}
+
+#[test]
+fn mobile_viewport_auto_scales_ui_to_fit_reference_layout() {
+    use bevy::window::{PrimaryWindow, WindowResolution};
+
+    // 1. Unit checks for compute_ui_scale across desktop, mobile portrait, mobile landscape, and edge cases.
+    assert!((crate::compute_ui_scale(720.0, 960.0) - 1.0).abs() < 1e-5);
+    assert!((crate::compute_ui_scale(412.0, 549.3333) - (412.0 / 720.0)).abs() < 1e-4);
+    assert!((crate::compute_ui_scale(390.0, 520.0) - (390.0 / 720.0)).abs() < 1e-4);
+    assert!((crate::compute_ui_scale(270.0, 360.0) - 0.375).abs() < 1e-5);
+    assert!((crate::compute_ui_scale(1080.0, 1440.0) - 1.5).abs() < 1e-5);
+    assert!((crate::compute_ui_scale(0.0, 0.0) - 1.0).abs() < 1e-5);
+
+    // 2. Simulate Pixel 6a / 8a Android Chrome portrait viewport (412 x 549 CSS px @ 2.625 DPR = 1082 x 1441 physical).
+    let pixel_window = Window {
+        resolution: WindowResolution::new(1082, 1441).with_scale_factor_override(2.625),
+        ..default()
+    };
+    let mut app = build_headless_test_app(SaveData::default(), Some(pixel_window), None);
+    app.update();
+
+    let expected_scale = (1082.0_f32 / 2.625 / 720.0).min(1441.0_f32 / 2.625 / 960.0);
+    let actual_scale = app.world().resource::<UiScale>().0;
+    assert!(
+        (actual_scale - expected_scale).abs() < 1e-4,
+        "Expected UiScale {expected_scale:.4} on Pixel 6a viewport, got {actual_scale:.4}"
+    );
+
+    // Effective UI logical viewport width/height = physical / (dpr * ui_scale) should match 720 x 960!
+    let eff_ui_w = 1082.0 / (2.625 * actual_scale);
+    let eff_ui_h = 1441.0 / (2.625 * actual_scale);
+    assert!(
+        (eff_ui_w - 720.0).abs() < 2.0 && (eff_ui_h - 960.0).abs() < 2.0,
+        "Effective UI layout space should match 720x960, got {eff_ui_w:.1}x{eff_ui_h:.1}"
+    );
+
+    // 3. Resizing dynamically (e.g. rotating to landscape or switching to desktop size) updates UiScale immediately.
+    {
+        let mut wq = app
+            .world_mut()
+            .query_filtered::<&mut Window, With<PrimaryWindow>>();
+        let mut win = wq.single_mut(app.world_mut()).unwrap();
+        win.resolution.set_physical_resolution(720, 960);
+        win.resolution.set_scale_factor_override(Some(1.0));
+    }
+    app.update();
+    assert!(
+        (app.world().resource::<UiScale>().0 - 1.0).abs() < 1e-4,
+        "Resizing back to 720x960 @ 1.0 DPR should restore UiScale(1.0)"
+    );
 }

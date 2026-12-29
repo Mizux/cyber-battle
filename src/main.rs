@@ -13,7 +13,7 @@ mod tests;
 use bevy::asset::AssetMetaCheck;
 use bevy::camera::ScalingMode;
 use bevy::prelude::*;
-use bevy::window::WindowResolution;
+use bevy::window::{PrimaryWindow, WindowResolution};
 
 use crate::assets::GameAssetsPlugin;
 use crate::audio::AudioManagerPlugin;
@@ -57,7 +57,7 @@ fn main() {
         .insert_resource(localization)
         .init_state::<AppState>()
         .add_systems(Startup, setup_camera)
-        .add_systems(Update, disable_msaa_on_touch)
+        .add_systems(Update, (sync_ui_scale, disable_msaa_on_touch))
         .add_plugins((
             GameAssetsPlugin,
             AudioManagerPlugin,
@@ -97,6 +97,37 @@ fn setup_camera(mut commands: Commands) {
             ..OrthographicProjection::default_2d()
         }),
     ));
+}
+
+/// Computes the `UiScale` needed to map the `720 x 960` reference UI layout cleanly onto any
+/// logical viewport (mobile phones, tablets, resized desktop windows), matching `Camera2d`'s
+/// `ScalingMode::AutoMin { min_width: 720, min_height: 960 }`.
+pub(crate) fn compute_ui_scale(logical_width: f32, logical_height: f32) -> f32 {
+    if !logical_width.is_finite()
+        || !logical_height.is_finite()
+        || logical_width <= 0.0
+        || logical_height <= 0.0
+    {
+        return 1.0;
+    }
+    (logical_width / theme::WINDOW_WIDTH)
+        .min(logical_height / theme::WINDOW_HEIGHT)
+        .max(0.1)
+}
+
+/// Automatically keeps `UiScale` in sync with the primary window's logical size so mobile
+/// viewports (e.g. ~412px wide on Pixel 6a/8a) auto-scale the full `720 x 960` UI to fit.
+pub(crate) fn sync_ui_scale(
+    window_q: Query<&Window, With<PrimaryWindow>>,
+    mut ui_scale: ResMut<UiScale>,
+) {
+    let Ok(window) = window_q.single() else {
+        return;
+    };
+    let target = compute_ui_scale(window.width(), window.height());
+    if (ui_scale.0 - target).abs() > 1e-4 {
+        ui_scale.0 = target;
+    }
 }
 
 /// Switches the 2D camera to `Msaa::Off` on the first touch event (covers native touchscreens
