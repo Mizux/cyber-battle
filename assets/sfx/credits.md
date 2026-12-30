@@ -1,5 +1,13 @@
 # Sound effects credits
 
+## Duelyst
+
+- `sfx_*.wav`: [Duelyst](https://github.com/Duelers/resources).
+
+## Kenney Casino Audio
+
+- `casino/` (`place10.wav`, `shove1.wav`, `shove2.wav`): [Kenney Casino Audio](https://kenney.nl/assets/casino-audio).
+
 ## freesound.org
 
 - .22 ricochet.mp3 by cedarstudios -- https://freesound.org/s/148827/ -- License: Creative Commons 0

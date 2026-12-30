@@ -65,39 +65,8 @@ The source code in this repository is licensed under any of the following at you
 
 The CC0 license explicitly does not waive patent rights, but we confirm that we hold no patent rights to anything presented in this repository.
 
-The license for the assets varies, please see the following subsections for more information.
+Asset licensing varies per asset; see [`assets/credits.md`](./assets/credits.md) and each asset directory's `credits.md`.
 
 ## Credits
 
-- [Panchamon](https://www.instagram.com/pancha_mon/): Character art.
-- [Saishoo](https://saishoo.itch.io/): Music.
-- [Mizux](https://mizux.net): Programming, UI
-
-### Graphics
-
-The following assets and their derivatives belong to [Panchamon](https://www.instagram.com/pancha_mon/) and are not allowed for reuse or redistribution:
-- `big_mayumi.png`
-- `eagle_1_full.png`
-- `otter_1_full.png`
-- `saki_full.png`
-- `wolf_1_full.png`
-- `yachie_full.png`
-- `yuuma_full.png`
-
-Additional graphics:
-- City background: Shinjuku Station South Entrance area at night, Tokyo, Japan (2015-01-24 by calvision @Pixabay [617590](https://pixabay.com/photos/city-night-view-tokyo-building-617590/)).
-- [Florentine24](https://lospec.com/palette-list/florentine24) palette by Haboo.
-- Fonts from Google Fonts: Cinzel Decorative, EB Garamond, Exo 2 (licenses included next to the font files).
-- [Kenney Particles Pack](https://www.kenney.nl/assets/particle-pack).
-
-All other original graphics are licensed under the [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) license.
-
-### Sounds and music
-
-The following assets and belong to [Saishoo](https://saishoo.itch.io/) and are not allowed for reuse or redistribution:
-- `Unlocated_Hell.mp3`
-
-Sounds:
-- [Duelyst](https://github.com/Duelers/resources).
-- freesound.org: adambar, Bane_Sound, Barone026, cedarstudios, Clearwavsound, EminYILDIRIM, InspectorJ, kessir, Kinoton, lukabea, opticaillusions, Rock Savage, Timbre. See the [sound effects credits file](./assets/sfx/credits.md) for more information.
-- [Kenney Casino Audio](https://kenney.nl/assets/casino-audio).
+Asset attributions live alongside the assets in [`assets/credits.md`](./assets/credits.md) (and each asset subdirectory's `credits.md`), as well as in the in-game [credits menu](./src/menus/credits.rs).
