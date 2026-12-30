@@ -11,8 +11,7 @@ use crate::data::skills::get_skill_def;
 use crate::localization::Localization;
 use crate::save_data::SaveData;
 use crate::state::{AppState, SceneTransition};
-use crate::theme::{self, StyledButton};
-use crate::ui::common::UiButtonActivated;
+use crate::theme::prelude::*;
 
 use super::grid::UnitId;
 use super::state::{BattlePhase, BattleState};
@@ -164,7 +163,7 @@ pub fn spawn_battle_hud_inner(
                     ));
 
                     row.spawn((
-                        theme::nine_slice_image(assets.big_bar_bg.clone(), 10.0, 6.0, 10.0, 6.0),
+                        widget::nine_slice_image(assets.big_bar_bg.clone(), 10.0, 6.0, 10.0, 6.0),
                         Node {
                             width: Val::Px(200.0),
                             height: Val::Px(18.0),
@@ -175,7 +174,7 @@ pub fn spawn_battle_hud_inner(
                     .with_children(|pbar| {
                         pbar.spawn((
                             DragBarFill,
-                            theme::nine_slice_image(
+                            widget::nine_slice_image(
                                 assets.big_bar_yellow.clone(),
                                 10.0,
                                 6.0,
@@ -234,8 +233,8 @@ pub fn spawn_battle_hud_inner(
                                 item.spawn((
                                     kind,
                                     Text::new("0"),
-                                    theme::text_font(assets.font_exo2.clone(), 18.0),
-                                    TextColor(theme::TEXT_WHITE),
+                                    widget::text_font(assets.font_exo2.clone(), 18.0),
+                                    TextColor(ui_palette::TEXT_WHITE),
                                 ));
                             });
                     }
@@ -257,14 +256,14 @@ pub fn spawn_battle_hud_inner(
             .with_children(|mid| {
                 mid.spawn((
                     Text::new("Turn"),
-                    theme::text_font(assets.font_exo2.clone(), 22.0),
-                    TextColor(theme::TEXT_WHITE),
+                    widget::text_font(assets.font_exo2.clone(), 22.0),
+                    TextColor(ui_palette::TEXT_WHITE),
                 ));
                 mid.spawn((
                     TurnCountHudText,
                     Text::new("1"),
-                    theme::text_font(assets.font_cinzel.clone(), 38.0),
-                    TextColor(theme::TEXT_WHITE),
+                    widget::text_font(assets.font_cinzel.clone(), 38.0),
+                    TextColor(ui_palette::TEXT_WHITE),
                 ));
             });
 
@@ -314,8 +313,8 @@ pub fn spawn_battle_hud_inner(
                                 column_gap: Val::Px(6.0),
                                 ..default()
                             },
-                            BackgroundColor(theme::PANEL_BG),
-                            BorderColor::all(theme::BUTTON_BORDER),
+                            BackgroundColor(ui_palette::PANEL_BG),
+                            BorderColor::all(ui_palette::BUTTON_BORDER),
                         ))
                         .with_children(|btn| {
                             btn.spawn((
@@ -330,8 +329,8 @@ pub fn spawn_battle_hud_inner(
                             btn.spawn((
                                 DragModeButtonLabel,
                                 Text::new(loc.tr(dm_key)),
-                                theme::text_font(assets.font_exo2.clone(), 18.0),
-                                TextColor(theme::TEXT_WHITE),
+                                widget::text_font(assets.font_exo2.clone(), 18.0),
+                                TextColor(ui_palette::TEXT_WHITE),
                             ));
                         });
 
@@ -351,14 +350,14 @@ pub fn spawn_battle_hud_inner(
                                 justify_content: JustifyContent::Center,
                                 ..default()
                             },
-                            BackgroundColor(theme::PANEL_BG),
-                            BorderColor::all(theme::BUTTON_BORDER),
+                            BackgroundColor(ui_palette::PANEL_BG),
+                            BorderColor::all(ui_palette::BUTTON_BORDER),
                         ))
                         .with_children(|btn| {
                             btn.spawn((
                                 Text::new(loc.tr("GIVE_UP")),
-                                theme::text_font(assets.font_exo2.clone(), 20.0),
-                                TextColor(theme::TEXT_WHITE),
+                                widget::text_font(assets.font_exo2.clone(), 20.0),
+                                TextColor(ui_palette::TEXT_WHITE),
                             ));
                         });
                     });
@@ -424,7 +423,7 @@ pub fn spawn_battle_hud_inner(
         .with_children(|center| {
             center
                 .spawn((
-                    theme::nine_slice_image(
+                    widget::nine_slice_image(
                         assets.bright_red_panel_transparent.clone(),
                         26.0,
                         29.0,
@@ -444,8 +443,8 @@ pub fn spawn_battle_hud_inner(
                     panel.spawn((
                         WaveBannerText,
                         Text::new("BATTLE 1/5"),
-                        theme::text_font(assets.font_exo2.clone(), 24.0),
-                        TextColor(theme::TEXT_WHITE),
+                        widget::text_font(assets.font_exo2.clone(), 24.0),
+                        TextColor(ui_palette::TEXT_WHITE),
                     ));
                 });
         });
@@ -472,7 +471,7 @@ pub fn spawn_battle_hud_inner(
         .with_children(|center| {
             center
                 .spawn((
-                    theme::nine_slice_image(
+                    widget::nine_slice_image(
                         assets.bright_red_panel_transparent.clone(),
                         24.0,
                         32.0,
@@ -492,8 +491,8 @@ pub fn spawn_battle_hud_inner(
                     panel.spawn((
                         TutorialSwapPromptText,
                         Text::new(loc.tr("TUTORIAL_SWAP_PROMPT")),
-                        theme::text_font(assets.font_exo2.clone(), 22.0),
-                        TextColor(theme::TEXT_WHITE),
+                        widget::text_font(assets.font_exo2.clone(), 22.0),
+                        TextColor(ui_palette::TEXT_WHITE),
                         TextLayout::justify(Justify::Center),
                         Pickable::IGNORE,
                     ));
@@ -517,15 +516,15 @@ pub fn spawn_battle_hud_inner(
                 justify_content: JustifyContent::SpaceAround,
                 ..default()
             },
-            BackgroundColor(theme::DIM_OVERLAY),
+            BackgroundColor(ui_palette::DIM_OVERLAY),
             GlobalZIndex(60),
             Visibility::Hidden,
         ))
         .with_children(|root| {
             root.spawn((
                 Text::new(loc.tr("VICTORY")),
-                theme::text_font(assets.font_exo2.clone(), 64.0),
-                TextColor(theme::TEXT_WHITE),
+                widget::text_font(assets.font_exo2.clone(), 64.0),
+                TextColor(ui_palette::TEXT_WHITE),
                 Node {
                     margin: UiRect::top(Val::Px(120.0)),
                     ..default()
@@ -542,14 +541,14 @@ pub fn spawn_battle_hud_inner(
                 stats.spawn((
                     VictoryDragTimeText,
                     Text::new(""),
-                    theme::text_font(assets.font_exo2.clone(), 24.0),
-                    TextColor(theme::TEXT_WHITE),
+                    widget::text_font(assets.font_exo2.clone(), 24.0),
+                    TextColor(ui_palette::TEXT_WHITE),
                 ));
                 stats.spawn((
                     VictoryTurnCountText,
                     Text::new(""),
-                    theme::text_font(assets.font_exo2.clone(), 24.0),
-                    TextColor(theme::TEXT_WHITE),
+                    widget::text_font(assets.font_exo2.clone(), 24.0),
+                    TextColor(ui_palette::TEXT_WHITE),
                 ));
             });
 
@@ -558,15 +557,15 @@ pub fn spawn_battle_hud_inner(
                 UiButton,
                 Hovered::default(),
                 StyledButton::default(),
-                theme::styled_button_node(240.0),
-                BackgroundColor(theme::PANEL_BG),
-                BorderColor::all(theme::BUTTON_BORDER),
+                widget::styled_button_node(240.0),
+                BackgroundColor(ui_palette::PANEL_BG),
+                BorderColor::all(ui_palette::BUTTON_BORDER),
             ))
             .with_children(|btn| {
                 btn.spawn((
                     Text::new(loc.tr("CONTINUE")),
-                    theme::text_font(assets.font_exo2.clone(), 24.0),
-                    TextColor(theme::TEXT_WHITE),
+                    widget::text_font(assets.font_exo2.clone(), 24.0),
+                    TextColor(ui_palette::TEXT_WHITE),
                 ));
             });
         });
@@ -588,15 +587,15 @@ pub fn spawn_battle_hud_inner(
                 justify_content: JustifyContent::SpaceAround,
                 ..default()
             },
-            BackgroundColor(theme::DIM_OVERLAY),
+            BackgroundColor(ui_palette::DIM_OVERLAY),
             GlobalZIndex(60),
             Visibility::Hidden,
         ))
         .with_children(|root| {
             root.spawn((
                 Text::new(loc.tr("DEFEAT")),
-                theme::text_font(assets.font_exo2.clone(), 64.0),
-                TextColor(theme::TEXT_WHITE),
+                widget::text_font(assets.font_exo2.clone(), 64.0),
+                TextColor(ui_palette::TEXT_WHITE),
                 Node {
                     margin: UiRect::top(Val::Px(120.0)),
                     ..default()
@@ -615,15 +614,15 @@ pub fn spawn_battle_hud_inner(
                     UiButton,
                     Hovered::default(),
                     StyledButton::default(),
-                    theme::styled_button_node(240.0),
-                    BackgroundColor(theme::PANEL_BG),
-                    BorderColor::all(theme::BUTTON_BORDER),
+                    widget::styled_button_node(240.0),
+                    BackgroundColor(ui_palette::PANEL_BG),
+                    BorderColor::all(ui_palette::BUTTON_BORDER),
                 ))
                 .with_children(|btn| {
                     btn.spawn((
                         Text::new(loc.tr("TRY_AGAIN")),
-                        theme::text_font(assets.font_exo2.clone(), 24.0),
-                        TextColor(theme::TEXT_WHITE),
+                        widget::text_font(assets.font_exo2.clone(), 24.0),
+                        TextColor(ui_palette::TEXT_WHITE),
                     ));
                 });
 
@@ -632,15 +631,15 @@ pub fn spawn_battle_hud_inner(
                     UiButton,
                     Hovered::default(),
                     StyledButton::default(),
-                    theme::styled_button_node(240.0),
-                    BackgroundColor(theme::PANEL_BG),
-                    BorderColor::all(theme::BUTTON_BORDER),
+                    widget::styled_button_node(240.0),
+                    BackgroundColor(ui_palette::PANEL_BG),
+                    BorderColor::all(ui_palette::BUTTON_BORDER),
                 ))
                 .with_children(|btn| {
                     btn.spawn((
                         Text::new(loc.tr("QUIT")),
-                        theme::text_font(assets.font_exo2.clone(), 24.0),
-                        TextColor(theme::TEXT_WHITE),
+                        widget::text_font(assets.font_exo2.clone(), 24.0),
+                        TextColor(ui_palette::TEXT_WHITE),
                     ));
                 });
             });
@@ -808,7 +807,7 @@ pub fn update_battle_hud_display(
                 DespawnOnExit(AppState::Battle),
                 Sprite {
                     image: assets.vfx_spotlight.clone(),
-                    color: theme::VICTORY_PARTICLE,
+                    color: ui_palette::VICTORY_PARTICLE,
                     ..default()
                 },
                 Transform::from_translation(Vec3::new(x, y, 24.0)).with_scale(Vec3::splat(0.45)),
@@ -821,8 +820,8 @@ pub fn update_battle_hud_display(
                     damping: 0.0,
                     elapsed: 0.0,
                     lifetime: 1.4,
-                    start_color: theme::VICTORY_PARTICLE,
-                    end_color: theme::VICTORY_PARTICLE.with_alpha(0.0),
+                    start_color: ui_palette::VICTORY_PARTICLE,
+                    end_color: ui_palette::VICTORY_PARTICLE.with_alpha(0.0),
                     start_scale: 0.45,
                     peak_scale: 0.5,
                     end_scale: 0.0,
@@ -983,14 +982,14 @@ fn spawn_in_battle_inspect_overlay(
                 row_gap: Val::Px(14.0),
                 ..default()
             },
-            BackgroundColor(theme::SCREEN_BG),
+            BackgroundColor(ui_palette::SCREEN_BG),
             GlobalZIndex(80),
         ))
         .with_children(|root| {
             root.spawn((
                 Text::new(loc.tr(&char_def.name).to_uppercase()),
-                theme::text_font(assets.font_exo2.clone(), 28.0),
-                TextColor(theme::TEXT_WHITE),
+                widget::text_font(assets.font_exo2.clone(), 28.0),
+                TextColor(ui_palette::TEXT_WHITE),
                 Node {
                     align_self: AlignSelf::Center,
                     ..default()
@@ -1024,7 +1023,7 @@ fn spawn_in_battle_inspect_overlay(
                 .with_children(|right| {
                     right
                         .spawn((
-                            theme::nine_slice_image(
+                            widget::nine_slice_image(
                                 assets.red_panel_border.clone(),
                                 30.0,
                                 30.0,
@@ -1068,8 +1067,8 @@ fn spawn_in_battle_inspect_overlay(
                         assets,
                         "HP:",
                         format!("{}/{}", cur.health, base.health),
-                        theme::TEXT_WHITE,
-                        theme::TEXT_WHITE,
+                        ui_palette::TEXT_WHITE,
+                        ui_palette::TEXT_WHITE,
                     );
                     spawn_stat_pair_line(
                         right,
@@ -1124,20 +1123,20 @@ fn spawn_in_battle_inspect_overlay(
                             ..default()
                         },
                         BackgroundColor(if is_active {
-                            theme::PANEL_BG
+                            ui_palette::PANEL_BG
                         } else {
-                            theme::SCREEN_BG
+                            ui_palette::SCREEN_BG
                         }),
-                        BorderColor::all(theme::DISABLED_BORDER),
+                        BorderColor::all(ui_palette::DISABLED_BORDER),
                     ))
                     .with_children(|t| {
                         t.spawn((
                             Text::new(loc.tr(key)),
-                            theme::text_font(assets.font_exo2.clone(), 20.0),
+                            widget::text_font(assets.font_exo2.clone(), 20.0),
                             TextColor(if is_active {
-                                theme::TEXT_WHITE
+                                ui_palette::TEXT_WHITE
                             } else {
-                                theme::TAB_INACTIVE_TEXT
+                                ui_palette::TAB_INACTIVE_TEXT
                             }),
                         ));
                     });
@@ -1157,8 +1156,8 @@ fn spawn_in_battle_inspect_overlay(
                     overflow: Overflow::scroll_y(),
                     ..default()
                 },
-                BackgroundColor(theme::PANEL_BG),
-                BorderColor::all(theme::DISABLED_BORDER),
+                BackgroundColor(ui_palette::PANEL_BG),
+                BorderColor::all(ui_palette::DISABLED_BORDER),
             ))
             .with_children(|panel| {
                 if active_tab == 0 {
@@ -1185,11 +1184,11 @@ fn spawn_in_battle_inspect_overlay(
                                 ));
                                 row.spawn((
                                     Text::new(label),
-                                    theme::text_font(assets.font_exo2.clone(), 20.0),
+                                    widget::text_font(assets.font_exo2.clone(), 20.0),
                                     TextColor(if is_locked {
-                                        theme::LOCKED_TEXT
+                                        ui_palette::LOCKED_TEXT
                                     } else {
-                                        theme::TEXT_WHITE
+                                        ui_palette::TEXT_WHITE
                                     }),
                                 ));
                             });
@@ -1197,15 +1196,15 @@ fn spawn_in_battle_inspect_overlay(
                 } else if unit.status_effects.is_empty() {
                     panel.spawn((
                         Text::new(loc.tr("NONE")),
-                        theme::text_font(assets.font_exo2.clone(), 20.0),
-                        TextColor(theme::TAB_INACTIVE_TEXT),
+                        widget::text_font(assets.font_exo2.clone(), 20.0),
+                        TextColor(ui_palette::TAB_INACTIVE_TEXT),
                     ));
                 } else {
                     for se in &unit.status_effects {
                         panel.spawn((
                             Text::new(se.description(loc)),
-                            theme::text_font(assets.font_exo2.clone(), 20.0),
-                            TextColor(theme::TEXT_WHITE),
+                            widget::text_font(assets.font_exo2.clone(), 20.0),
+                            TextColor(ui_palette::TEXT_WHITE),
                         ));
                     }
                 }
@@ -1218,16 +1217,16 @@ fn spawn_in_battle_inspect_overlay(
                 StyledButton::default(),
                 Node {
                     align_self: AlignSelf::Center,
-                    ..theme::styled_button_node(240.0)
+                    ..widget::styled_button_node(240.0)
                 },
-                BackgroundColor(theme::PANEL_BG),
-                BorderColor::all(theme::BUTTON_BORDER),
+                BackgroundColor(ui_palette::PANEL_BG),
+                BorderColor::all(ui_palette::BUTTON_BORDER),
             ))
             .with_children(|btn| {
                 btn.spawn((
                     Text::new(loc.tr("RETURN")),
-                    theme::text_font(assets.font_exo2.clone(), 24.0),
-                    TextColor(theme::TEXT_WHITE),
+                    widget::text_font(assets.font_exo2.clone(), 24.0),
+                    TextColor(ui_palette::TEXT_WHITE),
                 ));
             });
         });
@@ -1250,12 +1249,12 @@ fn spawn_stat_line(
         .with_children(|r| {
             r.spawn((
                 Text::new(label),
-                theme::text_font(assets.font_exo2.clone(), 18.0),
+                widget::text_font(assets.font_exo2.clone(), 18.0),
                 TextColor(label_color),
             ));
             r.spawn((
                 Text::new(value),
-                theme::text_font(assets.font_exo2.clone(), 18.0),
+                widget::text_font(assets.font_exo2.clone(), 18.0),
                 TextColor(value_color),
             ));
         });
@@ -1274,11 +1273,11 @@ fn spawn_stat_pair_line(
     let fmt = |v: i32, b: i32| -> (String, Color) {
         let diff = v - b;
         if diff > 0 {
-            (format!("{v} (+{diff})"), theme::STAT_ADVANTAGE)
+            (format!("{v} (+{diff})"), ui_palette::STAT_ADVANTAGE)
         } else if diff < 0 {
-            (format!("{v} ({diff})"), theme::STAT_DISADVANTAGE)
+            (format!("{v} ({diff})"), ui_palette::STAT_DISADVANTAGE)
         } else {
-            (v.to_string(), theme::TEXT_WHITE)
+            (v.to_string(), ui_palette::TEXT_WHITE)
         }
     };
     let (s1, c1) = fmt(v1, b1);
@@ -1293,22 +1292,22 @@ fn spawn_stat_pair_line(
         .with_children(|r| {
             r.spawn((
                 Text::new(format!("{l1} ")),
-                theme::text_font(assets.font_exo2.clone(), 18.0),
-                TextColor(theme::TEXT_WHITE),
+                widget::text_font(assets.font_exo2.clone(), 18.0),
+                TextColor(ui_palette::TEXT_WHITE),
             ));
             r.spawn((
                 Text::new(s1),
-                theme::text_font(assets.font_exo2.clone(), 18.0),
+                widget::text_font(assets.font_exo2.clone(), 18.0),
                 TextColor(c1),
             ));
             r.spawn((
                 Text::new(format!("{l2} ")),
-                theme::text_font(assets.font_exo2.clone(), 18.0),
-                TextColor(theme::TEXT_WHITE),
+                widget::text_font(assets.font_exo2.clone(), 18.0),
+                TextColor(ui_palette::TEXT_WHITE),
             ));
             r.spawn((
                 Text::new(s2),
-                theme::text_font(assets.font_exo2.clone(), 18.0),
+                widget::text_font(assets.font_exo2.clone(), 18.0),
                 TextColor(c2),
             ));
         });

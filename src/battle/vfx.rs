@@ -6,7 +6,7 @@ use crate::data::battle::PincerOrientation;
 use crate::data::skills::SkillEffectKind;
 use crate::data::status_effects::StatusParticleKind;
 use crate::state::AppState;
-use crate::theme;
+use crate::theme::prelude::*;
 
 use super::grid::{UnitId, board_local_to_world, cell_to_world};
 use super::state::BattleState;
@@ -374,7 +374,7 @@ pub fn spawn_damage_number(
         return;
     }
     let color = if value < 0 {
-        theme::HEAL_NUMBER
+        ui_palette::HEAL_NUMBER
     } else {
         Color::WHITE
     };
@@ -382,7 +382,7 @@ pub fn spawn_damage_number(
     commands.spawn((
         DespawnOnExit(AppState::Battle),
         Text2d::new(value.abs().to_string()),
-        theme::text_font(assets.font_cinzel.clone(), 44.0),
+        widget::text_font(assets.font_cinzel.clone(), 44.0),
         TextColor(color),
         Transform::from_translation(Vec3::new(world_pos.x, start_y, 25.0))
             .with_scale(Vec3::splat(0.3)),
@@ -404,9 +404,9 @@ pub fn spawn_pincer_highlight(
     is_player: bool,
 ) {
     let base_color = if is_player {
-        theme::PLAYER_PINCER
+        ui_palette::PLAYER_PINCER
     } else {
-        theme::ENEMY_PINCER
+        ui_palette::ENEMY_PINCER
     };
 
     let start_local = super::grid::cell_to_board_local(start_cell);
@@ -503,9 +503,9 @@ pub fn spawn_skill_popup(
     }
     let text = lines.join("\n");
     let border_color = if is_player {
-        theme::BUTTON_BORDER
+        ui_palette::BUTTON_BORDER
     } else {
-        theme::ENEMY_GLOW
+        ui_palette::ENEMY_GLOW
     };
     let panel_width = (lines.iter().map(|l| l.len()).max().unwrap_or(10) as f32 * 11.5 + 32.0)
         .clamp(160.0, 320.0);
@@ -551,7 +551,7 @@ pub fn spawn_skill_popup(
             ));
             parent.spawn((
                 Text2d::new(text),
-                theme::text_font(assets.font_exo2.clone(), 18.0),
+                widget::text_font(assets.font_exo2.clone(), 18.0),
                 TextColor(Color::WHITE),
                 TextLayout::justify(Justify::Center),
                 Transform::from_xyz(0.0, 0.0, 0.1),

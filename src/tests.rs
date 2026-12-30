@@ -909,7 +909,7 @@ fn build_headless_test_app(
     )
     // Register ImageLoader explicitly since RenderPlugin/TexturePlugin is disabled in headless tests.
     .register_asset_loader(ImageLoader::new(CompressedImageFormats::empty()))
-    .insert_resource(ClearColor(crate::theme::SCREEN_BG))
+    .insert_resource(ClearColor(crate::theme::palette::SCREEN_BG))
     .insert_resource(save_data)
     .insert_resource(localization)
     .init_state::<AppState>()
@@ -919,6 +919,7 @@ fn build_headless_test_app(
         GameAssetsPlugin,
         AudioManagerPlugin,
         SceneTransitionPlugin,
+        crate::theme::plugin,
         GameUiPlugin,
         BattlePlugin,
     ));
@@ -2326,7 +2327,7 @@ fn battle_hud_places_rewards_on_left_and_weapon_triangle_below_right_buttons() {
 #[test]
 fn settings_reset_data_confirmation_popup_cancel_and_confirm() {
     use crate::state::AppState;
-    use crate::ui::common::UiButtonActivated;
+    use crate::theme::interaction::UiButtonActivated;
     use crate::ui::main_menu::{ResetConfirmPopup, SettingsButton};
 
     let mut modified_save = SaveData {
@@ -2443,7 +2444,7 @@ fn diagonal_movement_setting_and_drag_behavior() {
     use crate::battle::grid::cell_to_board_local;
     use crate::battle::state::{BattlePhase, BattleState};
     use crate::state::{AppState, NavigationContext};
-    use crate::ui::common::UiButtonActivated;
+    use crate::theme::interaction::UiButtonActivated;
     use crate::ui::main_menu::SettingsButton;
 
     // 1. Settings button toggles `SaveData.allow_diagonal_movement`
@@ -2975,7 +2976,7 @@ fn settings_three_tabs_and_dissolve_duration_with_pop_in_hold() {
     };
     use crate::battle::state::{BattlePhase, BattleState, PostDeadNext};
     use crate::state::{AppState, NavigationContext};
-    use crate::ui::common::UiButtonActivated;
+    use crate::theme::interaction::UiButtonActivated;
     use crate::ui::main_menu::{SettingsButton, SettingsMenuState, SettingsTab, SettingsTabPanel};
 
     let mut app =

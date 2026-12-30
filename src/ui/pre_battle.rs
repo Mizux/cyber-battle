@@ -7,12 +7,7 @@ use crate::data::skills::get_skill_def;
 use crate::localization::Localization;
 use crate::save_data::{MAX_SQUAD_SIZE, MIN_SQUAD_SIZE, SaveData};
 use crate::state::{AppState, NavigationContext, SceneTransition};
-use crate::theme;
-
-use super::common::{
-    UiButtonActivated, spawn_screen_root, spawn_themed_button, spawn_unit_icon,
-    spawn_unit_stats_container,
-};
+use crate::theme::prelude::*;
 
 #[derive(Component)]
 enum PreBattleButton {
@@ -96,7 +91,7 @@ fn spawn_pre_battle_menu(
     loc: Res<Localization>,
     save_data: Res<SaveData>,
 ) {
-    spawn_screen_root(&mut commands, AppState::PreBattle, 44.0).with_children(|root| {
+    widget::screen_root(&mut commands, AppState::PreBattle, 44.0).with_children(|root| {
         root.spawn(Node {
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
@@ -109,8 +104,8 @@ fn spawn_pre_battle_menu(
         .with_children(|col| {
             col.spawn((
                 Text::new(loc.tr("BATTLES")),
-                theme::text_font(assets.font_exo2.clone(), 28.0),
-                TextColor(theme::TEXT_WHITE),
+                widget::text_font(assets.font_exo2.clone(), 28.0),
+                TextColor(ui_palette::TEXT_WHITE),
                 Node {
                     margin: UiRect::vertical(Val::Px(12.0)),
                     ..default()
@@ -138,7 +133,7 @@ fn spawn_pre_battle_menu(
                         ..default()
                     })
                     .with_children(|row| {
-                        spawn_themed_button(
+                        widget::themed_button(
                             row,
                             &assets,
                             loc.tr(def.title_key),
@@ -191,8 +186,8 @@ fn spawn_pre_battle_menu(
 
                         row.spawn((
                             Text::new(format!("{}: {}", loc.tr("BATTLES"), info.phases_count)),
-                            theme::text_font(assets.font_exo2.clone(), 22.0),
-                            TextColor(theme::TEXT_WHITE),
+                            widget::text_font(assets.font_exo2.clone(), 22.0),
+                            TextColor(ui_palette::TEXT_WHITE),
                         ));
                     });
                 }
@@ -206,7 +201,7 @@ fn spawn_pre_battle_menu(
                 ..default()
             })
             .with_children(|bottom| {
-                spawn_themed_button(
+                widget::themed_button(
                     bottom,
                     &assets,
                     loc.tr("SQUAD"),
@@ -214,7 +209,7 @@ fn spawn_pre_battle_menu(
                     false,
                     PreBattleButton::Squad,
                 );
-                spawn_themed_button(
+                widget::themed_button(
                     bottom,
                     &assets,
                     loc.tr("RETURN_TO_MAIN_MENU"),
@@ -251,8 +246,8 @@ fn spawn_weapon_count(
             ));
             r.spawn((
                 Text::new(count.to_string()),
-                theme::text_font(assets.font_exo2.clone(), 22.0),
-                TextColor(theme::TEXT_WHITE),
+                widget::text_font(assets.font_exo2.clone(), 22.0),
+                TextColor(ui_palette::TEXT_WHITE),
             ));
         });
 }
@@ -337,7 +332,7 @@ fn build_squad_ui(
     highlight_slot: Option<usize>,
     selected_swap_slot: Option<usize>,
 ) {
-    spawn_screen_root(commands, AppState::Squad, 40.0).with_children(|root| {
+    widget::screen_root(commands, AppState::Squad, 40.0).with_children(|root| {
         root.spawn(Node {
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
@@ -349,13 +344,13 @@ fn build_squad_ui(
         .with_children(|col| {
             col.spawn((
                 Text::new(loc.tr("SQUAD")),
-                theme::text_font(assets.font_exo2.clone(), 28.0),
-                TextColor(theme::TEXT_WHITE),
+                widget::text_font(assets.font_exo2.clone(), 28.0),
+                TextColor(ui_palette::TEXT_WHITE),
             ));
             col.spawn((
                 Text::new(loc.tr("SQUAD_DESCRIPTION")),
-                theme::text_font(assets.font_exo2.clone(), 20.0),
-                TextColor(theme::TAB_INACTIVE_TEXT),
+                widget::text_font(assets.font_exo2.clone(), 20.0),
+                TextColor(ui_palette::TAB_INACTIVE_TEXT),
             ));
 
             col.spawn(Node {
@@ -385,7 +380,7 @@ fn build_squad_ui(
                         ..default()
                     })
                     .with_children(|row| {
-                        spawn_unit_icon(
+                        widget::unit_icon(
                             row,
                             assets,
                             owned.character_id,
@@ -402,13 +397,13 @@ fn build_squad_ui(
                         .with_children(|info| {
                             info.spawn((
                                 Text::new(loc.tr(&def.name)),
-                                theme::text_font(assets.font_exo2.clone(), 24.0),
-                                TextColor(theme::TEXT_WHITE),
+                                widget::text_font(assets.font_exo2.clone(), 24.0),
+                                TextColor(ui_palette::TEXT_WHITE),
                             ));
-                            spawn_unit_stats_container(info, assets, &stats, None);
+                            widget::unit_stats_container(info, assets, &stats, None);
                         });
 
-                        spawn_themed_button(
+                        widget::themed_button(
                             row,
                             assets,
                             loc.tr("CHANGE"),
@@ -421,7 +416,7 @@ fn build_squad_ui(
             });
 
             if save_data.active_units.len() < MAX_SQUAD_SIZE {
-                spawn_themed_button(
+                widget::themed_button(
                     col,
                     assets,
                     loc.tr("ADD_UNIT"),
@@ -432,7 +427,7 @@ fn build_squad_ui(
             }
 
             let return_disabled = save_data.active_units.len() < MIN_SQUAD_SIZE;
-            spawn_themed_button(
+            widget::themed_button(
                 col,
                 assets,
                 loc.tr("RETURN"),
@@ -571,7 +566,7 @@ fn spawn_change_unit_menu(
         .map(|c| c.compute_stats());
     let remove_disabled = nav.changing_character_index.is_none();
 
-    spawn_screen_root(&mut commands, AppState::ChangeUnit, 40.0).with_children(|root| {
+    widget::screen_root(&mut commands, AppState::ChangeUnit, 40.0).with_children(|root| {
         root.spawn(Node {
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
@@ -581,7 +576,7 @@ fn spawn_change_unit_menu(
             ..default()
         })
         .with_children(|col| {
-            spawn_themed_button(
+            widget::themed_button(
                 col,
                 &assets,
                 loc.tr("REMOVE"),
@@ -615,7 +610,7 @@ fn spawn_change_unit_menu(
                         ..default()
                     })
                     .with_children(|row| {
-                        spawn_unit_icon(
+                        widget::unit_icon(
                             row,
                             &assets,
                             owned.character_id,
@@ -632,10 +627,10 @@ fn spawn_change_unit_menu(
                         .with_children(|info| {
                             info.spawn((
                                 Text::new(loc.tr(&def.name)),
-                                theme::text_font(assets.font_exo2.clone(), 24.0),
-                                TextColor(theme::TEXT_WHITE),
+                                widget::text_font(assets.font_exo2.clone(), 24.0),
+                                TextColor(ui_palette::TEXT_WHITE),
                             ));
-                            spawn_unit_stats_container(
+                            widget::unit_stats_container(
                                 info,
                                 &assets,
                                 &stats,
@@ -643,7 +638,7 @@ fn spawn_change_unit_menu(
                             );
                         });
 
-                        spawn_themed_button(
+                        widget::themed_button(
                             row,
                             &assets,
                             loc.tr("CHOOSE"),
@@ -655,7 +650,7 @@ fn spawn_change_unit_menu(
                 }
             });
 
-            spawn_themed_button(
+            widget::themed_button(
                 col,
                 &assets,
                 loc.tr("RETURN"),
@@ -744,7 +739,7 @@ fn spawn_view_unit_menu(
     let stats = owned.compute_stats();
     let unlocked = def.unlocked_skills(owned.level);
 
-    spawn_screen_root(&mut commands, AppState::ViewUnit, 40.0).with_children(|root| {
+    widget::screen_root(&mut commands, AppState::ViewUnit, 40.0).with_children(|root| {
         root.spawn(Node {
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
@@ -756,8 +751,8 @@ fn spawn_view_unit_menu(
         .with_children(|col| {
             col.spawn((
                 Text::new(loc.tr(&def.name).to_uppercase()),
-                theme::text_font(assets.font_exo2.clone(), 28.0),
-                TextColor(theme::TEXT_WHITE),
+                widget::text_font(assets.font_exo2.clone(), 28.0),
+                TextColor(ui_palette::TEXT_WHITE),
             ));
 
             col.spawn(Node {
@@ -785,14 +780,14 @@ fn spawn_view_unit_menu(
                     ..default()
                 })
                 .with_children(|right| {
-                    spawn_unit_icon(
+                    widget::unit_icon(
                         right,
                         &assets,
                         owned.character_id,
                         Name::new("ViewIcon"),
                         false,
                     );
-                    spawn_unit_stats_container(right, &assets, &stats, None);
+                    widget::unit_stats_container(right, &assets, &stats, None);
                 });
             });
 
@@ -808,8 +803,8 @@ fn spawn_view_unit_menu(
                     overflow: Overflow::scroll_y(),
                     ..default()
                 },
-                BackgroundColor(theme::PANEL_BG),
-                BorderColor::all(theme::DISABLED_BORDER),
+                BackgroundColor(ui_palette::PANEL_BG),
+                BorderColor::all(ui_palette::DISABLED_BORDER),
             ))
             .with_children(|panel| {
                 for &skill_id in &def.skills {
@@ -835,18 +830,18 @@ fn spawn_view_unit_menu(
                             ));
                             srow.spawn((
                                 Text::new(desc),
-                                theme::text_font(assets.font_exo2.clone(), 22.0),
+                                widget::text_font(assets.font_exo2.clone(), 22.0),
                                 TextColor(if is_locked {
-                                    theme::LOCKED_TEXT
+                                    ui_palette::LOCKED_TEXT
                                 } else {
-                                    theme::TEXT_WHITE
+                                    ui_palette::TEXT_WHITE
                                 }),
                             ));
                         });
                 }
             });
 
-            spawn_themed_button(
+            widget::themed_button(
                 col,
                 &assets,
                 loc.tr("RETURN"),

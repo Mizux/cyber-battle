@@ -8,9 +8,7 @@ use crate::data::support::{SupportPair, get_support_dialogue};
 use crate::localization::Localization;
 use crate::save_data::SaveData;
 use crate::state::{AppState, NavigationContext, SceneTransition};
-use crate::theme;
-
-use super::common::{UiButtonActivated, spawn_screen_root, spawn_themed_button};
+use crate::theme::prelude::*;
 
 #[derive(Resource, Default)]
 struct ScriptCutsceneState {
@@ -175,7 +173,7 @@ fn start_script_cutscene(
         return;
     }
 
-    spawn_screen_root(commands, current_state, 50.0).with_children(|root| {
+    widget::screen_root(commands, current_state, 50.0).with_children(|root| {
         root.spawn(Node {
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
@@ -201,7 +199,7 @@ fn start_script_cutscene(
                 ..default()
             })
             .with_children(|r| {
-                spawn_themed_button(r, assets, loc.tr("SKIP"), 160.0, false, CutsceneSkipButton);
+                widget::themed_button(r, assets, loc.tr("SKIP"), 160.0, false, CutsceneSkipButton);
             });
         });
     });
@@ -293,8 +291,8 @@ fn update_script_cutscene(
                 };
                 parent.spawn((
                     Text::new(shown),
-                    theme::text_font(assets.font_garamond.clone(), 24.0),
-                    TextColor(theme::TEXT_WHITE),
+                    widget::text_font(assets.font_garamond.clone(), 24.0),
+                    TextColor(ui_palette::TEXT_WHITE),
                 ));
             }
         });
@@ -395,7 +393,7 @@ fn start_dialogue_cutscene(
         return;
     }
 
-    spawn_screen_root(commands, current_state, 40.0).with_children(|root| {
+    widget::screen_root(commands, current_state, 40.0).with_children(|root| {
         root.spawn(Node {
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
@@ -423,7 +421,7 @@ fn start_dialogue_cutscene(
                 ..default()
             })
             .with_children(|r| {
-                spawn_themed_button(r, assets, loc.tr("SKIP"), 160.0, false, CutsceneSkipButton);
+                widget::themed_button(r, assets, loc.tr("SKIP"), 160.0, false, CutsceneSkipButton);
             });
         });
     });
@@ -504,9 +502,9 @@ fn update_dialogue_cutscene(
                 }
                 let is_past = idx < state.current_line;
                 let text_color = if is_past {
-                    theme::LOCKED_TEXT
+                    ui_palette::LOCKED_TEXT
                 } else {
-                    theme::TEXT_WHITE
+                    ui_palette::TEXT_WHITE
                 };
                 let full_text = loc.tr(&entry.line);
                 let shown: String = if is_past {
@@ -554,13 +552,13 @@ fn update_dialogue_cutscene(
                             }
                             spk.spawn((
                                 Text::new(loc.tr(&entry.speaker)),
-                                theme::text_font(assets.font_exo2.clone(), 18.0),
+                                widget::text_font(assets.font_exo2.clone(), 18.0),
                                 TextColor(text_color),
                             ));
                         });
 
                         row.spawn((
-                            theme::nine_slice_image(
+                            widget::nine_slice_image(
                                 assets.red_panel.clone(),
                                 25.0,
                                 25.0,
@@ -577,7 +575,7 @@ fn update_dialogue_cutscene(
                         .with_children(|bubble| {
                             bubble.spawn((
                                 Text::new(shown),
-                                theme::text_font(assets.font_exo2.clone(), 22.0),
+                                widget::text_font(assets.font_exo2.clone(), 22.0),
                                 TextColor(text_color),
                             ));
                         });
@@ -603,7 +601,7 @@ fn enter_support_selection(
     let max_support = save_data.max_support_level();
     let mut any_enabled = false;
 
-    spawn_screen_root(&mut commands, AppState::SupportSelection, 50.0).with_children(|root| {
+    widget::screen_root(&mut commands, AppState::SupportSelection, 50.0).with_children(|root| {
         root.spawn(Node {
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
@@ -616,15 +614,15 @@ fn enter_support_selection(
         .with_children(|col| {
             col.spawn((
                 Text::new(loc.tr("POST_BATTLE")),
-                theme::text_font(assets.font_exo2.clone(), 24.0),
-                TextColor(theme::TEXT_WHITE),
+                widget::text_font(assets.font_exo2.clone(), 24.0),
+                TextColor(ui_palette::TEXT_WHITE),
                 TextLayout::justify(Justify::Center),
             ));
 
             col.spawn((
                 Text::new(loc.tr("CHOOSE_A_PAIR")),
-                theme::text_font(assets.font_exo2.clone(), 24.0),
-                TextColor(theme::TEXT_WHITE),
+                widget::text_font(assets.font_exo2.clone(), 24.0),
+                TextColor(ui_palette::TEXT_WHITE),
                 TextLayout::justify(Justify::Center),
             ));
 
@@ -642,7 +640,7 @@ fn enter_support_selection(
                         any_enabled = true;
                     }
                     let label = format!("{} Lv. {}", loc.tr(pair.key()), next_lvl);
-                    spawn_themed_button(
+                    widget::themed_button(
                         btns,
                         &assets,
                         &label,
@@ -653,7 +651,7 @@ fn enter_support_selection(
                 }
 
                 if !any_enabled {
-                    spawn_themed_button(
+                    widget::themed_button(
                         btns,
                         &assets,
                         loc.tr("RETURN"),

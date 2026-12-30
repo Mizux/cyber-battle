@@ -1,73 +1,56 @@
+//! Helper functions for creating common themed UI widgets.
+
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
-use bevy::ui::{InteractionDisabled, Pressed};
-use bevy::ui_widgets::{Activate, Button as UiButton};
+use bevy::ui::InteractionDisabled;
+use bevy::ui_widgets::Button as UiButton;
 
 use crate::assets::GameAssets;
 use crate::data::characters::{CharacterId, get_character_def};
 use crate::data::stats::Stats;
-use crate::state::AppState;
-use crate::theme::{self, StyledButton};
+use crate::theme::{interaction::StyledButton, palette};
 
-/// Buffered message emitted whenever any `bevy::ui_widgets::Button` is activated.
-#[derive(Message, Debug, Clone, Copy)]
-pub struct UiButtonActivated(pub Entity);
-
-/// Global observer bridging Bevy 0.20 `ui_widgets::Activate` entity events to `UiButtonActivated`.
-pub fn forward_button_activate(
-    activate: On<Activate>,
-    mut writer: MessageWriter<UiButtonActivated>,
-) {
-    writer.write(UiButtonActivated(activate.entity));
+pub fn text_font(font: Handle<Font>, size: f32) -> TextFont {
+    TextFont::from_font_size(size).with_font(font)
 }
 
-/// Keeps all `StyledButton` visuals synchronized with Godot `theme.tres` states.
-pub fn update_styled_buttons(
-    mut btn_q: Query<(
-        &StyledButton,
-        &Hovered,
-        Has<Pressed>,
-        &mut BackgroundColor,
-        &mut BorderColor,
-        Option<&Children>,
-    )>,
-    mut text_q: Query<&mut TextColor>,
-) {
-    for (styled, hovered, pressed, mut bg, mut border, children) in &mut btn_q {
-        if styled.disabled {
-            bg.0 = theme::SCREEN_BG;
-            *border = BorderColor::all(theme::DISABLED_BORDER);
-            if let Some(ch) = children {
-                for c in ch.iter() {
-                    if let Ok(mut tc) = text_q.get_mut(c) {
-                        tc.0 = theme::TEXT_DISABLED;
-                    }
-                }
-            }
-            continue;
-        }
-
-        *border = BorderColor::all(theme::BUTTON_BORDER);
-        bg.0 = if pressed {
-            theme::BUTTON_PRESSED_BG
-        } else if hovered.get() {
-            theme::BUTTON_HOVER_BG
-        } else {
-            theme::PANEL_BG
-        };
-        if let Some(ch) = children {
-            for c in ch.iter() {
-                if let Ok(mut tc) = text_q.get_mut(c) {
-                    tc.0 = theme::TEXT_WHITE;
-                }
-            }
-        }
+pub fn nine_slice_image(image: Handle<Image>, l: f32, t: f32, r: f32, b: f32) -> ImageNode {
+    ImageNode {
+        image,
+        image_mode: NodeImageMode::Sliced(TextureSlicer {
+            border: BorderRect {
+                min_inset: Vec2::new(l, t),
+                max_inset: Vec2::new(r, b),
+            },
+            center_scale_mode: SliceScaleMode::Stretch,
+            sides_scale_mode: SliceScaleMode::Stretch,
+            max_corner_scale: 1.0,
+        }),
+        ..default()
     }
 }
 
-pub fn spawn_screen_root<'a>(
+pub fn styled_button_node(min_width: f32) -> Node {
+    Node {
+        min_width: Val::Px(min_width),
+        padding: UiRect {
+            left: Val::Px(12.0),
+            right: Val::Px(12.0),
+            top: Val::Px(16.0),
+            bottom: Val::Px(16.0),
+        },
+        border: UiRect::all(Val::Px(2.0)),
+        border_radius: BorderRadius::all(Val::Px(16.0)),
+        justify_content: JustifyContent::Center,
+        align_items: AlignItems::Center,
+        ..default()
+    }
+}
+
+/// Spawns a full-screen root node that despawns automatically when exiting `state`.
+pub fn screen_root<'a, S: States>(
     commands: &'a mut Commands,
-    state: AppState,
+    state: S,
     padding: f32,
 ) -> EntityCommands<'a> {
     commands.spawn((
@@ -80,11 +63,36 @@ pub fn spawn_screen_root<'a>(
             align_items: AlignItems::Center,
             ..default()
         },
-        BackgroundColor(theme::SCREEN_BG),
+        BackgroundColor(palette::SCREEN_BG),
     ))
 }
 
-pub fn spawn_themed_button<M: Component>(
+/// Spawns a full-screen menu root node above HUD overlays (`GlobalZIndex(110)`).
+pub fn menu_root<'a, S: States>(
+    commands: &'a mut Commands,
+    state: S,
+    padding: f32,
+    background: Color,
+) -> EntityCommands<'a> {
+    commands.spawn((
+        DespawnOnExit(state),
+        GlobalZIndex(110),
+        Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(0.0),
+            top: Val::Px(0.0),
+            width: Val::Percent(100.0),
+            height: Val::Percent(100.0),
+            padding: UiRect::all(Val::Px(padding)),
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Center,
+            ..default()
+        },
+        BackgroundColor(background),
+    ))
+}
+
+pub fn themed_button<M: Component>(
     parent: &mut ChildSpawnerCommands,
     assets: &GameAssets,
     label: &str,
@@ -97,16 +105,16 @@ pub fn spawn_themed_button<M: Component>(
         UiButton,
         Hovered::default(),
         StyledButton { disabled },
-        theme::styled_button_node(min_width),
+        styled_button_node(min_width),
         BackgroundColor(if disabled {
-            theme::SCREEN_BG
+            palette::SCREEN_BG
         } else {
-            theme::PANEL_BG
+            palette::PANEL_BG
         }),
         BorderColor::all(if disabled {
-            theme::DISABLED_BORDER
+            palette::DISABLED_BORDER
         } else {
-            theme::BUTTON_BORDER
+            palette::BUTTON_BORDER
         }),
     ));
     if disabled {
@@ -115,18 +123,18 @@ pub fn spawn_themed_button<M: Component>(
     ec.with_children(|btn| {
         btn.spawn((
             Text::new(label),
-            theme::text_font(assets.font_exo2.clone(), 24.0),
+            text_font(assets.font_exo2.clone(), 24.0),
             TextColor(if disabled {
-                theme::TEXT_DISABLED
+                palette::TEXT_DISABLED
             } else {
-                theme::TEXT_WHITE
+                palette::TEXT_WHITE
             }),
         ));
     });
 }
 
 /// Spawns a 100x100 `UnitIcon` matching `ui/pre_battle_menu/unit_icon.tscn`.
-pub fn spawn_unit_icon<M: Component>(
+pub fn unit_icon<M: Component>(
     parent: &mut ChildSpawnerCommands,
     assets: &GameAssets,
     character_id: CharacterId,
@@ -150,7 +158,7 @@ pub fn spawn_unit_icon<M: Component>(
                 ..default()
             },
             BorderColor::all(if highlighted {
-                theme::BUTTON_BORDER
+                palette::BUTTON_BORDER
             } else {
                 Color::NONE
             }),
@@ -177,7 +185,7 @@ pub fn spawn_unit_icon<M: Component>(
             ));
             // 9-slice red border overlay
             icon_root.spawn((
-                theme::nine_slice_image(assets.red_panel_border.clone(), 30.0, 30.0, 30.0, 30.0),
+                nine_slice_image(assets.red_panel_border.clone(), 30.0, 30.0, 30.0, 30.0),
                 Node {
                     position_type: PositionType::Absolute,
                     width: Val::Px(100.0),
@@ -201,7 +209,7 @@ pub fn spawn_unit_icon<M: Component>(
 }
 
 /// Spawns the 3-row 18px `UnitStatsContainer` with optional comparison diff coloring.
-pub fn spawn_unit_stats_container(
+pub fn unit_stats_container(
     parent: &mut ChildSpawnerCommands,
     assets: &GameAssets,
     stats: &Stats,
@@ -211,14 +219,14 @@ pub fn spawn_unit_stats_container(
         if let Some(c) = cmp {
             let diff = base - c;
             if diff > 0 {
-                (format!("{base} (+{diff})"), theme::STAT_ADVANTAGE)
+                (format!("{base} (+{diff})"), palette::STAT_ADVANTAGE)
             } else if diff < 0 {
-                (format!("{base} ({diff})"), theme::STAT_DISADVANTAGE)
+                (format!("{base} ({diff})"), palette::STAT_DISADVANTAGE)
             } else {
-                (base.to_string(), theme::TEXT_WHITE)
+                (base.to_string(), palette::TEXT_WHITE)
             }
         } else {
-            (base.to_string(), theme::TEXT_WHITE)
+            (base.to_string(), palette::TEXT_WHITE)
         }
     };
 
@@ -248,8 +256,8 @@ pub fn spawn_unit_stats_container(
             .with_children(|r| {
                 r.spawn((
                     Text::new("HP:"),
-                    theme::text_font(assets.font_exo2.clone(), 18.0),
-                    TextColor(theme::TEXT_WHITE),
+                    text_font(assets.font_exo2.clone(), 18.0),
+                    TextColor(palette::TEXT_WHITE),
                     Node {
                         min_width: Val::Px(48.0),
                         ..default()
@@ -257,7 +265,7 @@ pub fn spawn_unit_stats_container(
                 ));
                 r.spawn((
                     Text::new(hp_s),
-                    theme::text_font(assets.font_exo2.clone(), 18.0),
+                    text_font(assets.font_exo2.clone(), 18.0),
                     TextColor(hp_c),
                     Node {
                         min_width: Val::Px(86.0),
@@ -266,8 +274,8 @@ pub fn spawn_unit_stats_container(
                 ));
                 r.spawn((
                     Text::new("LVL:"),
-                    theme::text_font(assets.font_exo2.clone(), 18.0),
-                    TextColor(theme::TEXT_WHITE),
+                    text_font(assets.font_exo2.clone(), 18.0),
+                    TextColor(palette::TEXT_WHITE),
                     Node {
                         min_width: Val::Px(48.0),
                         ..default()
@@ -275,7 +283,7 @@ pub fn spawn_unit_stats_container(
                 ));
                 r.spawn((
                     Text::new(lvl_s),
-                    theme::text_font(assets.font_exo2.clone(), 18.0),
+                    text_font(assets.font_exo2.clone(), 18.0),
                     TextColor(lvl_c),
                 ));
             });
@@ -289,8 +297,8 @@ pub fn spawn_unit_stats_container(
             .with_children(|r| {
                 r.spawn((
                     Text::new("ATK:"),
-                    theme::text_font(assets.font_exo2.clone(), 18.0),
-                    TextColor(theme::TEXT_WHITE),
+                    text_font(assets.font_exo2.clone(), 18.0),
+                    TextColor(palette::TEXT_WHITE),
                     Node {
                         min_width: Val::Px(48.0),
                         ..default()
@@ -298,7 +306,7 @@ pub fn spawn_unit_stats_container(
                 ));
                 r.spawn((
                     Text::new(atk_s),
-                    theme::text_font(assets.font_exo2.clone(), 18.0),
+                    text_font(assets.font_exo2.clone(), 18.0),
                     TextColor(atk_c),
                     Node {
                         min_width: Val::Px(86.0),
@@ -307,8 +315,8 @@ pub fn spawn_unit_stats_container(
                 ));
                 r.spawn((
                     Text::new("DEF:"),
-                    theme::text_font(assets.font_exo2.clone(), 18.0),
-                    TextColor(theme::TEXT_WHITE),
+                    text_font(assets.font_exo2.clone(), 18.0),
+                    TextColor(palette::TEXT_WHITE),
                     Node {
                         min_width: Val::Px(48.0),
                         ..default()
@@ -316,7 +324,7 @@ pub fn spawn_unit_stats_container(
                 ));
                 r.spawn((
                     Text::new(def_s),
-                    theme::text_font(assets.font_exo2.clone(), 18.0),
+                    text_font(assets.font_exo2.clone(), 18.0),
                     TextColor(def_c),
                 ));
             });
@@ -330,8 +338,8 @@ pub fn spawn_unit_stats_container(
             .with_children(|r| {
                 r.spawn((
                     Text::new("SATK:"),
-                    theme::text_font(assets.font_exo2.clone(), 18.0),
-                    TextColor(theme::TEXT_WHITE),
+                    text_font(assets.font_exo2.clone(), 18.0),
+                    TextColor(palette::TEXT_WHITE),
                     Node {
                         min_width: Val::Px(48.0),
                         ..default()
@@ -339,7 +347,7 @@ pub fn spawn_unit_stats_container(
                 ));
                 r.spawn((
                     Text::new(satk_s),
-                    theme::text_font(assets.font_exo2.clone(), 18.0),
+                    text_font(assets.font_exo2.clone(), 18.0),
                     TextColor(satk_c),
                     Node {
                         min_width: Val::Px(86.0),
@@ -348,8 +356,8 @@ pub fn spawn_unit_stats_container(
                 ));
                 r.spawn((
                     Text::new("SDEF:"),
-                    theme::text_font(assets.font_exo2.clone(), 18.0),
-                    TextColor(theme::TEXT_WHITE),
+                    text_font(assets.font_exo2.clone(), 18.0),
+                    TextColor(palette::TEXT_WHITE),
                     Node {
                         min_width: Val::Px(48.0),
                         ..default()
@@ -357,7 +365,7 @@ pub fn spawn_unit_stats_container(
                 ));
                 r.spawn((
                     Text::new(sdef_s),
-                    theme::text_font(assets.font_exo2.clone(), 18.0),
+                    text_font(assets.font_exo2.clone(), 18.0),
                     TextColor(sdef_c),
                 ));
             });

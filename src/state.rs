@@ -2,7 +2,7 @@ use bevy::prelude::*;
 
 use crate::data::chapters::ChapterId;
 use crate::data::support::SupportPair;
-use crate::theme;
+use crate::theme::palette;
 
 #[derive(States, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum AppState {
@@ -149,7 +149,7 @@ fn update_scene_transition(
     match transition.phase {
         TransitionPhase::Idle => {
             *vis = Visibility::Hidden;
-            bg.0 = theme::BLACK_TRANSPARENT;
+            bg.0 = palette::BLACK_TRANSPARENT;
         }
         TransitionPhase::FadingIn => {
             *vis = Visibility::Visible;
@@ -177,7 +177,7 @@ fn update_scene_transition(
                 transition.phase = TransitionPhase::Idle;
                 transition.timer = 0.0;
                 *vis = Visibility::Hidden;
-                bg.0 = theme::BLACK_TRANSPARENT;
+                bg.0 = palette::BLACK_TRANSPARENT;
             }
         }
     }

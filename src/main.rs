@@ -21,7 +21,7 @@ use crate::battle::BattlePlugin;
 use crate::localization::Localization;
 use crate::save_data::SaveData;
 use crate::state::{AppState, SceneTransitionPlugin};
-use crate::ui::GameUiPlugin;
+use crate::theme::palette;
 
 fn main() {
     let save_data = SaveData::load_or_default();
@@ -39,8 +39,8 @@ fn main() {
                     primary_window: Some(Window {
                         title: "Cyber Battle".to_string(),
                         resolution: WindowResolution::new(
-                            theme::WINDOW_WIDTH as u32,
-                            theme::WINDOW_HEIGHT as u32,
+                            palette::WINDOW_WIDTH as u32,
+                            palette::WINDOW_HEIGHT as u32,
                         ),
                         resizable: true,
                         canvas: Some("#bevy".to_string()),
@@ -52,7 +52,7 @@ fn main() {
                 })
                 .set(ImagePlugin::default_linear()),
         )
-        .insert_resource(ClearColor(theme::SCREEN_BG))
+        .insert_resource(ClearColor(palette::SCREEN_BG))
         .insert_resource(save_data)
         .insert_resource(localization)
         .init_state::<AppState>()
@@ -62,7 +62,8 @@ fn main() {
             GameAssetsPlugin,
             AudioManagerPlugin,
             SceneTransitionPlugin,
-            GameUiPlugin,
+            theme::plugin,
+            ui::GameUiPlugin,
             BattlePlugin,
         ))
         .run();
@@ -91,8 +92,8 @@ fn setup_camera(mut commands: Commands) {
         msaa,
         Projection::Orthographic(OrthographicProjection {
             scaling_mode: ScalingMode::AutoMin {
-                min_width: theme::WINDOW_WIDTH,
-                min_height: theme::WINDOW_HEIGHT,
+                min_width: palette::WINDOW_WIDTH,
+                min_height: palette::WINDOW_HEIGHT,
             },
             ..OrthographicProjection::default_2d()
         }),
@@ -110,8 +111,8 @@ pub(crate) fn compute_ui_scale(logical_width: f32, logical_height: f32) -> f32 {
     {
         return 1.0;
     }
-    (logical_width / theme::WINDOW_WIDTH)
-        .min(logical_height / theme::WINDOW_HEIGHT)
+    (logical_width / palette::WINDOW_WIDTH)
+        .min(logical_height / palette::WINDOW_HEIGHT)
         .max(0.1)
 }
 

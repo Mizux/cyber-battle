@@ -11,9 +11,7 @@ use crate::battle::dissolve::{
 use crate::localization::{Locale, Localization};
 use crate::save_data::SaveData;
 use crate::state::{AppState, SceneTransition};
-use crate::theme::{self, StyledButton};
-
-use super::common::{UiButtonActivated, spawn_screen_root, spawn_themed_button};
+use crate::theme::prelude::*;
 
 const CREDITS_TEXT: &str = "~ Team ~
 Panchamon: Character art
@@ -159,7 +157,7 @@ impl Plugin for MainMenuPlugin {
 }
 
 fn spawn_title_screen(mut commands: Commands, assets: Res<GameAssets>, loc: Res<Localization>) {
-    spawn_screen_root(&mut commands, AppState::Title, 50.0).with_children(|root| {
+    widget::screen_root(&mut commands, AppState::Title, 50.0).with_children(|root| {
         root.spawn(Node {
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
@@ -196,7 +194,7 @@ fn spawn_title_screen(mut commands: Commands, assets: Res<GameAssets>, loc: Res<
                 ..default()
             })
             .with_children(|btns| {
-                spawn_themed_button(
+                widget::themed_button(
                     btns,
                     &assets,
                     loc.tr("START"),
@@ -204,7 +202,7 @@ fn spawn_title_screen(mut commands: Commands, assets: Res<GameAssets>, loc: Res<
                     false,
                     TitleButton::Start,
                 );
-                spawn_themed_button(
+                widget::themed_button(
                     btns,
                     &assets,
                     loc.tr("SETTINGS"),
@@ -212,7 +210,7 @@ fn spawn_title_screen(mut commands: Commands, assets: Res<GameAssets>, loc: Res<
                     false,
                     TitleButton::Settings,
                 );
-                spawn_themed_button(
+                widget::themed_button(
                     btns,
                     &assets,
                     loc.tr("CREDITS"),
@@ -221,7 +219,7 @@ fn spawn_title_screen(mut commands: Commands, assets: Res<GameAssets>, loc: Res<
                     TitleButton::Credits,
                 );
                 #[cfg(not(target_arch = "wasm32"))]
-                spawn_themed_button(
+                widget::themed_button(
                     btns,
                     &assets,
                     loc.tr("QUIT"),
@@ -283,7 +281,7 @@ fn spawn_settings_menu(
     let active_tab = SettingsTab::Gameplay;
     commands.insert_resource(SettingsMenuState { active_tab });
 
-    spawn_screen_root(&mut commands, AppState::Settings, 40.0).with_children(|root| {
+    widget::screen_root(&mut commands, AppState::Settings, 40.0).with_children(|root| {
         root.spawn(Node {
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
@@ -298,8 +296,8 @@ fn spawn_settings_menu(
             col.spawn((
                 SettingsText::Title,
                 Text::new(loc.tr("SETTINGS").to_uppercase()),
-                theme::text_font(assets.font_exo2.clone(), 30.0),
-                TextColor(theme::TEXT_WHITE),
+                widget::text_font(assets.font_exo2.clone(), 30.0),
+                TextColor(ui_palette::TEXT_WHITE),
             ));
 
             // Tabbed settings area
@@ -343,25 +341,25 @@ fn spawn_settings_menu(
                                     ..default()
                                 },
                                 BackgroundColor(if is_active {
-                                    theme::PANEL_BG
+                                    ui_palette::PANEL_BG
                                 } else {
-                                    theme::SCREEN_BG
+                                    ui_palette::SCREEN_BG
                                 }),
                                 BorderColor::all(if is_active {
-                                    theme::BUTTON_BORDER
+                                    ui_palette::BUTTON_BORDER
                                 } else {
-                                    theme::DISABLED_BORDER
+                                    ui_palette::DISABLED_BORDER
                                 }),
                             ))
                             .with_children(|t| {
                                 t.spawn((
                                     SettingsText::TabLabel(tab),
                                     Text::new(loc.tr(tab.title_key())),
-                                    theme::text_font(assets.font_exo2.clone(), 22.0),
+                                    widget::text_font(assets.font_exo2.clone(), 22.0),
                                     TextColor(if is_active {
-                                        theme::TEXT_WHITE
+                                        ui_palette::TEXT_WHITE
                                     } else {
-                                        theme::TAB_INACTIVE_TEXT
+                                        ui_palette::TAB_INACTIVE_TEXT
                                     }),
                                 ));
                             });
@@ -381,8 +379,8 @@ fn spawn_settings_menu(
                             justify_content: JustifyContent::Center,
                             ..default()
                         },
-                        BackgroundColor(theme::PANEL_BG),
-                        BorderColor::all(theme::DISABLED_BORDER),
+                        BackgroundColor(ui_palette::PANEL_BG),
+                        BorderColor::all(ui_palette::DISABLED_BORDER),
                     ))
                     .with_children(|card| {
                         // 1. Gameplay tab panel: Language, Diagonal Movement, Dissolve Animation, Reset Data
@@ -454,16 +452,16 @@ fn spawn_settings_menu(
                                     UiButton,
                                     Hovered::default(),
                                     StyledButton::default(),
-                                    theme::styled_button_node(240.0),
-                                    BackgroundColor(theme::PANEL_BG),
-                                    BorderColor::all(theme::BUTTON_BORDER),
+                                    widget::styled_button_node(240.0),
+                                    BackgroundColor(ui_palette::PANEL_BG),
+                                    BorderColor::all(ui_palette::BUTTON_BORDER),
                                 ))
                                 .with_children(|btn| {
                                     btn.spawn((
                                         SettingsText::ResetButton,
                                         Text::new(loc.tr("RESET_DATA")),
-                                        theme::text_font(assets.font_exo2.clone(), 24.0),
-                                        TextColor(theme::TEXT_WHITE),
+                                        widget::text_font(assets.font_exo2.clone(), 24.0),
+                                        TextColor(ui_palette::TEXT_WHITE),
                                     ));
                                 });
                             });
@@ -568,16 +566,16 @@ fn spawn_settings_menu(
                 UiButton,
                 Hovered::default(),
                 StyledButton::default(),
-                theme::styled_button_node(240.0),
-                BackgroundColor(theme::PANEL_BG),
-                BorderColor::all(theme::BUTTON_BORDER),
+                widget::styled_button_node(240.0),
+                BackgroundColor(ui_palette::PANEL_BG),
+                BorderColor::all(ui_palette::BUTTON_BORDER),
             ))
             .with_children(|btn| {
                 btn.spawn((
                     SettingsText::Return,
                     Text::new(loc.tr("RETURN")),
-                    theme::text_font(assets.font_exo2.clone(), 24.0),
-                    TextColor(theme::TEXT_WHITE),
+                    widget::text_font(assets.font_exo2.clone(), 24.0),
+                    TextColor(ui_palette::TEXT_WHITE),
                 ));
             });
         });
@@ -606,8 +604,8 @@ fn spawn_toggle_row(
             row.spawn((
                 label_marker,
                 Text::new(label),
-                theme::text_font(assets.font_exo2.clone(), 22.0),
-                TextColor(theme::TEXT_WHITE),
+                widget::text_font(assets.font_exo2.clone(), 22.0),
+                TextColor(ui_palette::TEXT_WHITE),
                 Node {
                     flex_shrink: 1.0,
                     ..default()
@@ -619,16 +617,16 @@ fn spawn_toggle_row(
                 UiButton,
                 Hovered::default(),
                 StyledButton::default(),
-                theme::styled_button_node(210.0),
-                BackgroundColor(theme::PANEL_BG),
-                BorderColor::all(theme::BUTTON_BORDER),
+                widget::styled_button_node(210.0),
+                BackgroundColor(ui_palette::PANEL_BG),
+                BorderColor::all(ui_palette::BUTTON_BORDER),
             ))
             .with_children(|btn| {
                 btn.spawn((
                     value_marker,
                     Text::new(value_label),
-                    theme::text_font(assets.font_exo2.clone(), 22.0),
-                    TextColor(theme::TEXT_WHITE),
+                    widget::text_font(assets.font_exo2.clone(), 22.0),
+                    TextColor(ui_palette::TEXT_WHITE),
                 ));
             });
         });
@@ -650,7 +648,7 @@ fn spawn_reset_confirm_popup(commands: &mut Commands, assets: &GameAssets, loc: 
                 padding: UiRect::all(Val::Px(32.0)),
                 ..default()
             },
-            BackgroundColor(theme::DIM_OVERLAY),
+            BackgroundColor(ui_palette::DIM_OVERLAY),
             GlobalZIndex(80),
         ))
         .with_children(|overlay| {
@@ -667,20 +665,20 @@ fn spawn_reset_confirm_popup(commands: &mut Commands, assets: &GameAssets, loc: 
                         row_gap: Val::Px(24.0),
                         ..default()
                     },
-                    BackgroundColor(theme::PANEL_BG),
-                    BorderColor::all(theme::BUTTON_BORDER),
+                    BackgroundColor(ui_palette::PANEL_BG),
+                    BorderColor::all(ui_palette::BUTTON_BORDER),
                 ))
                 .with_children(|dialog| {
                     dialog.spawn((
                         Text::new(loc.tr("RESET_DATA")),
-                        theme::text_font(assets.font_exo2.clone(), 28.0),
-                        TextColor(theme::TEXT_WHITE),
+                        widget::text_font(assets.font_exo2.clone(), 28.0),
+                        TextColor(ui_palette::TEXT_WHITE),
                         TextLayout::justify(Justify::Center),
                     ));
                     dialog.spawn((
                         Text::new(loc.tr("RESET_DATA_CONFIRM")),
-                        theme::text_font(assets.font_exo2.clone(), 22.0),
-                        TextColor(theme::TAB_INACTIVE_TEXT),
+                        widget::text_font(assets.font_exo2.clone(), 22.0),
+                        TextColor(ui_palette::TAB_INACTIVE_TEXT),
                         TextLayout::justify(Justify::Center),
                     ));
                     dialog
@@ -692,7 +690,7 @@ fn spawn_reset_confirm_popup(commands: &mut Commands, assets: &GameAssets, loc: 
                             ..default()
                         })
                         .with_children(|btns| {
-                            spawn_themed_button(
+                            widget::themed_button(
                                 btns,
                                 assets,
                                 loc.tr("CANCEL"),
@@ -700,7 +698,7 @@ fn spawn_reset_confirm_popup(commands: &mut Commands, assets: &GameAssets, loc: 
                                 false,
                                 SettingsButton::CancelReset,
                             );
-                            spawn_themed_button(
+                            widget::themed_button(
                                 btns,
                                 assets,
                                 loc.tr("CONFIRM"),
@@ -738,8 +736,8 @@ fn spawn_stepper_row(
             row.spawn((
                 label_marker,
                 Text::new(label),
-                theme::text_font(assets.font_exo2.clone(), 22.0),
-                TextColor(theme::TEXT_WHITE),
+                widget::text_font(assets.font_exo2.clone(), 22.0),
+                TextColor(ui_palette::TEXT_WHITE),
                 Node {
                     width: Val::Px(195.0),
                     flex_shrink: 0.0,
@@ -770,14 +768,14 @@ fn spawn_stepper_row(
                         align_items: AlignItems::Center,
                         ..default()
                     },
-                    BackgroundColor(theme::PANEL_BG),
-                    BorderColor::all(theme::BUTTON_BORDER),
+                    BackgroundColor(ui_palette::PANEL_BG),
+                    BorderColor::all(ui_palette::BUTTON_BORDER),
                 ))
                 .with_children(|b| {
                     b.spawn((
                         Text::new("-"),
-                        theme::text_font(assets.font_exo2.clone(), 26.0),
-                        TextColor(theme::TEXT_WHITE),
+                        widget::text_font(assets.font_exo2.clone(), 26.0),
+                        TextColor(ui_palette::TEXT_WHITE),
                     ));
                 });
 
@@ -790,8 +788,8 @@ fn spawn_stepper_row(
                         overflow: Overflow::clip(),
                         ..default()
                     },
-                    BackgroundColor(theme::SCREEN_BG),
-                    BorderColor::all(theme::DISABLED_BORDER),
+                    BackgroundColor(ui_palette::SCREEN_BG),
+                    BorderColor::all(ui_palette::DISABLED_BORDER),
                 ))
                 .with_children(|bar| {
                     bar.spawn((
@@ -801,7 +799,7 @@ fn spawn_stepper_row(
                             height: Val::Percent(100.0),
                             ..default()
                         },
-                        BackgroundColor(theme::BUTTON_BORDER),
+                        BackgroundColor(ui_palette::BUTTON_BORDER),
                     ));
                 });
 
@@ -820,22 +818,22 @@ fn spawn_stepper_row(
                         align_items: AlignItems::Center,
                         ..default()
                     },
-                    BackgroundColor(theme::PANEL_BG),
-                    BorderColor::all(theme::BUTTON_BORDER),
+                    BackgroundColor(ui_palette::PANEL_BG),
+                    BorderColor::all(ui_palette::BUTTON_BORDER),
                 ))
                 .with_children(|b| {
                     b.spawn((
                         Text::new("+"),
-                        theme::text_font(assets.font_exo2.clone(), 26.0),
-                        TextColor(theme::TEXT_WHITE),
+                        widget::text_font(assets.font_exo2.clone(), 26.0),
+                        TextColor(ui_palette::TEXT_WHITE),
                     ));
                 });
 
                 ctrl.spawn((
                     val_marker,
                     Text::new(value_text),
-                    theme::text_font(assets.font_exo2.clone(), 19.0),
-                    TextColor(theme::TEXT_WHITE),
+                    widget::text_font(assets.font_exo2.clone(), 19.0),
+                    TextColor(ui_palette::TEXT_WHITE),
                     Node {
                         min_width: Val::Px(60.0),
                         flex_shrink: 0.0,
@@ -1005,14 +1003,14 @@ fn handle_settings_buttons(
         for (tab_btn, mut bg, mut border) in &mut tab_btn_q {
             let is_active = tab_btn.0 == active_tab;
             bg.0 = if is_active {
-                theme::PANEL_BG
+                ui_palette::PANEL_BG
             } else {
-                theme::SCREEN_BG
+                ui_palette::SCREEN_BG
             };
             *border = BorderColor::all(if is_active {
-                theme::BUTTON_BORDER
+                ui_palette::BUTTON_BORDER
             } else {
-                theme::DISABLED_BORDER
+                ui_palette::DISABLED_BORDER
             });
         }
         for (kind, mut node) in &mut bar_q {
@@ -1032,9 +1030,9 @@ fn handle_settings_buttons(
                 SettingsText::Title => loc.tr("SETTINGS").to_uppercase(),
                 SettingsText::TabLabel(tab) => {
                     color.0 = if *tab == active_tab {
-                        theme::TEXT_WHITE
+                        ui_palette::TEXT_WHITE
                     } else {
-                        theme::TAB_INACTIVE_TEXT
+                        ui_palette::TAB_INACTIVE_TEXT
                     };
                     loc.tr(tab.title_key()).to_string()
                 }
@@ -1083,7 +1081,7 @@ fn handle_settings_buttons(
 }
 
 fn spawn_credits_menu(mut commands: Commands, assets: Res<GameAssets>, loc: Res<Localization>) {
-    spawn_screen_root(&mut commands, AppState::Credits, 50.0).with_children(|root| {
+    widget::screen_root(&mut commands, AppState::Credits, 50.0).with_children(|root| {
         root.spawn(Node {
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
@@ -1105,13 +1103,13 @@ fn spawn_credits_menu(mut commands: Commands, assets: Res<GameAssets>, loc: Res<
             .with_children(|scroll| {
                 scroll.spawn((
                     Text::new(CREDITS_TEXT),
-                    theme::text_font(assets.font_exo2.clone(), 22.0),
-                    TextColor(theme::TEXT_WHITE),
+                    widget::text_font(assets.font_exo2.clone(), 22.0),
+                    TextColor(ui_palette::TEXT_WHITE),
                     TextLayout::justify(Justify::Center),
                 ));
             });
 
-            spawn_themed_button(
+            widget::themed_button(
                 col,
                 &assets,
                 loc.tr("RETURN"),

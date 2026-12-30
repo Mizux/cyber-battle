@@ -6,7 +6,7 @@ use crate::data::chapters::tutorial_guide_cells;
 use crate::data::weapons::WeaponType;
 use crate::localization::Localization;
 use crate::state::AppState;
-use crate::theme;
+use crate::theme::prelude::*;
 
 use super::grid::{
     GRID_PIXEL_HEIGHT, GRID_PIXEL_WIDTH, HALF_TILE, UnitId, board_local_to_world, cell_to_world,
@@ -60,8 +60,11 @@ pub fn spawn_battle_board_visuals(commands: &mut Commands, assets: &GameAssets) 
     commands.spawn((
         DespawnOnExit(AppState::Battle),
         Sprite {
-            color: theme::SCREEN_BG,
-            custom_size: Some(Vec2::new(theme::WINDOW_WIDTH, theme::WINDOW_HEIGHT)),
+            color: ui_palette::SCREEN_BG,
+            custom_size: Some(Vec2::new(
+                ui_palette::WINDOW_WIDTH,
+                ui_palette::WINDOW_HEIGHT,
+            )),
             ..default()
         },
         Transform::from_xyz(0.0, 0.0, 0.0),
@@ -72,7 +75,10 @@ pub fn spawn_battle_board_visuals(commands: &mut Commands, assets: &GameAssets) 
         DespawnOnExit(AppState::Battle),
         Sprite {
             image: assets.city_bg.clone(),
-            custom_size: Some(Vec2::new(theme::WINDOW_WIDTH, theme::WINDOW_HEIGHT)),
+            custom_size: Some(Vec2::new(
+                ui_palette::WINDOW_WIDTH,
+                ui_palette::WINDOW_HEIGHT,
+            )),
             ..default()
         },
         Transform::from_xyz(0.0, 0.0, 0.2),
@@ -82,8 +88,11 @@ pub fn spawn_battle_board_visuals(commands: &mut Commands, assets: &GameAssets) 
     commands.spawn((
         DespawnOnExit(AppState::Battle),
         Sprite {
-            color: theme::BATTLE_BG_TINT,
-            custom_size: Some(Vec2::new(theme::WINDOW_WIDTH, theme::WINDOW_HEIGHT)),
+            color: ui_palette::BATTLE_BG_TINT,
+            custom_size: Some(Vec2::new(
+                ui_palette::WINDOW_WIDTH,
+                ui_palette::WINDOW_HEIGHT,
+            )),
             ..default()
         },
         Transform::from_xyz(0.0, 0.0, 0.4),
@@ -133,9 +142,9 @@ pub fn spawn_unit_entity(
     };
 
     let glow_color = if is_player {
-        theme::PLAYER_GLOW
+        ui_palette::PLAYER_GLOW
     } else {
-        theme::ENEMY_GLOW
+        ui_palette::ENEMY_GLOW
     };
 
     let portrait = assets.portrait(unit.character_id);
@@ -276,7 +285,7 @@ pub fn spawn_unit_entity(
                 root.spawn((
                     UnitTurnCounterText { unit_id: unit.id },
                     Text2d::new(unit.turn_counter.to_string()),
-                    theme::text_font(assets.font_cinzel.clone(), 34.0),
+                    widget::text_font(assets.font_cinzel.clone(), 34.0),
                     TextColor(Color::WHITE.with_alpha(initial_alpha)),
                     Transform::from_translation(turn_counter_pos.extend(1.0)),
                 ));
@@ -285,7 +294,7 @@ pub fn spawn_unit_entity(
                 root.spawn((
                     UnitNameOverlay { unit_id: unit.id },
                     Text2d::new(unit_name_text),
-                    theme::text_font(assets.font_exo2.clone(), 16.0),
+                    widget::text_font(assets.font_exo2.clone(), 16.0),
                     TextColor(Color::WHITE.with_alpha(0.0)),
                     TextLayout::justify(Justify::Center),
                     Transform::from_translation((body_offset + Vec2::new(0.0, 0.0)).extend(1.2)),
@@ -516,9 +525,9 @@ pub fn sync_unit_visuals(
             },
         );
         let glow_base = if unit.is_player() {
-            theme::PLAYER_GLOW
+            ui_palette::PLAYER_GLOW
         } else {
-            theme::ENEMY_GLOW
+            ui_palette::ENEMY_GLOW
         };
 
         for child in children.iter() {
@@ -689,7 +698,7 @@ pub fn draw_battle_overlays(
                 DynamicOverlaySprite,
                 Pickable::IGNORE,
                 Sprite {
-                    color: theme::CHAIN_PREVIEW,
+                    color: ui_palette::CHAIN_PREVIEW,
                     custom_size: Some(Vec2::new(len + HALF_TILE * 0.4, 56.0)),
                     ..default()
                 },
@@ -722,7 +731,7 @@ pub fn draw_battle_overlays(
                 Pickable::IGNORE,
                 Sprite {
                     image: assets.cell_highlight.clone(),
-                    color: theme::DELAYED_SKILL_HIGHLIGHT,
+                    color: ui_palette::DELAYED_SKILL_HIGHLIGHT,
                     ..default()
                 },
                 Transform::from_translation(world.extend(3.0))
@@ -734,9 +743,9 @@ pub fn draw_battle_overlays(
     // 4. Movement trail (`Trail2D`) rendered with smooth gizmo segments + circles
     if battle.trail_points.len() >= 2 {
         let base_color = if battle.trail_is_player {
-            theme::PLAYER_GLOW
+            ui_palette::PLAYER_GLOW
         } else {
-            theme::ENEMY_GLOW
+            ui_palette::ENEMY_GLOW
         };
         let n = battle.trail_points.len();
         for i in 0..(n - 1) {
