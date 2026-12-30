@@ -4,7 +4,8 @@ Fangame project with Terra Battle-inspired mechanics built with Rust and [Bevy](
 
 ## Project Layout
 
-Structured following the canonical [`bevy_new_2d`](https://github.com/TheBevyFlock/bevy_new_2d) layout:
+Structured following the canonical [`bevy_new_2d`](https://github.com/TheBevyFlock/bevy_new_2d) layout.
+See the [Design Notes](./docs/design.md) for Cyber Battle-specific architecture details (and [`bevy_new_2d`'s Design Document](https://github.com/TheBevyFlock/bevy_new_2d/blob/main/docs/design.md) for the underlying template patterns).
 
 | Path | Description |
 | --- | --- |
@@ -18,6 +19,9 @@ Structured following the canonical [`bevy_new_2d`](https://github.com/TheBevyFlo
 | [`src/screens/`](./src/screens) | Loading, title, pre-battle, squad, cutscenes, gameplay, and fade transitions (`Screen` state) |
 | [`src/battle/`](./src/battle) | Battle gameplay domain (grid, combat, AI, VFX, dissolve shader, HUD, input, rendering) |
 | [`src/data/`](./src/data) | TOML-backed game definitions (chapters, characters, skills, weapons, cutscenes, supports) |
+
+> [!TIP]
+> See [Tooling](./docs/tooling.md) for faster local build setup ([`.cargo/config_fast_builds.toml`](./.cargo/config_fast_builds.toml)), WebAssembly CLI tools, and recommended Bevy tooling.
 
 ## Running
 
@@ -39,7 +43,7 @@ To run the test suite:
 cargo test
 ```
 
-## Web Build (WebAssembly / GitHub Pages)
+## Web Build & Workflows
 
 Install the WASM target and `wasm-bindgen-cli` (matching the `wasm-bindgen` version in `Cargo.lock`):
 
@@ -53,7 +57,11 @@ cp -r assets dist/assets
 ```
 
 Then serve `dist/` with any static HTTP server (e.g. `python3 -m http.server --directory dist`).
-Pushes to `main` also build and deploy this static bundle automatically via `.github/workflows/pages.yml` (enable **Settings → Pages → Source: GitHub Actions** in your repository).
+CI checks and automatic GitHub Pages deployments are documented in [Workflows](./docs/workflows.md).
+
+## Known Issues
+
+See [Known Issues](./docs/known-issues.md) for platform and WebAssembly notes (along with [`bevy_new_2d`'s Known Issues](https://github.com/TheBevyFlock/bevy_new_2d/blob/main/docs/known-issues.md)).
 
 ## License
 
