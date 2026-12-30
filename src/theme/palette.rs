@@ -1,6 +1,13 @@
-//! Exact Florentine24-based color palette and reference viewport constants.
-
 use bevy::prelude::*;
+
+// TODO: use my Cyberpunk color palette.
+// nanite: #ad1
+// cyber: #bfdf00
+// neon: #2020ff
+// violet: #9910ff
+// magenta: #ff00ff
+// pink: #ff50ff
+// special: #00ff00
 
 pub const SCREEN_BG: Color = Color::srgba_u8(16, 16, 16, 255);
 pub const BATTLE_BG_TINT: Color = Color::srgba_u8(16, 16, 16, 192);
@@ -26,5 +33,6 @@ pub const DELAYED_SKILL_HIGHLIGHT: Color = Color::srgba_u8(199, 247, 242, 192);
 pub const CHAIN_PREVIEW: Color = Color::srgba_u8(160, 160, 16, 128);
 pub const BLACK_TRANSPARENT: Color = Color::srgba_u8(0, 0, 0, 0);
 
+// TODO: use a 16/10 ratio instead to better fit smartphone layout.
 pub const WINDOW_WIDTH: f32 = 720.0;
 pub const WINDOW_HEIGHT: f32 = 960.0;
