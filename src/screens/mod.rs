@@ -2,6 +2,7 @@
 
 pub mod cutscenes;
 pub mod gameplay;
+pub mod loading;
 pub mod pre_battle;
 pub mod squad;
 pub mod title;
@@ -18,6 +19,7 @@ pub(super) fn plugin(app: &mut App) {
 
     app.add_plugins((
         transition::plugin,
+        loading::plugin,
         title::plugin,
         pre_battle::plugin,
         squad::plugin,
@@ -30,6 +32,7 @@ pub(super) fn plugin(app: &mut App) {
 #[derive(States, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Screen {
     #[default]
+    Loading,
     Title,
     PreBattle,
     Squad,

@@ -878,6 +878,9 @@ fn build_headless_test_app(
     use bevy::ui_render::UiRenderPlugin;
     use bevy::winit::WinitPlugin;
 
+    use std::time::Duration;
+
+    use crate::asset_tracking::ResourceHandles;
     use crate::menus::Menu;
     use crate::screens::Screen;
 
@@ -914,9 +917,21 @@ fn build_headless_test_app(
     app.finish();
     app.cleanup();
 
-    // Boot frames (triggers OnEnter(Screen::Title) -> Menu::Main, Startup, and Update)
-    app.update();
-    app.update();
+    // Advance through `Screen::Loading` until preloaded `GameAssets` are ready and `Screen::Title` / `Menu::Main` open.
+    for _ in 0..1000 {
+        app.update();
+        if app.world().resource::<ResourceHandles>().is_all_done()
+            && *app.world().resource::<State<Screen>>().get() == Screen::Title
+            && *app.world().resource::<State<Menu>>().get() == Menu::Main
+        {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(
+        app.world().resource::<ResourceHandles>().is_all_done(),
+        "Preloaded assets failed to finish loading in headless test app"
+    );
     assert_eq!(
         *app.world().resource::<State<Screen>>().get(),
         Screen::Title

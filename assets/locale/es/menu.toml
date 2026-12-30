@@ -3,6 +3,7 @@
 # ==============================================================================
 START = "Comenzar"
 CONTINUE = "Continuar"
+LOADING = "Cargando..."
 PAUSED = "En pausa"
 SETTINGS = "Configuración"
 CREDITS = "Créditos"

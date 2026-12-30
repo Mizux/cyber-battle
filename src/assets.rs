@@ -1,12 +1,19 @@
 use std::collections::HashMap;
 
+use bevy::asset::{Asset, UntypedAssetId, VisitAssetDependencies};
 use bevy::prelude::*;
+use bevy::reflect::TypePath;
 
+use crate::asset_tracking::LoadResource;
 use crate::data::characters::{CharacterId, get_character_def};
 use crate::data::status_effects::{StatusEffectId, get_status_effect_def};
 use crate::data::weapons::WeaponType;
 
-#[derive(Resource)]
+pub(super) fn plugin(app: &mut App) {
+    app.load_resource::<GameAssets>();
+}
+
+#[derive(Resource, TypePath, Clone)]
 #[allow(dead_code)]
 pub struct GameAssets {
     // Fonts
@@ -125,7 +132,6 @@ impl GameAssets {
         self.status_effect_icons.get(&id).cloned()
     }
 
-    #[cfg(test)]
     pub fn all_untyped_handles(&self) -> Vec<bevy::asset::UntypedHandle> {
         let mut out: Vec<bevy::asset::UntypedHandle> = vec![
             self.font_exo2.clone().untyped(),
@@ -212,18 +218,15 @@ impl GameAssets {
     }
 }
 
-pub struct GameAssetsPlugin;
-
-impl Plugin for GameAssetsPlugin {
-    fn build(&self, _app: &mut App) {}
-
-    fn finish(&self, app: &mut App) {
-        // Initialize eagerly in `finish()` so all asset loaders (Image, Font, Audio) are already
-        // registered AND `GameAssets` exists before the initial `StateTransition` (`OnEnter(Title)`
-        // runs before `PreStartup` in Bevy 0.20).
-        app.init_resource::<GameAssets>();
+impl VisitAssetDependencies for GameAssets {
+    fn visit_dependencies(&self, visit: &mut impl FnMut(UntypedAssetId)) {
+        for handle in self.all_untyped_handles() {
+            visit(handle.id());
+        }
     }
 }
+
+impl Asset for GameAssets {}
 
 impl FromWorld for GameAssets {
     fn from_world(world: &mut World) -> Self {

@@ -3,6 +3,7 @@
 // Disable console on Windows for non-dev builds.
 #![cfg_attr(not(feature = "dev"), windows_subsystem = "windows")]
 
+mod asset_tracking;
 mod assets;
 mod audio;
 mod battle;
@@ -22,7 +23,6 @@ use bevy::camera::ScalingMode;
 use bevy::prelude::*;
 use bevy::window::{PrimaryWindow, WindowResolution};
 
-use crate::assets::GameAssetsPlugin;
 use crate::theme::palette;
 
 fn main() -> AppExit {
@@ -86,7 +86,8 @@ pub(crate) fn game_plugin(app: &mut App) {
 
     // Add game plugins.
     app.add_plugins((
-        GameAssetsPlugin,
+        asset_tracking::plugin,
+        assets::plugin,
         save_data::plugin,
         localization::plugin,
         audio::plugin,
