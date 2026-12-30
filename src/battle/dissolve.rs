@@ -10,6 +10,7 @@ use crate::assets::GameAssets;
 use crate::data::characters::CharacterId;
 use crate::state::AppState;
 
+use super::BattleSystems;
 use super::state::BattleState;
 use super::vfx::SimpleParticle;
 
@@ -105,17 +106,14 @@ impl FromWorld for PortraitDissolveResources {
     }
 }
 
-/// Registers the 2D dissolve material pipeline and shared quad mesh.
-pub struct PortraitDissolvePlugin;
-
-impl Plugin for PortraitDissolvePlugin {
-    fn build(&self, app: &mut App) {
-        app.add_plugins(Material2dPlugin::<PortraitDissolveMaterial>::default());
-    }
-
-    fn finish(&self, app: &mut App) {
-        app.init_resource::<PortraitDissolveResources>();
-    }
+/// Registers the 2D dissolve material pipeline, shared quad mesh, and dissolve update system.
+pub(super) fn plugin(app: &mut App) {
+    app.add_plugins(Material2dPlugin::<PortraitDissolveMaterial>::default())
+        .init_resource::<PortraitDissolveResources>()
+        .add_systems(
+            Update,
+            update_portrait_dissolve_vfx.in_set(BattleSystems::Dissolve),
+        );
 }
 
 /// Root component driving a Terra Battle-style full-portrait death dissolve over the battle board.

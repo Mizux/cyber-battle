@@ -1,5 +1,6 @@
 use bevy::prelude::*;
 
+use crate::AppSystems;
 use crate::data::chapters::ChapterId;
 use crate::data::support::SupportPair;
 use crate::theme::palette;
@@ -105,15 +106,11 @@ impl SceneTransition {
 #[derive(Component)]
 struct TransitionOverlay;
 
-pub struct SceneTransitionPlugin;
-
-impl Plugin for SceneTransitionPlugin {
-    fn build(&self, app: &mut App) {
-        app.init_resource::<NavigationContext>()
-            .init_resource::<SceneTransition>()
-            .add_systems(Startup, spawn_transition_overlay)
-            .add_systems(Update, update_scene_transition);
-    }
+pub(super) fn plugin(app: &mut App) {
+    app.init_resource::<NavigationContext>()
+        .init_resource::<SceneTransition>()
+        .add_systems(Startup, spawn_transition_overlay)
+        .add_systems(Update, update_scene_transition.in_set(AppSystems::Update));
 }
 
 fn spawn_transition_overlay(mut commands: Commands) {

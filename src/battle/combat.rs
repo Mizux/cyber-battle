@@ -14,6 +14,7 @@ use crate::localization::Localization;
 use crate::save_data::{MIN_SQUAD_SIZE, SaveData};
 use crate::state::NavigationContext;
 
+use super::BattleSystems;
 use super::ai::{EnemyAiState, EnemyDecision, decide_enemy_action, decide_move_after_skill};
 use super::dissolve::{
     PortraitDissolveSpawner, clamp_dissolve_duration, spawn_death_portrait_dissolve,
@@ -30,6 +31,13 @@ use super::logic::{
 use super::render::{spawn_battle_board_visuals, spawn_unit_entity, weapon_hit_sfx};
 use super::state::*;
 use super::vfx::*;
+
+pub(super) fn plugin(app: &mut App) {
+    app.add_systems(
+        Update,
+        step_battle_state_machine.in_set(BattleSystems::Combat),
+    );
+}
 
 /// Initializes a brand-new battle when entering `AppState::Battle` (or restarting via Try Again).
 pub fn init_battle(

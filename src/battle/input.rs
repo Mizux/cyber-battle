@@ -6,6 +6,7 @@ use crate::assets::GameAssets;
 use crate::audio::PlaySfxEvent;
 use crate::data::battle::{Direction, DragMode, Faction};
 
+use super::BattleSystems;
 use super::combat::activate_cell_trap;
 use super::grid::{
     BattleGrid, GRID_PIXEL_HEIGHT, GRID_PIXEL_WIDTH, HALF_TILE, TILE_SIZE, UnitId,
@@ -14,6 +15,10 @@ use super::grid::{
 use super::logic::{find_chain_preview_endpoints, find_possible_chained_units};
 use super::state::*;
 use super::vfx::UnitVisualAnim;
+
+pub(super) fn plugin(app: &mut App) {
+    app.add_systems(Update, handle_battle_input.in_set(BattleSystems::Input));
+}
 
 /// Half-extent of a dragged 1x1 unit collider (64x64 inside a 100x100 tile => 18 px margin per side).
 pub const PLAYER_COLLIDER_HALF_PX: f32 = 32.0;

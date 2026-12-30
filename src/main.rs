@@ -1,7 +1,14 @@
+// Support configuring Bevy lints within code.
+#![cfg_attr(bevy_lint, feature(register_tool), register_tool(bevy))]
+// Disable console on Windows for non-dev builds.
+#![cfg_attr(not(feature = "dev"), windows_subsystem = "windows")]
+
 mod assets;
 mod audio;
 mod battle;
 mod data;
+#[cfg(feature = "dev")]
+mod dev_tools;
 mod localization;
 mod save_data;
 mod state;
@@ -16,22 +23,22 @@ use bevy::prelude::*;
 use bevy::window::{PrimaryWindow, WindowResolution};
 
 use crate::assets::GameAssetsPlugin;
-use crate::audio::AudioManagerPlugin;
-use crate::battle::BattlePlugin;
-use crate::localization::Localization;
-use crate::save_data::SaveData;
-use crate::state::{AppState, SceneTransitionPlugin};
+use crate::state::AppState;
 use crate::theme::palette;
 
-fn main() {
-    let save_data = SaveData::load_or_default();
-    let localization = Localization::new(save_data.locale);
+fn main() -> AppExit {
+    App::new().add_plugins(AppPlugin).run()
+}
 
-    App::new()
-        .add_plugins(
+pub struct AppPlugin;
+
+impl Plugin for AppPlugin {
+    fn build(&self, app: &mut App) {
+        // Add Bevy plugins.
+        app.add_plugins(
             DefaultPlugins
                 .set(AssetPlugin {
-                    // Static web hosts (e.g. GitHub Pages) return 404 for missing `.meta` sidecars.
+                    // Static web hosts (e.g. GitHub Pages, itch.io) return 404 for missing `.meta` sidecars.
                     meta_check: AssetMetaCheck::Never,
                     ..default()
                 })
@@ -51,23 +58,76 @@ fn main() {
                     ..default()
                 })
                 .set(ImagePlugin::default_linear()),
-        )
-        .insert_resource(ClearColor(palette::SCREEN_BG))
-        .insert_resource(save_data)
-        .insert_resource(localization)
-        .init_state::<AppState>()
-        .add_systems(Startup, setup_camera)
-        .add_systems(Update, (sync_ui_scale, disable_msaa_on_touch))
-        .add_plugins((
-            GameAssetsPlugin,
-            AudioManagerPlugin,
-            SceneTransitionPlugin,
-            theme::plugin,
-            ui::GameUiPlugin,
-            BattlePlugin,
-        ))
-        .run();
+        );
+
+        // Add game plugins, system sets, pause state, and camera setup.
+        app.add_plugins(game_plugin);
+    }
 }
+
+/// Registers all game-specific plugins, system sets, pause state, and camera systems.
+/// Shared by [`AppPlugin`] and the headless integration test harness.
+pub(crate) fn game_plugin(app: &mut App) {
+    app.insert_resource(ClearColor(palette::SCREEN_BG));
+    app.init_state::<AppState>();
+
+    // Order new `AppSystems` variants by adding them here:
+    app.configure_sets(
+        Update,
+        (
+            AppSystems::TickTimers,
+            AppSystems::RecordInput,
+            AppSystems::Update,
+        )
+            .chain(),
+    );
+
+    // Set up the `Pause` state.
+    app.init_state::<Pause>();
+    app.configure_sets(Update, PausableSystems.run_if(in_state(Pause(false))));
+
+    // Add game plugins.
+    app.add_plugins((
+        GameAssetsPlugin,
+        save_data::plugin,
+        localization::plugin,
+        audio::plugin,
+        #[cfg(feature = "dev")]
+        dev_tools::plugin,
+        theme::plugin,
+        state::plugin,
+        ui::plugin,
+        battle::plugin,
+    ));
+
+    // Spawn the main camera and keep viewport scaling/MSAA synced.
+    app.add_systems(Startup, setup_camera);
+    app.add_systems(
+        Update,
+        (sync_ui_scale, disable_msaa_on_touch).in_set(AppSystems::Update),
+    );
+}
+
+/// High-level groupings of systems for the app in the `Update` schedule.
+/// When adding a new variant, make sure to order it in the `configure_sets`
+/// call above.
+#[derive(SystemSet, Debug, Clone, Copy, Eq, PartialEq, Hash, PartialOrd, Ord)]
+pub(crate) enum AppSystems {
+    /// Tick timers.
+    TickTimers,
+    /// Record player input.
+    RecordInput,
+    /// Do everything else.
+    Update,
+}
+
+/// Whether or not the game is paused.
+#[derive(States, Copy, Clone, Eq, PartialEq, Hash, Debug, Default)]
+pub(crate) struct Pause(pub bool);
+
+/// A system set for systems that shouldn't run while the game is paused.
+#[derive(SystemSet, Copy, Clone, Eq, PartialEq, Hash, Debug)]
+pub(crate) struct PausableSystems;
 
 #[cfg(target_arch = "wasm32")]
 fn is_touch_device() -> bool {
@@ -88,6 +148,7 @@ fn setup_camera(mut commands: Commands) {
         Msaa::default()
     };
     commands.spawn((
+        Name::new("Camera"),
         Camera2d,
         msaa,
         Projection::Orthographic(OrthographicProjection {

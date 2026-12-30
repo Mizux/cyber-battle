@@ -64,40 +64,36 @@ fn in_dialogue_cutscene(state: Res<State<AppState>>) -> bool {
     )
 }
 
-pub struct CutscenePlugin;
-
-impl Plugin for CutscenePlugin {
-    fn build(&self, app: &mut App) {
-        app.init_resource::<ScriptCutsceneState>()
-            .init_resource::<DialogueCutsceneState>()
-            .add_systems(OnEnter(AppState::ScriptCutscene), enter_pre_battle_script)
-            .add_systems(
-                OnEnter(AppState::PostBattleScriptCutscene),
-                enter_post_battle_script,
-            )
-            .add_systems(Update, update_script_cutscene.run_if(in_script_cutscene))
-            .add_systems(
-                OnEnter(AppState::DialogueCutscene),
-                enter_pre_battle_dialogue,
-            )
-            .add_systems(
-                OnEnter(AppState::PostBattleDialogueCutscene),
-                enter_post_battle_dialogue,
-            )
-            .add_systems(
-                OnEnter(AppState::SupportDialogueCutscene),
-                enter_support_dialogue,
-            )
-            .add_systems(
-                Update,
-                update_dialogue_cutscene.run_if(in_dialogue_cutscene),
-            )
-            .add_systems(OnEnter(AppState::SupportSelection), enter_support_selection)
-            .add_systems(
-                Update,
-                handle_support_selection.run_if(in_state(AppState::SupportSelection)),
-            );
-    }
+pub(super) fn plugin(app: &mut App) {
+    app.init_resource::<ScriptCutsceneState>()
+        .init_resource::<DialogueCutsceneState>()
+        .add_systems(OnEnter(AppState::ScriptCutscene), enter_pre_battle_script)
+        .add_systems(
+            OnEnter(AppState::PostBattleScriptCutscene),
+            enter_post_battle_script,
+        )
+        .add_systems(Update, update_script_cutscene.run_if(in_script_cutscene))
+        .add_systems(
+            OnEnter(AppState::DialogueCutscene),
+            enter_pre_battle_dialogue,
+        )
+        .add_systems(
+            OnEnter(AppState::PostBattleDialogueCutscene),
+            enter_post_battle_dialogue,
+        )
+        .add_systems(
+            OnEnter(AppState::SupportDialogueCutscene),
+            enter_support_dialogue,
+        )
+        .add_systems(
+            Update,
+            update_dialogue_cutscene.run_if(in_dialogue_cutscene),
+        )
+        .add_systems(OnEnter(AppState::SupportSelection), enter_support_selection)
+        .add_systems(
+            Update,
+            handle_support_selection.run_if(in_state(AppState::SupportSelection)),
+        );
 }
 
 fn enter_pre_battle_script(

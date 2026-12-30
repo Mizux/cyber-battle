@@ -133,27 +133,23 @@ pub(crate) struct ResetConfirmPopup;
 #[derive(Component)]
 struct CreditsReturnButton;
 
-pub struct MainMenuPlugin;
-
-impl Plugin for MainMenuPlugin {
-    fn build(&self, app: &mut App) {
-        app.add_systems(OnEnter(AppState::Title), spawn_title_screen)
-            .add_systems(
-                Update,
-                handle_title_buttons.run_if(in_state(AppState::Title)),
-            )
-            .add_systems(OnEnter(AppState::Settings), spawn_settings_menu)
-            .add_systems(OnExit(AppState::Settings), cleanup_settings_state)
-            .add_systems(
-                Update,
-                handle_settings_buttons.run_if(in_state(AppState::Settings)),
-            )
-            .add_systems(OnEnter(AppState::Credits), spawn_credits_menu)
-            .add_systems(
-                Update,
-                handle_credits_buttons.run_if(in_state(AppState::Credits)),
-            );
-    }
+pub(super) fn plugin(app: &mut App) {
+    app.add_systems(OnEnter(AppState::Title), spawn_title_screen)
+        .add_systems(
+            Update,
+            handle_title_buttons.run_if(in_state(AppState::Title)),
+        )
+        .add_systems(OnEnter(AppState::Settings), spawn_settings_menu)
+        .add_systems(OnExit(AppState::Settings), cleanup_settings_state)
+        .add_systems(
+            Update,
+            handle_settings_buttons.run_if(in_state(AppState::Settings)),
+        )
+        .add_systems(OnEnter(AppState::Credits), spawn_credits_menu)
+        .add_systems(
+            Update,
+            handle_credits_buttons.run_if(in_state(AppState::Credits)),
+        );
 }
 
 fn spawn_title_screen(mut commands: Commands, assets: Res<GameAssets>, loc: Res<Localization>) {

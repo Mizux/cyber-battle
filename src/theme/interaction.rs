@@ -5,13 +5,13 @@ use bevy::prelude::*;
 use bevy::ui::Pressed;
 use bevy::ui_widgets::Activate;
 
-use crate::theme::palette;
+use crate::{AppSystems, theme::palette};
 
 pub(super) fn plugin(app: &mut App) {
     // Note: `bevy::ui_widgets::ButtonPlugin` is already included in `DefaultPlugins` (`UiWidgetsPlugins`).
     app.add_message::<UiButtonActivated>()
         .add_observer(forward_button_activate)
-        .add_systems(Update, update_styled_buttons);
+        .add_systems(Update, update_styled_buttons.in_set(AppSystems::Update));
 }
 
 /// Marker for interactive themed buttons (handles hover/press/disabled visual styling).

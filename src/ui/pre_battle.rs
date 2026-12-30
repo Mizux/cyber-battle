@@ -54,35 +54,31 @@ struct BenchClickState {
 #[derive(Component)]
 struct ViewUnitReturnButton;
 
-pub struct PreBattlePlugin;
-
-impl Plugin for PreBattlePlugin {
-    fn build(&self, app: &mut App) {
-        app.init_resource::<SquadMenuState>()
-            .init_resource::<BenchClickState>()
-            .add_systems(OnEnter(AppState::PreBattle), spawn_pre_battle_menu)
-            .add_systems(
-                Update,
-                handle_pre_battle_buttons.run_if(in_state(AppState::PreBattle)),
-            )
-            .add_systems(OnEnter(AppState::Squad), enter_squad_menu)
-            .add_systems(
-                Update,
-                (handle_squad_buttons, rebuild_squad_if_needed)
-                    .chain()
-                    .run_if(in_state(AppState::Squad)),
-            )
-            .add_systems(OnEnter(AppState::ChangeUnit), spawn_change_unit_menu)
-            .add_systems(
-                Update,
-                handle_change_unit_buttons.run_if(in_state(AppState::ChangeUnit)),
-            )
-            .add_systems(OnEnter(AppState::ViewUnit), spawn_view_unit_menu)
-            .add_systems(
-                Update,
-                handle_view_unit_buttons.run_if(in_state(AppState::ViewUnit)),
-            );
-    }
+pub(super) fn plugin(app: &mut App) {
+    app.init_resource::<SquadMenuState>()
+        .init_resource::<BenchClickState>()
+        .add_systems(OnEnter(AppState::PreBattle), spawn_pre_battle_menu)
+        .add_systems(
+            Update,
+            handle_pre_battle_buttons.run_if(in_state(AppState::PreBattle)),
+        )
+        .add_systems(OnEnter(AppState::Squad), enter_squad_menu)
+        .add_systems(
+            Update,
+            (handle_squad_buttons, rebuild_squad_if_needed)
+                .chain()
+                .run_if(in_state(AppState::Squad)),
+        )
+        .add_systems(OnEnter(AppState::ChangeUnit), spawn_change_unit_menu)
+        .add_systems(
+            Update,
+            handle_change_unit_buttons.run_if(in_state(AppState::ChangeUnit)),
+        )
+        .add_systems(OnEnter(AppState::ViewUnit), spawn_view_unit_menu)
+        .add_systems(
+            Update,
+            handle_view_unit_buttons.run_if(in_state(AppState::ViewUnit)),
+        );
 }
 
 fn spawn_pre_battle_menu(

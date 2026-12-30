@@ -3,6 +3,19 @@ use std::collections::HashMap;
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::save_data::SaveData;
+
+pub(super) fn plugin(app: &mut App) {
+    if !app.world().contains_resource::<Localization>() {
+        let locale = app
+            .world()
+            .get_resource::<SaveData>()
+            .map(|s| s.locale)
+            .unwrap_or_default();
+        app.insert_resource(Localization::new(locale));
+    }
+}
+
 const MENU_EN: &str = include_str!("../assets/locale/en/menu.toml");
 const ASSETS_EN: &str = include_str!("../assets/locale/en/assets.toml");
 const MENU_ES: &str = include_str!("../assets/locale/es/menu.toml");

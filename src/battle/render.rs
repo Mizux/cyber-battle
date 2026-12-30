@@ -8,6 +8,7 @@ use crate::localization::Localization;
 use crate::state::AppState;
 use crate::theme::prelude::*;
 
+use super::BattleSystems;
 use super::grid::{
     GRID_PIXEL_HEIGHT, GRID_PIXEL_WIDTH, HALF_TILE, UnitId, board_local_to_world, cell_to_world,
     unit_visual_offset_world,
@@ -15,6 +16,15 @@ use super::grid::{
 use super::logic::UnitData;
 use super::state::{BattlePhase, BattleState};
 use super::vfx::UnitVisualAnim;
+
+pub(super) fn plugin(app: &mut App) {
+    app.add_systems(
+        Update,
+        (sync_unit_visuals, draw_battle_overlays)
+            .chain()
+            .in_set(BattleSystems::Render),
+    );
+}
 
 #[derive(Component)]
 pub struct UnitRoot {

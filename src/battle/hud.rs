@@ -13,9 +13,23 @@ use crate::save_data::SaveData;
 use crate::state::{AppState, SceneTransition};
 use crate::theme::prelude::*;
 
+use super::BattleSystems;
 use super::grid::UnitId;
 use super::state::{BattlePhase, BattleState};
 use super::vfx::SimpleParticle;
+
+pub(super) fn plugin(app: &mut App) {
+    app.add_systems(
+        Update,
+        (
+            handle_battle_hud_actions,
+            update_battle_hud_display,
+            update_battle_reward_counters,
+        )
+            .chain()
+            .in_set(BattleSystems::Hud),
+    );
+}
 
 #[derive(Component)]
 pub struct DragBarFill;

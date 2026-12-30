@@ -878,14 +878,6 @@ fn build_headless_test_app(
     use bevy::ui_render::UiRenderPlugin;
     use bevy::winit::WinitPlugin;
 
-    use crate::assets::GameAssetsPlugin;
-    use crate::audio::AudioManagerPlugin;
-    use crate::battle::BattlePlugin;
-    use crate::state::{AppState, SceneTransitionPlugin};
-    use crate::ui::GameUiPlugin;
-
-    let localization = Localization::new(save_data.locale);
-
     let mut app = App::new();
     app.add_plugins(
         DefaultPlugins
@@ -909,20 +901,8 @@ fn build_headless_test_app(
     )
     // Register ImageLoader explicitly since RenderPlugin/TexturePlugin is disabled in headless tests.
     .register_asset_loader(ImageLoader::new(CompressedImageFormats::empty()))
-    .insert_resource(ClearColor(crate::theme::palette::SCREEN_BG))
     .insert_resource(save_data)
-    .insert_resource(localization)
-    .init_state::<AppState>()
-    .add_systems(Startup, crate::setup_camera)
-    .add_systems(Update, (crate::sync_ui_scale, crate::disable_msaa_on_touch))
-    .add_plugins((
-        GameAssetsPlugin,
-        AudioManagerPlugin,
-        SceneTransitionPlugin,
-        crate::theme::plugin,
-        GameUiPlugin,
-        BattlePlugin,
-    ));
+    .add_plugins(crate::game_plugin);
 
     if let Some(dt) = manual_dt {
         app.insert_resource(TimeUpdateStrategy::ManualDuration(dt));

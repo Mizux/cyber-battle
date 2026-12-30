@@ -8,8 +8,18 @@ use crate::data::status_effects::StatusParticleKind;
 use crate::state::AppState;
 use crate::theme::prelude::*;
 
+use super::BattleSystems;
 use super::grid::{UnitId, board_local_to_world, cell_to_world};
 use super::state::BattleState;
+
+pub(super) fn plugin(app: &mut App) {
+    app.add_systems(
+        Update,
+        (update_vfx_systems, emit_status_effect_particles)
+            .chain()
+            .in_set(BattleSystems::Vfx),
+    );
+}
 
 /// Sprite sheet animation component (used for `hit_cross`, `chomp`, `gun`, `hit_simple`, `sweep`).
 #[derive(Component)]

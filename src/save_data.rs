@@ -11,6 +11,12 @@ use crate::data::characters::{CharacterId, OwnedCharacter};
 use crate::data::support::SupportPair;
 use crate::localization::Locale;
 
+pub(super) fn plugin(app: &mut App) {
+    if !app.world().contains_resource::<SaveData>() {
+        app.insert_resource(SaveData::load_or_default());
+    }
+}
+
 pub const MAX_SQUAD_SIZE: usize = 6;
 pub const MIN_SQUAD_SIZE: usize = 2;
 

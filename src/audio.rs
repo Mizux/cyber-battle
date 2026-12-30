@@ -1,12 +1,23 @@
 use bevy::audio::{PlaybackMode, Volume};
 use bevy::prelude::*;
 
-use crate::save_data::SaveData;
+use crate::{AppSystems, save_data::SaveData};
+
+pub(super) fn plugin(app: &mut App) {
+    app.add_message::<PlaySfxEvent>()
+        .add_message::<MusicCommand>()
+        .add_systems(
+            Update,
+            (handle_play_sfx, handle_music_commands, sync_audio_volumes).in_set(AppSystems::Update),
+        );
+}
 
 /// Music bus baseline from `default_bus_layout.tres` (-3.11963 dB ≈ 0.698 linear).
 pub const MUSIC_BUS_BASE_GAIN: f32 = 0.69826;
 
-#[derive(Component)]
+/// Marker component for music [`AudioPlayer`] entities (supports volume sync and fade-out).
+#[derive(Component, Reflect)]
+#[reflect(Component)]
 pub struct MusicTrack {
     pub base_gain: f32,
     pub fading_out: bool,
@@ -14,7 +25,9 @@ pub struct MusicTrack {
     pub fade_duration: f32,
 }
 
-#[derive(Component)]
+/// Marker component for sound effect [`AudioPlayer`] entities.
+#[derive(Component, Reflect)]
+#[reflect(Component)]
 pub struct SfxTrack {
     pub base_gain: f32,
 }
@@ -56,19 +69,6 @@ pub enum MusicCommand {
 
 pub fn db_to_linear(db: f32) -> f32 {
     10.0_f32.powf(db / 20.0)
-}
-
-pub struct AudioManagerPlugin;
-
-impl Plugin for AudioManagerPlugin {
-    fn build(&self, app: &mut App) {
-        app.add_message::<PlaySfxEvent>()
-            .add_message::<MusicCommand>()
-            .add_systems(
-                Update,
-                (handle_play_sfx, handle_music_commands, sync_audio_volumes),
-            );
-    }
 }
 
 fn handle_play_sfx(
