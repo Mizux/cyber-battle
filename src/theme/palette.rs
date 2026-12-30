@@ -36,3 +36,8 @@ pub const BLACK_TRANSPARENT: Color = Color::srgba_u8(0, 0, 0, 0);
 // TODO: use a 16/10 ratio instead to better fit smartphone layout.
 pub const WINDOW_WIDTH: f32 = 720.0;
 pub const WINDOW_HEIGHT: f32 = 960.0;
+
+/// 2D world camera reference dimensions for `TILE_SIZE = 128.0` (`1.28x` of `720 x 960`, exact 3:4 ratio).
+pub const WORLD_SCALE: f32 = 1.28;
+pub const WORLD_WIDTH: f32 = WINDOW_WIDTH * WORLD_SCALE;
+pub const WORLD_HEIGHT: f32 = WINDOW_HEIGHT * WORLD_SCALE;

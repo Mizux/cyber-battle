@@ -65,8 +65,8 @@ pub struct GameAssets {
     pub big_bar_bg: Handle<Image>,
     pub big_bar_yellow: Handle<Image>,
 
-    // Pincer highlights (index 0 => 3 units .. index 5 => 8 units)
-    pub pincer_highlights: [Handle<Image>; 6],
+    // Pincer highlights (9-sliced straight bar + fixed L-corner)
+    pub pincer_highlight: Handle<Image>,
     pub pincer_highlight_corner: Handle<Image>,
 
     // VFX textures & atlas layouts
@@ -170,6 +170,7 @@ impl GameAssets {
             self.hp_bar_enemy.clone().untyped(),
             self.big_bar_bg.clone().untyped(),
             self.big_bar_yellow.clone().untyped(),
+            self.pincer_highlight.clone().untyped(),
             self.pincer_highlight_corner.clone().untyped(),
             self.vfx_hit_cross.clone().untyped(),
             self.vfx_hit_simple.clone().untyped(),
@@ -202,9 +203,6 @@ impl GameAssets {
             self.sfx_bells.clone().untyped(),
             self.sfx_trap.clone().untyped(),
         ];
-        for h in &self.pincer_highlights {
-            out.push(h.clone().untyped());
-        }
         for h in self.portraits.values() {
             out.push(h.clone().untyped());
         }
@@ -349,14 +347,7 @@ fn build_game_assets(
         big_bar_bg: asset_server.load("ui/bar_big_bg.png"),
         big_bar_yellow: asset_server.load("ui/bar_big_yellow.png"),
 
-        pincer_highlights: [
-            asset_server.load("pincer_highlights/pincer_highlight_3x1.png"),
-            asset_server.load("pincer_highlights/pincer_highlight_4x1.png"),
-            asset_server.load("pincer_highlights/pincer_highlight_5x1.png"),
-            asset_server.load("pincer_highlights/pincer_highlight_6x1.png"),
-            asset_server.load("pincer_highlights/pincer_highlight_7x1.png"),
-            asset_server.load("pincer_highlights/pincer_highlight_8x1.png"),
-        ],
+        pincer_highlight: asset_server.load("pincer_highlights/pincer_highlight.png"),
         pincer_highlight_corner: asset_server.load("pincer_highlights/pincer_highlight_corner.png"),
 
         vfx_hit_cross: asset_server.load("vfx/hit_cross.png"),

@@ -10,7 +10,7 @@ use crate::theme::prelude::*;
 
 use super::BattleSystems;
 
-use super::grid::{UnitId, board_local_to_world, cell_to_world};
+use super::grid::{HALF_TILE, TILE_SCALE, TILE_SIZE, UnitId, board_local_to_world, cell_to_world};
 use super::state::BattleState;
 
 pub(super) fn plugin(app: &mut App) {
@@ -167,7 +167,7 @@ pub fn spawn_attack_hit_vfx(commands: &mut Commands, assets: &GameAssets, world_
         Transform {
             translation: world_pos.extend(15.0),
             rotation: Quat::from_rotation_z(angle),
-            scale: Vec3::splat(0.175),
+            scale: Vec3::splat(0.175 * TILE_SCALE),
         },
         AnimatedVfx {
             frames: vec![0, 1, 2, 3, 4, 5, 6],
@@ -190,7 +190,7 @@ pub fn spawn_static_skill_vfx(
             assets.vfx_chomp_layout.clone(),
             vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13],
             16.0,
-            0.4,
+            0.4 * TILE_SCALE,
             Color::srgba(0.780392, 0.968627, 0.94902, 1.0),
         ),
         SkillEffectKind::Shooting => (
@@ -198,7 +198,7 @@ pub fn spawn_static_skill_vfx(
             assets.vfx_gun_layout.clone(),
             vec![0, 1, 2, 3, 4, 5],
             12.0,
-            0.5,
+            0.5 * TILE_SCALE,
             Color::srgba(1.0, 0.976471, 0.443137, 1.0),
         ),
         SkillEffectKind::SimpleHit | SkillEffectKind::SimpleSpear => (
@@ -206,7 +206,7 @@ pub fn spawn_static_skill_vfx(
             assets.vfx_hit_simple_layout.clone(),
             vec![0, 1, 2, 3, 4, 5],
             12.0,
-            0.25,
+            0.25 * TILE_SCALE,
             Color::srgba(0.498039, 0.827451, 0.901961, 1.0),
         ),
         SkillEffectKind::Sweep => (
@@ -214,7 +214,7 @@ pub fn spawn_static_skill_vfx(
             assets.vfx_sweep_layout.clone(),
             vec![0, 1, 2, 3, 4, 5, 6, 7],
             16.0,
-            0.5,
+            0.5 * TILE_SCALE,
             Color::srgba(0.780392, 0.968627, 0.94902, 1.0),
         ),
         _ => return,
@@ -256,13 +256,13 @@ pub fn spawn_particle_arc(
         (
             assets.vfx_circle_01.clone(),
             Color::srgba(0.498039, 0.827451, 0.901961, 1.0),
-            0.13,
+            0.13 * TILE_SCALE,
         )
     } else {
         (
             assets.vfx_spotlight.clone(),
             Color::srgba(0.607843, 0.835294, 0.278431, 1.0),
-            0.45,
+            0.45 * TILE_SCALE,
         )
     };
 
@@ -272,7 +272,7 @@ pub fn spawn_particle_arc(
         ParticleArcVfx {
             start_world,
             end_world,
-            arc_height: 100.0,
+            arc_height: TILE_SIZE,
             elapsed: 0.0,
             duration: 0.2,
             color,
@@ -389,11 +389,11 @@ pub fn spawn_damage_number(
     } else {
         Color::WHITE
     };
-    let start_y = world_pos.y + 32.0;
+    let start_y = world_pos.y + 32.0 * TILE_SCALE;
     commands.spawn((
         DespawnOnExit(Screen::Gameplay),
         Text2d::new(value.abs().to_string()),
-        widget::text_font(assets.font_cinzel.clone(), 44.0),
+        widget::text_font(assets.font_cinzel.clone(), 44.0 * TILE_SCALE),
         TextColor(color),
         Transform::from_translation(Vec3::new(world_pos.x, start_y, 25.0))
             .with_scale(Vec3::splat(0.3)),
@@ -404,6 +404,12 @@ pub fn spawn_damage_number(
         },
     ));
 }
+
+/// Total outer glow overhang added to `N * TILE_SIZE` on straight pincer highlights
+/// (`18 px` on each side of the `164×164` 9-slice source texture).
+const PINCER_HIGHLIGHT_OVERHANG: f32 = 36.0;
+/// Corner inset for 9-slicing `pincer_highlight.png` (covers the `18 px` glow + rounded corner).
+const PINCER_HIGHLIGHT_SLICE_BORDER: f32 = 48.0;
 
 pub fn spawn_pincer_highlight(
     commands: &mut Commands,
@@ -423,72 +429,92 @@ pub fn spawn_pincer_highlight(
     let start_local = super::grid::cell_to_board_local(start_cell);
     let end_local = super::grid::cell_to_board_local(end_cell);
 
-    let (image, world_pos, rotation_z) = match orientation {
+    let (sprite, world_pos, rotation_z) = match orientation {
         PincerOrientation::Horizontal | PincerOrientation::Vertical => {
-            let idx = pincer_size.saturating_sub(3).min(5);
             let mid = board_local_to_world((start_local + end_local) * 0.5);
-            let rot = if orientation == PincerOrientation::Vertical {
-                std::f32::consts::FRAC_PI_2
+            let span = pincer_size.max(1) as f32 * TILE_SIZE + PINCER_HIGHLIGHT_OVERHANG;
+            let thickness = TILE_SIZE + PINCER_HIGHLIGHT_OVERHANG;
+            let size = if orientation == PincerOrientation::Vertical {
+                Vec2::new(thickness, span)
             } else {
-                0.0
+                Vec2::new(span, thickness)
             };
-            (assets.pincer_highlights[idx].clone(), mid, rot)
+            let sprite = Sprite {
+                image: assets.pincer_highlight.clone(),
+                image_mode: SpriteImageMode::Sliced(TextureSlicer {
+                    border: BorderRect {
+                        min_inset: Vec2::splat(PINCER_HIGHLIGHT_SLICE_BORDER),
+                        max_inset: Vec2::splat(PINCER_HIGHLIGHT_SLICE_BORDER),
+                    },
+                    center_scale_mode: SliceScaleMode::Stretch,
+                    sides_scale_mode: SliceScaleMode::Stretch,
+                    max_corner_scale: 1.0,
+                }),
+                custom_size: Some(size),
+                color: base_color.with_alpha(0.0),
+                ..default()
+            };
+            (sprite, mid, 0.0)
         }
         PincerOrientation::TopLeftCorner => {
             let corner_local = Vec2::new(
                 start_local.x.min(end_local.x),
                 start_local.y.max(end_local.y),
             );
-            let pos = board_local_to_world(corner_local + Vec2::new(50.0, -50.0));
-            (assets.pincer_highlight_corner.clone(), pos, 0.0)
+            let pos = board_local_to_world(corner_local + Vec2::new(HALF_TILE, -HALF_TILE));
+            let sprite = Sprite {
+                image: assets.pincer_highlight_corner.clone(),
+                color: base_color.with_alpha(0.0),
+                ..default()
+            };
+            (sprite, pos, 0.0)
         }
         PincerOrientation::TopRightCorner => {
             let corner_local = Vec2::new(
                 start_local.x.max(end_local.x),
                 start_local.y.max(end_local.y),
             );
-            let pos = board_local_to_world(corner_local + Vec2::new(-50.0, -50.0));
+            let pos = board_local_to_world(corner_local + Vec2::new(-HALF_TILE, -HALF_TILE));
             // Godot +90 deg CW -> Bevy -90 deg CCW
-            (
-                assets.pincer_highlight_corner.clone(),
-                pos,
-                -std::f32::consts::FRAC_PI_2,
-            )
+            let sprite = Sprite {
+                image: assets.pincer_highlight_corner.clone(),
+                color: base_color.with_alpha(0.0),
+                ..default()
+            };
+            (sprite, pos, -std::f32::consts::FRAC_PI_2)
         }
         PincerOrientation::BottomRightCorner => {
             let corner_local = Vec2::new(
                 start_local.x.max(end_local.x),
                 start_local.y.min(end_local.y),
             );
-            let pos = board_local_to_world(corner_local + Vec2::new(-50.0, 50.0));
-            (
-                assets.pincer_highlight_corner.clone(),
-                pos,
-                std::f32::consts::PI,
-            )
+            let pos = board_local_to_world(corner_local + Vec2::new(-HALF_TILE, HALF_TILE));
+            let sprite = Sprite {
+                image: assets.pincer_highlight_corner.clone(),
+                color: base_color.with_alpha(0.0),
+                ..default()
+            };
+            (sprite, pos, std::f32::consts::PI)
         }
         PincerOrientation::BottomLeftCorner => {
             let corner_local = Vec2::new(
                 start_local.x.min(end_local.x),
                 start_local.y.min(end_local.y),
             );
-            let pos = board_local_to_world(corner_local + Vec2::new(50.0, 50.0));
+            let pos = board_local_to_world(corner_local + Vec2::new(HALF_TILE, HALF_TILE));
             // Godot -90 deg CCW -> Bevy +90 deg CCW
-            (
-                assets.pincer_highlight_corner.clone(),
-                pos,
-                std::f32::consts::FRAC_PI_2,
-            )
+            let sprite = Sprite {
+                image: assets.pincer_highlight_corner.clone(),
+                color: base_color.with_alpha(0.0),
+                ..default()
+            };
+            (sprite, pos, std::f32::consts::FRAC_PI_2)
         }
     };
 
     commands.spawn((
         DespawnOnExit(Screen::Gameplay),
-        Sprite {
-            image,
-            color: base_color.with_alpha(0.0),
-            ..default()
-        },
+        sprite,
         Transform {
             translation: world_pos.extend(14.0),
             rotation: Quat::from_rotation_z(rotation_z),
@@ -518,15 +544,17 @@ pub fn spawn_skill_popup(
     } else {
         ui_palette::ENEMY_GLOW
     };
-    let panel_width = (lines.iter().map(|l| l.len()).max().unwrap_or(10) as f32 * 11.5 + 32.0)
-        .clamp(160.0, 320.0);
-    let panel_height = lines.len() as f32 * 28.0 + 18.0;
+    let panel_width = ((lines.iter().map(|l| l.len()).max().unwrap_or(10) as f32 * 11.5 + 32.0)
+        .clamp(160.0, 320.0))
+        * TILE_SCALE;
+    let panel_height = (lines.len() as f32 * 28.0 + 18.0) * TILE_SCALE;
 
     // Keep popup inside viewport horizontally & vertically
+    let half_w = ui_palette::WORLD_WIDTH * 0.5 - 20.0 * TILE_SCALE;
     let x = world_pos
         .x
-        .clamp(-340.0 + panel_width * 0.5, 340.0 - panel_width * 0.5);
-    let y = (world_pos.y + 52.0).clamp(-420.0, 320.0);
+        .clamp(-half_w + panel_width * 0.5, half_w - panel_width * 0.5);
+    let y = (world_pos.y + 52.0 * TILE_SCALE).clamp(-420.0 * TILE_SCALE, 320.0 * TILE_SCALE);
 
     commands
         .spawn((
@@ -562,7 +590,7 @@ pub fn spawn_skill_popup(
             ));
             parent.spawn((
                 Text2d::new(text),
-                widget::text_font(assets.font_exo2.clone(), 18.0),
+                widget::text_font(assets.font_exo2.clone(), 18.0 * TILE_SCALE),
                 TextColor(Color::WHITE),
                 TextLayout::justify(Justify::Center),
                 Transform::from_xyz(0.0, 0.0, 0.1),
@@ -630,7 +658,7 @@ pub fn update_vfx_systems(
             1.0
         };
         tf.scale = Vec3::splat(scale);
-        tf.translation.y = dmg.start_y + t * 140.0;
+        tf.translation.y = dmg.start_y + t * 140.0 * TILE_SCALE;
         let alpha = if dmg.elapsed > 0.8 {
             1.0 - ((dmg.elapsed - 0.8) / 0.2).clamp(0.0, 1.0)
         } else {

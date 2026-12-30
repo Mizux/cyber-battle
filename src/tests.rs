@@ -810,14 +810,34 @@ fn toml_localization_files_key_parity() {
 fn characters_toml_loads_all_characters_and_handles_errors() {
     use crate::data::characters::parse_characters_toml;
 
+    fn png_dimensions(path: &Path) -> (u32, u32) {
+        let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("Failed to read {path:?}: {e}"));
+        assert!(bytes.len() >= 24 && &bytes[0..8] == b"\x89PNG\r\n\x1a\n");
+        let w = u32::from_be_bytes(bytes[16..20].try_into().unwrap());
+        let h = u32::from_be_bytes(bytes[20..24].try_into().unwrap());
+        (w, h)
+    }
+
     for char_id in CharacterId::ALL {
         let def = get_character_def(char_id);
         assert_eq!(def.id, char_id);
         assert!(!def.name.is_empty());
+        let portrait_path = Path::new("assets").join(&def.portrait);
         assert!(
-            Path::new("assets").join(&def.portrait).exists(),
+            portrait_path.exists(),
             "Missing portrait: {}",
             def.portrait
+        );
+        let expected_dim = if char_id == CharacterId::TrainingBoss {
+            (256, 256)
+        } else {
+            (128, 128)
+        };
+        assert_eq!(
+            png_dimensions(&portrait_path),
+            expected_dim,
+            "Unexpected portrait dimensions for {:?}",
+            char_id
         );
         assert!(
             Path::new("assets").join(&def.full_portrait).exists(),
@@ -825,6 +845,36 @@ fn characters_toml_loads_all_characters_and_handles_errors() {
             def.full_portrait
         );
     }
+
+    for unit_1x1 in [
+        "assets/enemies/unit_square_bg.png",
+        "assets/ui/unit_bg_player.png",
+        "assets/ui/unit_border_player.png",
+        "assets/ui/unit_border_enemy.png",
+        "assets/ui/unit_circle_gradient.png",
+    ] {
+        assert_eq!(png_dimensions(Path::new(unit_1x1)), (128, 128), "{unit_1x1}");
+    }
+    for unit_2x2 in [
+        "assets/ui/unit_bg_2x2.png",
+        "assets/ui/unit_border_enemy_2x2.png",
+    ] {
+        assert_eq!(png_dimensions(Path::new(unit_2x2)), (256, 256), "{unit_2x2}");
+    }
+    assert_eq!(
+        png_dimensions(Path::new("assets/ui/board_grid.png")),
+        (770, 1026)
+    );
+    assert_eq!(
+        png_dimensions(Path::new("assets/pincer_highlights/pincer_highlight.png")),
+        (164, 164)
+    );
+    assert_eq!(
+        png_dimensions(Path::new(
+            "assets/pincer_highlights/pincer_highlight_corner.png"
+        )),
+        (292, 292)
+    );
 
     let saki = get_character_def(CharacterId::Saki);
     assert_eq!(saki.name, "SAKI");
@@ -1623,18 +1673,21 @@ fn touch_direct_swept_drag_tracks_1to1_without_tunneling_and_disables_msaa() {
     app.update();
 
     {
+        use crate::battle::input::{ENEMY_1X1_COLLIDER_HALF_PX, PLAYER_COLLIDER_HALF_PX};
+
         let battle = app.world().resource::<BattleState>();
         let enemy_center = cell_to_board_local(IVec2::new(2, 5));
+        let min_sep = PLAYER_COLLIDER_HALF_PX + ENEMY_1X1_COLLIDER_HALF_PX;
         assert_eq!(
             battle.units[&p0_id].cell,
             IVec2::new(2, 4),
             "Fast touch swipe directly through an enemy must stop at adjacent cell (2, 4)"
         );
         assert!(
-            battle.units[&p0_id].board_pos.y <= enemy_center.y - 64.0 + 0.1,
+            battle.units[&p0_id].board_pos.y <= enemy_center.y - min_sep + 0.1,
             "Dragged unit must not penetrate enemy collider (y={:.2}, enemy_bottom={:.2})",
             battle.units[&p0_id].board_pos.y,
-            enemy_center.y - 64.0
+            enemy_center.y - min_sep
         );
         assert_eq!(battle.grid.unit_at(IVec2::new(2, 5)), Some(enemy_at_2_5));
     }

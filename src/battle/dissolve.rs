@@ -11,7 +11,7 @@ use crate::data::characters::CharacterId;
 use crate::screens::Screen;
 
 use super::BattleSystems;
-
+use super::grid::TILE_SCALE;
 use super::state::BattleState;
 use super::vfx::SimpleParticle;
 
@@ -148,9 +148,9 @@ pub struct PortraitDissolveBackdrop;
 /// Computes the portrait display size fitted inside the target bounding box while preserving aspect ratio.
 pub fn fit_portrait_size(image: Option<&Image>, is_2x2: bool) -> (Vec2, f32, bool) {
     let (max_w, max_h) = if is_2x2 {
-        (480.0, 520.0)
+        (480.0 * TILE_SCALE, 520.0 * TILE_SCALE)
     } else {
-        (430.0, 470.0)
+        (430.0 * TILE_SCALE, 470.0 * TILE_SCALE)
     };
 
     if let Some(img) = image {
@@ -162,36 +162,41 @@ pub fn fit_portrait_size(image: Option<&Image>, is_2x2: bool) -> (Vec2, f32, boo
         }
     }
 
-    let fallback = if is_2x2 { 450.0 } else { 400.0 };
+    let fallback = (if is_2x2 { 450.0 } else { 400.0 }) * TILE_SCALE;
     (Vec2::splat(fallback), 1.0, false)
 }
 
 /// Chooses a clean board-overlay anchor near center, fanning out slightly if multiple kills overlap.
 fn choose_portrait_anchor(unit_world_pos: Vec2, existing: &[(Vec2, f32)]) -> (Vec2, f32) {
-    let mut x = (unit_world_pos.x * 0.36).clamp(-105.0, 105.0);
-    let mut y = (-42.0 + (unit_world_pos.y + 49.0) * 0.10).clamp(-95.0, 18.0);
+    let mut x = (unit_world_pos.x * 0.36).clamp(-105.0 * TILE_SCALE, 105.0 * TILE_SCALE);
+    let mut y = (-42.0 * TILE_SCALE + (unit_world_pos.y + 49.0 * TILE_SCALE) * 0.10)
+        .clamp(-95.0 * TILE_SCALE, 18.0 * TILE_SCALE);
 
     // If another portrait is already dissolving near this spot, gently fan horizontally
     // so multi-kills remain individually readable on the board.
-    if existing.iter().any(|(pos, _)| (pos.x - x).abs() < 70.0) {
+    if existing
+        .iter()
+        .any(|(pos, _)| (pos.x - x).abs() < 70.0 * TILE_SCALE)
+    {
         let dir = if existing.len().is_multiple_of(2) {
             1.0
         } else {
             -1.0
         };
-        let offset_step = 82.0 * (existing.len().div_ceil(2) as f32);
+        let offset_step = 82.0 * TILE_SCALE * (existing.len().div_ceil(2) as f32);
         let candidate = x + dir * offset_step;
-        x = if candidate.abs() <= 135.0 {
+        let max_fan = 135.0 * TILE_SCALE;
+        x = if candidate.abs() <= max_fan {
             candidate
         } else {
-            (x - dir * offset_step).clamp(-135.0, 135.0)
+            (x - dir * offset_step).clamp(-max_fan, max_fan)
         };
         y = (y + if existing.len().is_multiple_of(2) {
-            18.0
+            18.0 * TILE_SCALE
         } else {
-            -18.0
+            -18.0 * TILE_SCALE
         })
-        .clamp(-105.0, 28.0);
+        .clamp(-105.0 * TILE_SCALE, 28.0 * TILE_SCALE);
     }
 
     let next_z = existing
@@ -405,11 +410,11 @@ fn spawn_dissolve_ash_particle(
         )
     };
 
-    let peak_scale = if use_star {
+    let peak_scale = (if use_star {
         rng.random_range(0.045..0.095)
     } else {
         rng.random_range(0.025..0.055)
-    };
+    }) * TILE_SCALE;
 
     commands.spawn((
         DespawnOnExit(Screen::Gameplay),
@@ -421,9 +426,15 @@ fn spawn_dissolve_ash_particle(
         },
         Transform::from_translation(world_pos.extend(z)).with_scale(Vec3::splat(peak_scale * 0.4)),
         SimpleParticle {
-            velocity: Vec2::new(rng.random_range(-48.0..48.0), rng.random_range(70.0..185.0)),
-            gravity: Vec2::new(rng.random_range(-18.0..18.0), 110.0),
-            damping: 65.0,
+            velocity: Vec2::new(
+                rng.random_range(-48.0..48.0) * TILE_SCALE,
+                rng.random_range(70.0..185.0) * TILE_SCALE,
+            ),
+            gravity: Vec2::new(
+                rng.random_range(-18.0..18.0) * TILE_SCALE,
+                110.0 * TILE_SCALE,
+            ),
+            damping: 65.0 * TILE_SCALE,
             elapsed: 0.0,
             lifetime: rng.random_range(0.45..0.85) * lifetime_scale,
             start_color,
@@ -527,13 +538,13 @@ pub fn update_portrait_dissolve_vfx(
             let u = t / shake_dur;
             let decay = (-u * 4.2).exp();
             (
-                (u * 19.5).sin() * 14.0 * decay * vfx.shake_sign,
+                (u * 19.5).sin() * 14.0 * TILE_SCALE * decay * vfx.shake_sign,
                 (u * 17.0).sin() * 0.038 * decay * vfx.shake_sign,
             )
         } else {
             (0.0, 0.0)
         };
-        let float_y = dissolve_progress * 22.0;
+        let float_y = dissolve_progress * 22.0 * TILE_SCALE;
 
         root_tf.translation = Vec3::new(
             vfx.base_pos.x + shake_x,

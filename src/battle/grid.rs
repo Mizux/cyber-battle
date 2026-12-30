@@ -1,17 +1,20 @@
 use bevy::prelude::*;
 
 use crate::data::battle::{Direction, TrapDamageType};
+use crate::theme::palette;
 
 pub const GRID_WIDTH: i32 = 6;
 pub const GRID_HEIGHT: i32 = 8;
-pub const TILE_SIZE: f32 = 100.0;
-pub const HALF_TILE: f32 = 50.0;
+pub const TILE_SIZE: f32 = 128.0;
+pub const HALF_TILE: f32 = TILE_SIZE * 0.5;
+pub const TILE_SCALE: f32 = TILE_SIZE / 100.0;
 
-/// Godot `Board.position = (59, 128)` inside `720 x 960` viewport.
-pub const BOARD_SCREEN_OFFSET_X: f32 = 59.0;
-pub const BOARD_SCREEN_OFFSET_Y: f32 = 128.0;
-pub const GRID_PIXEL_WIDTH: f32 = 602.0;
-pub const GRID_PIXEL_HEIGHT: f32 = 802.0;
+/// Board layout inside the `WORLD_WIDTH x WORLD_HEIGHT` (`921.6 x 1228.8`) 2D world viewport,
+/// keeping the `6 x 8` (`770 x 1026`) grid centered horizontally right below the top HUD bar.
+pub const GRID_PIXEL_WIDTH: f32 = GRID_WIDTH as f32 * TILE_SIZE + 2.0;
+pub const GRID_PIXEL_HEIGHT: f32 = GRID_HEIGHT as f32 * TILE_SIZE + 2.0;
+pub const BOARD_SCREEN_OFFSET_X: f32 = (palette::WORLD_WIDTH - GRID_PIXEL_WIDTH) * 0.5;
+pub const BOARD_SCREEN_OFFSET_Y: f32 = 128.0 * TILE_SCALE;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct UnitId(pub usize);
@@ -185,18 +188,18 @@ impl BattleGrid {
     }
 }
 
-/// Convert board-local coordinates (origin at bottom-left of board, x right, y up, 0..602 x 0..802)
-/// to Bevy 2D world coordinates (origin at center of 720x960 camera, x right, y up).
+/// Convert board-local coordinates (origin at bottom-left of board, x right, y up, 0..770 x 0..1026)
+/// to Bevy 2D world coordinates (origin at center of `WORLD_WIDTH x WORLD_HEIGHT` camera, x right, y up).
 pub fn board_local_to_world(pos: Vec2) -> Vec2 {
-    let board_left = BOARD_SCREEN_OFFSET_X - 360.0;
-    let board_bottom = 480.0 - (BOARD_SCREEN_OFFSET_Y + GRID_PIXEL_HEIGHT);
+    let board_left = BOARD_SCREEN_OFFSET_X - palette::WORLD_WIDTH * 0.5;
+    let board_bottom = palette::WORLD_HEIGHT * 0.5 - (BOARD_SCREEN_OFFSET_Y + GRID_PIXEL_HEIGHT);
     Vec2::new(board_left + pos.x, board_bottom + pos.y)
 }
 
 /// Convert Bevy 2D world coordinates back to board-local coordinates (origin at bottom-left, x right, y up).
 pub fn world_to_board_local(world: Vec2) -> Vec2 {
-    let board_left = BOARD_SCREEN_OFFSET_X - 360.0;
-    let board_bottom = 480.0 - (BOARD_SCREEN_OFFSET_Y + GRID_PIXEL_HEIGHT);
+    let board_left = BOARD_SCREEN_OFFSET_X - palette::WORLD_WIDTH * 0.5;
+    let board_bottom = palette::WORLD_HEIGHT * 0.5 - (BOARD_SCREEN_OFFSET_Y + GRID_PIXEL_HEIGHT);
     Vec2::new(world.x - board_left, world.y - board_bottom)
 }
 

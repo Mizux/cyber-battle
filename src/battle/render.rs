@@ -11,8 +11,8 @@ use crate::theme::prelude::*;
 use super::BattleSystems;
 
 use super::grid::{
-    GRID_PIXEL_HEIGHT, GRID_PIXEL_WIDTH, HALF_TILE, UnitId, board_local_to_world, cell_to_world,
-    unit_visual_offset_world,
+    GRID_PIXEL_HEIGHT, GRID_PIXEL_WIDTH, HALF_TILE, TILE_SCALE, TILE_SIZE, UnitId,
+    board_local_to_world, cell_to_world, unit_visual_offset_world,
 };
 use super::logic::UnitData;
 use super::state::{BattlePhase, BattleState};
@@ -73,8 +73,8 @@ pub fn spawn_battle_board_visuals(commands: &mut Commands, assets: &GameAssets) 
         Sprite {
             color: ui_palette::SCREEN_BG,
             custom_size: Some(Vec2::new(
-                ui_palette::WINDOW_WIDTH,
-                ui_palette::WINDOW_HEIGHT,
+                ui_palette::WORLD_WIDTH,
+                ui_palette::WORLD_HEIGHT,
             )),
             ..default()
         },
@@ -87,8 +87,8 @@ pub fn spawn_battle_board_visuals(commands: &mut Commands, assets: &GameAssets) 
         Sprite {
             image: assets.city_bg.clone(),
             custom_size: Some(Vec2::new(
-                ui_palette::WINDOW_WIDTH,
-                ui_palette::WINDOW_HEIGHT,
+                ui_palette::WORLD_WIDTH,
+                ui_palette::WORLD_HEIGHT,
             )),
             ..default()
         },
@@ -101,15 +101,15 @@ pub fn spawn_battle_board_visuals(commands: &mut Commands, assets: &GameAssets) 
         Sprite {
             color: ui_palette::BATTLE_BG_TINT,
             custom_size: Some(Vec2::new(
-                ui_palette::WINDOW_WIDTH,
-                ui_palette::WINDOW_HEIGHT,
+                ui_palette::WORLD_WIDTH,
+                ui_palette::WORLD_HEIGHT,
             )),
             ..default()
         },
         Transform::from_xyz(0.0, 0.0, 0.4),
     ));
 
-    // 6x8 Grid sprite (`board_grid.png`, 602x802 centered at board center)
+    // 6x8 Grid sprite (`board_grid.png`, 770x1026 centered at board center)
     let grid_center =
         board_local_to_world(Vec2::new(GRID_PIXEL_WIDTH * 0.5, GRID_PIXEL_HEIGHT * 0.5));
     commands.spawn((
@@ -166,22 +166,31 @@ pub fn spawn_unit_entity(
         assets.hp_bar_enemy.clone()
     };
 
-    let hp_width = if is_2x2 { 104.0 } else { 54.0 };
-    let hp_height = 7.0;
-    let hp_pos = if is_2x2 {
-        Vec2::new(20.0, -15.5)
+    let unit_frame_size = if is_2x2 {
+        Vec2::splat(TILE_SIZE * 2.0 - 4.0)
     } else {
-        Vec2::new(-13.0, -30.5)
+        Vec2::splat(TILE_SIZE - 2.0)
+    };
+    let hp_width = if is_2x2 {
+        104.0 * TILE_SCALE
+    } else {
+        54.0 * TILE_SCALE
+    };
+    let hp_height = 7.0 * TILE_SCALE;
+    let hp_pos = if is_2x2 {
+        Vec2::new(20.0 * TILE_SCALE, -15.5 * TILE_SCALE)
+    } else {
+        Vec2::new(-13.0 * TILE_SCALE, -30.5 * TILE_SCALE)
     };
     let weapon_pos = if is_2x2 {
-        Vec2::new(121.0, 120.0)
+        Vec2::new(121.0 * TILE_SCALE, 120.0 * TILE_SCALE)
     } else {
-        Vec2::new(38.0, 32.0)
+        Vec2::new(38.0 * TILE_SCALE, 32.0 * TILE_SCALE)
     };
     let turn_counter_pos = if is_2x2 {
-        Vec2::new(-30.0, 134.0)
+        Vec2::new(-30.0 * TILE_SCALE, 134.0 * TILE_SCALE)
     } else {
-        Vec2::new(-30.0, 34.0)
+        Vec2::new(-30.0 * TILE_SCALE, 34.0 * TILE_SCALE)
     };
     let unit_name_text = loc.tr(&unit.name).to_string();
 
@@ -228,6 +237,7 @@ pub fn spawn_unit_entity(
                 body.spawn((
                     Sprite {
                         image: bg_img,
+                        custom_size: Some(unit_frame_size),
                         color: Color::WHITE.with_alpha(initial_alpha),
                         ..default()
                     },
@@ -238,6 +248,7 @@ pub fn spawn_unit_entity(
                 body.spawn((
                     Sprite {
                         image: portrait,
+                        custom_size: Some(unit_frame_size),
                         color: Color::WHITE.with_alpha(initial_alpha),
                         ..default()
                     },
@@ -248,6 +259,7 @@ pub fn spawn_unit_entity(
                 body.spawn((
                     Sprite {
                         image: border_img,
+                        custom_size: Some(unit_frame_size),
                         color: Color::WHITE.with_alpha(initial_alpha),
                         ..default()
                     },
@@ -284,19 +296,19 @@ pub fn spawn_unit_entity(
             root.spawn((
                 Sprite {
                     image: weapon_icon,
-                    custom_size: Some(Vec2::new(40.0, 40.0)),
+                    custom_size: Some(Vec2::splat(40.0 * TILE_SCALE)),
                     color: Color::WHITE.with_alpha(initial_alpha),
                     ..default()
                 },
                 Transform::from_translation(weapon_pos.extend(0.8)),
             ));
 
-            // Enemy turn counter (top-left, Cinzel 40px)
+            // Enemy turn counter (top-left, Cinzel)
             if !is_player {
                 root.spawn((
                     UnitTurnCounterText { unit_id: unit.id },
                     Text2d::new(unit.turn_counter.to_string()),
-                    widget::text_font(assets.font_cinzel.clone(), 34.0),
+                    widget::text_font(assets.font_cinzel.clone(), 34.0 * TILE_SCALE),
                     TextColor(Color::WHITE.with_alpha(initial_alpha)),
                     Transform::from_translation(turn_counter_pos.extend(1.0)),
                 ));
@@ -305,7 +317,7 @@ pub fn spawn_unit_entity(
                 root.spawn((
                     UnitNameOverlay { unit_id: unit.id },
                     Text2d::new(unit_name_text),
-                    widget::text_font(assets.font_exo2.clone(), 16.0),
+                    widget::text_font(assets.font_exo2.clone(), 16.0 * TILE_SCALE),
                     TextColor(Color::WHITE.with_alpha(0.0)),
                     TextLayout::justify(Justify::Center),
                     Transform::from_translation((body_offset + Vec2::new(0.0, 0.0)).extend(1.2)),
@@ -331,11 +343,13 @@ pub fn spawn_unit_entity(
                 },
                 Sprite {
                     image: assets.letter_z_icon.clone(),
-                    custom_size: Some(Vec2::new(36.0, 36.0)),
+                    custom_size: Some(Vec2::splat(36.0 * TILE_SCALE)),
                     color: Color::WHITE.with_alpha(0.0),
                     ..default()
                 },
-                Transform::from_translation((body_offset + Vec2::new(26.0, -24.0)).extend(1.3)),
+                Transform::from_translation(
+                    (body_offset + Vec2::new(26.0 * TILE_SCALE, -24.0 * TILE_SCALE)).extend(1.3),
+                ),
             ));
         })
         .id()
@@ -566,9 +580,13 @@ pub fn sync_unit_visuals(
                 .clamp(0.0, 1.0);
             hp.current_ratio += (target_ratio - hp.current_ratio) * (dt * 8.0).min(1.0);
             let width = (hp.max_width * hp.current_ratio).max(0.0);
-            sprite.custom_size = Some(Vec2::new(width, 7.0));
+            sprite.custom_size = Some(Vec2::new(width, 7.0 * TILE_SCALE));
             // Align left edge with HP bar bg
-            let bg_x = if unit.is_2x2() { 20.0 } else { -13.0 };
+            let bg_x = if unit.is_2x2() {
+                20.0 * TILE_SCALE
+            } else {
+                -13.0 * TILE_SCALE
+            };
             tf.translation.x = bg_x - (hp.max_width - width) * 0.5;
             if let Some((_, anim, _, _)) =
                 root_q.iter().find(|(r, _, _, _)| r.unit_id == hp.unit_id)
@@ -632,14 +650,14 @@ pub fn sync_unit_visuals(
 
         if icon.active {
             icon.fade_elapsed += dt;
-            let base_y = unit_visual_offset_world(unit.is_2x2()).y - 24.0;
+            let base_y = unit_visual_offset_world(unit.is_2x2()).y - 24.0 * TILE_SCALE;
             let (alpha, dy) = if icon.fade_elapsed < 0.1 {
                 (icon.fade_elapsed / 0.1, 0.0)
             } else if icon.fade_elapsed < 0.5 {
                 (1.0, 0.0)
             } else if icon.fade_elapsed < 1.0 {
                 let p = (icon.fade_elapsed - 0.5) / 0.5;
-                (1.0 - p, p * 40.0)
+                (1.0 - p, p * 40.0 * TILE_SCALE)
             } else {
                 icon.active = false;
                 (0.0, 0.0)
@@ -710,7 +728,7 @@ pub fn draw_battle_overlays(
                 Pickable::IGNORE,
                 Sprite {
                     color: ui_palette::CHAIN_PREVIEW,
-                    custom_size: Some(Vec2::new(len + HALF_TILE * 0.4, 56.0)),
+                    custom_size: Some(Vec2::new(len + HALF_TILE * 0.4, 56.0 * TILE_SCALE)),
                     ..default()
                 },
                 Transform {
@@ -766,7 +784,7 @@ pub fn draw_battle_overlays(
             let p1 = board_local_to_world(battle.trail_points[i + 1]);
             gizmos.line_2d(p0, p1, col);
             let perp = (p1 - p0).perp().normalize_or_zero();
-            for offset in [-4.0, -2.0, 2.0, 4.0] {
+            for offset in [-5.0, -2.5, 2.5, 5.0] {
                 gizmos.line_2d(p0 + perp * offset, p1 + perp * offset, col);
             }
         }

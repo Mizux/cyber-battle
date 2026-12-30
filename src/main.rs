@@ -152,8 +152,8 @@ fn setup_camera(mut commands: Commands) {
         msaa,
         Projection::Orthographic(OrthographicProjection {
             scaling_mode: ScalingMode::AutoMin {
-                min_width: palette::WINDOW_WIDTH,
-                min_height: palette::WINDOW_HEIGHT,
+                min_width: palette::WORLD_WIDTH,
+                min_height: palette::WORLD_HEIGHT,
             },
             ..OrthographicProjection::default_2d()
         }),

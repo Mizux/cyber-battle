@@ -8,7 +8,7 @@ use crate::data::skills::SkillId;
 use crate::data::status_effects::StatusEffectType;
 
 use super::ai::EnemyAiState;
-use super::grid::{BattleGrid, UnitId};
+use super::grid::{BattleGrid, TILE_SCALE, UnitId};
 use super::logic::{Pincer, UnitData};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -292,10 +292,10 @@ impl BattleState {
 pub const DRAG_TIMER_SECONDS: f32 = 4.0;
 pub const DRAG_KP: f32 = 1.4;
 pub const DRAG_VELOCITY: f32 = 15.0;
-pub const DRAG_MAX_VELOCITY: f32 = 2048.0;
-pub const SNAP_VELOCITY: f32 = 200.0;
-pub const PLAYER_SWAP_VELOCITY: f32 = 500.0;
-pub const ENEMY_MOVE_VELOCITY: f32 = 700.0;
+pub const DRAG_MAX_VELOCITY: f32 = 2048.0 * TILE_SCALE;
+pub const SNAP_VELOCITY: f32 = 200.0 * TILE_SCALE;
+pub const PLAYER_SWAP_VELOCITY: f32 = 500.0 * TILE_SCALE;
+pub const ENEMY_MOVE_VELOCITY: f32 = 700.0 * TILE_SCALE;
 pub const LONG_PRESS_SECONDS: f32 = 0.5;
 pub const DOUBLE_CLICK_SECONDS: f64 = 0.35;
 

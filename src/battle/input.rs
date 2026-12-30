@@ -9,7 +9,7 @@ use crate::data::battle::{Direction, DragMode, Faction};
 use super::BattleSystems;
 use super::combat::activate_cell_trap;
 use super::grid::{
-    BattleGrid, GRID_PIXEL_HEIGHT, GRID_PIXEL_WIDTH, HALF_TILE, TILE_SIZE, UnitId,
+    BattleGrid, GRID_PIXEL_HEIGHT, GRID_PIXEL_WIDTH, HALF_TILE, TILE_SCALE, TILE_SIZE, UnitId,
     board_local_to_cell, cell_to_board_local, world_to_board_local, world_to_cell_checked,
 };
 use super::logic::{find_chain_preview_endpoints, find_possible_chained_units};
@@ -20,24 +20,24 @@ pub(super) fn plugin(app: &mut App) {
     app.add_systems(Update, handle_battle_input.in_set(BattleSystems::Input));
 }
 
-/// Half-extent of a dragged 1x1 unit collider (64x64 inside a 100x100 tile => 18 px margin per side).
-pub const PLAYER_COLLIDER_HALF_PX: f32 = 32.0;
-/// Half-extent of a 1x1 enemy collider (64x64 inside a 100x100 tile => 18 px margin per side).
-pub const ENEMY_1X1_COLLIDER_HALF_PX: f32 = 32.0;
-/// Half-extent of a 2x2 enemy collider (160x160 inside a 200x200 area => 20 px margin per side).
-pub const ENEMY_2X2_COLLIDER_HALF_PX: f32 = 80.0;
+/// Half-extent of a dragged 1x1 unit collider (`~82x82` inside a `128x128` tile => ~23 px margin per side).
+pub const PLAYER_COLLIDER_HALF_PX: f32 = 32.0 * TILE_SCALE;
+/// Half-extent of a 1x1 enemy collider (`~82x82` inside a `128x128` tile => ~23 px margin per side).
+pub const ENEMY_1X1_COLLIDER_HALF_PX: f32 = 32.0 * TILE_SCALE;
+/// Half-extent of a 2x2 enemy collider (`~205x205` inside a `256x256` area => ~25.6 px margin per side).
+pub const ENEMY_2X2_COLLIDER_HALF_PX: f32 = 80.0 * TILE_SCALE;
 /// Extra inset past an orthogonal tile edge before triggering a cell swap (0 px = swap on border crossing).
 pub const CELL_ENTRY_MARGIN_PX: f32 = 0.0;
-/// Corner chamfer inset (in px) applied to each 100x100 tile when diagonal movement is enabled.
+/// Corner chamfer inset (in px) applied to each `128x128` tile when diagonal movement is enabled.
 /// Widens the diagonal slip corridor around grid intersections so diagonal drags swap directly
 /// `(x, y) <-> (x±1, y±1)` without accidentally triggering orthogonal neighbors.
-pub const DIAGONAL_CORNER_MARGIN_PX: f32 = 28.0;
+pub const DIAGONAL_CORNER_MARGIN_PX: f32 = 28.0 * TILE_SCALE;
 
 /// Maximum board-local distance per collision sub-step during direct 1:1 touchscreen dragging.
-/// Kept well below both the smallest enemy collider half-extent (32 px) and tile size (100 px)
+/// Kept well below both the smallest enemy collider half-extent (~41 px) and tile size (128 px)
 /// so fast swipes can never tunnel through enemies or skip cell swaps.
-const TOUCH_SWEEP_STEP_PX: f32 = 8.0;
-/// Upper bound on sub-steps per swept segment (sufficient to cross the full 602x802 diagonal at 8 px/step).
+const TOUCH_SWEEP_STEP_PX: f32 = 8.0 * TILE_SCALE;
+/// Upper bound on sub-steps per swept segment (sufficient to cross the full 770x1026 diagonal at ~10 px/step).
 const TOUCH_SWEEP_MAX_STEPS: usize = 160;
 
 struct DragStepCtx {
@@ -909,7 +909,7 @@ fn slide_unit_with_enemy_collisions(
     let obstacles = collect_enemy_obstacles(battle, moving_unit);
     let allow_diagonal = battle.allow_diagonal_movement;
 
-    let steps = ((delta.length() / 12.0).ceil() as usize).clamp(1, 16);
+    let steps = ((delta.length() / (12.0 * TILE_SCALE)).ceil() as usize).clamp(1, 16);
     let step_delta = delta / steps as f32;
     let mut pos = start;
 
@@ -969,7 +969,7 @@ fn trigger_fleer_if_fast(
     entered_cell: IVec2,
     velocity: Vec2,
 ) {
-    if velocity.length_squared() < 5000.0 {
+    if velocity.length_squared() < 5000.0 * TILE_SCALE * TILE_SCALE {
         return;
     }
     let Some(mover) = battle.units.get(&active_unit).cloned() else {
