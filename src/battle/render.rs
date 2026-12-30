@@ -72,10 +72,7 @@ pub fn spawn_battle_board_visuals(commands: &mut Commands, assets: &GameAssets) 
         DespawnOnExit(Screen::Gameplay),
         Sprite {
             color: ui_palette::SCREEN_BG,
-            custom_size: Some(Vec2::new(
-                ui_palette::WORLD_WIDTH,
-                ui_palette::WORLD_HEIGHT,
-            )),
+            custom_size: Some(Vec2::new(ui_palette::WORLD_WIDTH, ui_palette::WORLD_HEIGHT)),
             ..default()
         },
         Transform::from_xyz(0.0, 0.0, 0.0),
@@ -86,10 +83,7 @@ pub fn spawn_battle_board_visuals(commands: &mut Commands, assets: &GameAssets) 
         DespawnOnExit(Screen::Gameplay),
         Sprite {
             image: assets.city_bg.clone(),
-            custom_size: Some(Vec2::new(
-                ui_palette::WORLD_WIDTH,
-                ui_palette::WORLD_HEIGHT,
-            )),
+            custom_size: Some(Vec2::new(ui_palette::WORLD_WIDTH, ui_palette::WORLD_HEIGHT)),
             ..default()
         },
         Transform::from_xyz(0.0, 0.0, 0.2),
@@ -100,10 +94,7 @@ pub fn spawn_battle_board_visuals(commands: &mut Commands, assets: &GameAssets) 
         DespawnOnExit(Screen::Gameplay),
         Sprite {
             color: ui_palette::BATTLE_BG_TINT,
-            custom_size: Some(Vec2::new(
-                ui_palette::WORLD_WIDTH,
-                ui_palette::WORLD_HEIGHT,
-            )),
+            custom_size: Some(Vec2::new(ui_palette::WORLD_WIDTH, ui_palette::WORLD_HEIGHT)),
             ..default()
         },
         Transform::from_xyz(0.0, 0.0, 0.4),

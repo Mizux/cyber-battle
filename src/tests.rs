@@ -823,11 +823,7 @@ fn characters_toml_loads_all_characters_and_handles_errors() {
         assert_eq!(def.id, char_id);
         assert!(!def.name.is_empty());
         let portrait_path = Path::new("assets").join(&def.portrait);
-        assert!(
-            portrait_path.exists(),
-            "Missing portrait: {}",
-            def.portrait
-        );
+        assert!(portrait_path.exists(), "Missing portrait: {}", def.portrait);
         let expected_dim = if char_id == CharacterId::TrainingBoss {
             (256, 256)
         } else {
@@ -853,13 +849,21 @@ fn characters_toml_loads_all_characters_and_handles_errors() {
         "assets/ui/unit_border_enemy.png",
         "assets/ui/unit_circle_gradient.png",
     ] {
-        assert_eq!(png_dimensions(Path::new(unit_1x1)), (128, 128), "{unit_1x1}");
+        assert_eq!(
+            png_dimensions(Path::new(unit_1x1)),
+            (128, 128),
+            "{unit_1x1}"
+        );
     }
     for unit_2x2 in [
         "assets/ui/unit_bg_2x2.png",
         "assets/ui/unit_border_enemy_2x2.png",
     ] {
-        assert_eq!(png_dimensions(Path::new(unit_2x2)), (256, 256), "{unit_2x2}");
+        assert_eq!(
+            png_dimensions(Path::new(unit_2x2)),
+            (256, 256),
+            "{unit_2x2}"
+        );
     }
     assert_eq!(
         png_dimensions(Path::new("assets/ui/board_grid.png")),
