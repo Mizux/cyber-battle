@@ -19,6 +19,11 @@ See the [Design Notes](./docs/design.md) for Cyber Battle-specific architecture 
 | [`src/screens/`](./src/screens) | Loading, title, pre-battle, squad, cutscenes, gameplay, and fade transitions (`Screen` state) |
 | [`src/battle/`](./src/battle) | Battle gameplay domain (grid, combat, AI, VFX, dissolve shader, HUD, input, rendering) |
 | [`src/data/`](./src/data) | TOML-backed game definitions (chapters, characters, skills, weapons, cutscenes, supports) |
+| [`docs/`](./docs/README.md) | Internal documentation index (design notes, unit authoring, tooling, workflows, known issues) |
+
+## Documentation
+
+See the [Documentation Index](./docs/README.md) for all internal guides (architecture, adding new units, local tooling, CI/CD workflows, and known issues).
 
 > [!TIP]
 > See [Tooling](./docs/tooling.md) for faster local build setup ([`.cargo/config_fast_builds.toml`](./.cargo/config_fast_builds.toml)), WebAssembly CLI tools, and recommended Bevy tooling.
