@@ -10,12 +10,12 @@ mod data;
 #[cfg(feature = "dev")]
 mod dev_tools;
 mod localization;
+mod menus;
 mod save_data;
-mod state;
+mod screens;
 #[cfg(test)]
 mod tests;
 mod theme;
-mod ui;
 
 use bevy::asset::AssetMetaCheck;
 use bevy::camera::ScalingMode;
@@ -23,7 +23,6 @@ use bevy::prelude::*;
 use bevy::window::{PrimaryWindow, WindowResolution};
 
 use crate::assets::GameAssetsPlugin;
-use crate::state::AppState;
 use crate::theme::palette;
 
 fn main() -> AppExit {
@@ -69,7 +68,6 @@ impl Plugin for AppPlugin {
 /// Shared by [`AppPlugin`] and the headless integration test harness.
 pub(crate) fn game_plugin(app: &mut App) {
     app.insert_resource(ClearColor(palette::SCREEN_BG));
-    app.init_state::<AppState>();
 
     // Order new `AppSystems` variants by adding them here:
     app.configure_sets(
@@ -95,8 +93,8 @@ pub(crate) fn game_plugin(app: &mut App) {
         #[cfg(feature = "dev")]
         dev_tools::plugin,
         theme::plugin,
-        state::plugin,
-        ui::plugin,
+        menus::plugin,
+        screens::plugin,
         battle::plugin,
     ));
 

@@ -10,10 +10,11 @@ use crate::data::characters::get_character_def;
 use crate::data::skills::get_skill_def;
 use crate::localization::Localization;
 use crate::save_data::SaveData;
-use crate::state::{AppState, SceneTransition};
+use crate::screens::{Screen, transition::SceneTransition};
 use crate::theme::prelude::*;
 
 use super::BattleSystems;
+
 use super::grid::UnitId;
 use super::state::{BattlePhase, BattleState};
 use super::vfx::SimpleParticle;
@@ -121,7 +122,7 @@ pub fn spawn_battle_hud_inner(
     // 1. Top HUD Bar (`720 x 120`, matching `board/battle.tscn`)
     commands
         .spawn((
-            DespawnOnExit(AppState::Battle),
+            DespawnOnExit(Screen::Gameplay),
             Node {
                 position_type: PositionType::Absolute,
                 left: Val::Px(0.0),
@@ -418,7 +419,7 @@ pub fn spawn_battle_hud_inner(
     // 2. Enemy Phase Banner (`BATTLE X/Y`)
     commands
         .spawn((
-            DespawnOnExit(AppState::Battle),
+            DespawnOnExit(Screen::Gameplay),
             WaveBannerRoot,
             Node {
                 position_type: PositionType::Absolute,
@@ -466,7 +467,7 @@ pub fn spawn_battle_hud_inner(
     // 3. Tutorial Phase 4 Swap Prompt Overlay
     commands
         .spawn((
-            DespawnOnExit(AppState::Battle),
+            DespawnOnExit(Screen::Gameplay),
             TutorialSwapPromptOverlay,
             Node {
                 position_type: PositionType::Absolute,
@@ -516,7 +517,7 @@ pub fn spawn_battle_hud_inner(
     // 4. Victory Overlay
     commands
         .spawn((
-            DespawnOnExit(AppState::Battle),
+            DespawnOnExit(Screen::Gameplay),
             VictoryOverlayRoot,
             Node {
                 position_type: PositionType::Absolute,
@@ -587,7 +588,7 @@ pub fn spawn_battle_hud_inner(
     // 5. Defeat Overlay
     commands
         .spawn((
-            DespawnOnExit(AppState::Battle),
+            DespawnOnExit(Screen::Gameplay),
             DefeatOverlayRoot,
             Node {
                 position_type: PositionType::Absolute,
@@ -818,7 +819,7 @@ pub fn update_battle_hud_display(
             let x = rng.random_range(-300.0..300.0);
             let y = 240.0 + rng.random_range(-16.0..16.0);
             commands.spawn((
-                DespawnOnExit(AppState::Battle),
+                DespawnOnExit(Screen::Gameplay),
                 Sprite {
                     image: assets.vfx_spotlight.clone(),
                     color: ui_palette::VICTORY_PARTICLE,
@@ -935,25 +936,25 @@ pub fn handle_battle_hud_actions(
                     sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
                     music_writer.write(MusicCommand::FadeOut(0.9));
                     if battle.battle_def.has_post_battle_cutscene {
-                        transition.goto(AppState::PostBattleScriptCutscene);
+                        transition.goto(Screen::PostBattleScriptCutscene);
                     } else {
                         save_data.mark_chapter_cleared(battle.chapter_id);
                         save_data.save_to_disk();
-                        transition.goto(AppState::PreBattle);
+                        transition.goto(Screen::PreBattle);
                     }
                 }
             }
             BattleHudButton::DefeatTryAgain => {
                 if !transition.is_busy() {
                     sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
-                    transition.restart(AppState::Battle);
+                    transition.restart(Screen::Gameplay);
                 }
             }
             BattleHudButton::DefeatQuit => {
                 if !transition.is_busy() {
                     sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
                     music_writer.write(MusicCommand::Stop);
-                    transition.goto(AppState::PreBattle);
+                    transition.goto(Screen::PreBattle);
                 }
             }
             BattleHudButton::InspectTab(tab) => {
@@ -983,7 +984,7 @@ fn spawn_in_battle_inspect_overlay(
 
     commands
         .spawn((
-            DespawnOnExit(AppState::Battle),
+            DespawnOnExit(Screen::Gameplay),
             InspectOverlayRoot,
             Node {
                 position_type: PositionType::Absolute,

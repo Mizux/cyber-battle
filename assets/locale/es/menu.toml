@@ -3,6 +3,7 @@
 # ==============================================================================
 START = "Comenzar"
 CONTINUE = "Continuar"
+PAUSED = "En pausa"
 SETTINGS = "Configuración"
 CREDITS = "Créditos"
 QUIT = "Salir"

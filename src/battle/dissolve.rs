@@ -8,9 +8,10 @@ use rand::Rng;
 
 use crate::assets::GameAssets;
 use crate::data::characters::CharacterId;
-use crate::state::AppState;
+use crate::screens::Screen;
 
 use super::BattleSystems;
+
 use super::state::BattleState;
 use super::vfx::SimpleParticle;
 
@@ -265,7 +266,7 @@ pub fn spawn_death_portrait_dissolve(
     let backdrop_size = Vec2::new(display_size.x * 1.18, display_size.y * 1.12);
     let backdrop_entity = commands
         .spawn((
-            DespawnOnExit(AppState::Battle),
+            DespawnOnExit(Screen::Gameplay),
             PortraitDissolveBackdrop,
             Pickable::IGNORE,
             Sprite {
@@ -280,7 +281,7 @@ pub fn spawn_death_portrait_dissolve(
 
     let mesh_entity = commands
         .spawn((
-            DespawnOnExit(AppState::Battle),
+            DespawnOnExit(Screen::Gameplay),
             PortraitDissolveMesh,
             Pickable::IGNORE,
             Mesh2d(spawner.res.unit_quad.clone()),
@@ -298,7 +299,7 @@ pub fn spawn_death_portrait_dissolve(
 
     let root = commands
         .spawn((
-            DespawnOnExit(AppState::Battle),
+            DespawnOnExit(Screen::Gameplay),
             PortraitDissolveVfx {
                 character_id,
                 is_player,
@@ -411,7 +412,7 @@ fn spawn_dissolve_ash_particle(
     };
 
     commands.spawn((
-        DespawnOnExit(AppState::Battle),
+        DespawnOnExit(Screen::Gameplay),
         Pickable::IGNORE,
         Sprite {
             image: texture,

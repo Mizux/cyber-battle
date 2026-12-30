@@ -5,10 +5,11 @@ use crate::data::battle::Faction;
 use crate::data::chapters::tutorial_guide_cells;
 use crate::data::weapons::WeaponType;
 use crate::localization::Localization;
-use crate::state::AppState;
+use crate::screens::Screen;
 use crate::theme::prelude::*;
 
 use super::BattleSystems;
+
 use super::grid::{
     GRID_PIXEL_HEIGHT, GRID_PIXEL_WIDTH, HALF_TILE, UnitId, board_local_to_world, cell_to_world,
     unit_visual_offset_world,
@@ -68,7 +69,7 @@ pub struct DynamicOverlaySprite;
 pub fn spawn_battle_board_visuals(commands: &mut Commands, assets: &GameAssets) {
     // Base plum backdrop
     commands.spawn((
-        DespawnOnExit(AppState::Battle),
+        DespawnOnExit(Screen::Gameplay),
         Sprite {
             color: ui_palette::SCREEN_BG,
             custom_size: Some(Vec2::new(
@@ -82,7 +83,7 @@ pub fn spawn_battle_board_visuals(commands: &mut Commands, assets: &GameAssets) 
 
     // City background image
     commands.spawn((
-        DespawnOnExit(AppState::Battle),
+        DespawnOnExit(Screen::Gameplay),
         Sprite {
             image: assets.city_bg.clone(),
             custom_size: Some(Vec2::new(
@@ -96,7 +97,7 @@ pub fn spawn_battle_board_visuals(commands: &mut Commands, assets: &GameAssets) 
 
     // 75% plum tint overlay
     commands.spawn((
-        DespawnOnExit(AppState::Battle),
+        DespawnOnExit(Screen::Gameplay),
         Sprite {
             color: ui_palette::BATTLE_BG_TINT,
             custom_size: Some(Vec2::new(
@@ -112,7 +113,7 @@ pub fn spawn_battle_board_visuals(commands: &mut Commands, assets: &GameAssets) 
     let grid_center =
         board_local_to_world(Vec2::new(GRID_PIXEL_WIDTH * 0.5, GRID_PIXEL_HEIGHT * 0.5));
     commands.spawn((
-        DespawnOnExit(AppState::Battle),
+        DespawnOnExit(Screen::Gameplay),
         Sprite {
             image: assets.grid_sprite.clone(),
             ..default()
@@ -194,7 +195,7 @@ pub fn spawn_unit_entity(
 
     commands
         .spawn((
-            DespawnOnExit(AppState::Battle),
+            DespawnOnExit(Screen::Gameplay),
             UnitRoot { unit_id: unit.id },
             anim,
             Transform::from_translation(world_pos.extend(5.0)),
@@ -682,7 +683,7 @@ pub fn draw_battle_overlays(
         for &c in tutorial_guide_cells(battle.current_wave) {
             let world = cell_to_world(c);
             commands.spawn((
-                DespawnOnExit(AppState::Battle),
+                DespawnOnExit(Screen::Gameplay),
                 DynamicOverlaySprite,
                 Pickable::IGNORE,
                 Sprite {
@@ -704,7 +705,7 @@ pub fn draw_battle_overlays(
             let mid = (a + b) * 0.5;
             let angle = diff.y.atan2(diff.x);
             commands.spawn((
-                DespawnOnExit(AppState::Battle),
+                DespawnOnExit(Screen::Gameplay),
                 DynamicOverlaySprite,
                 Pickable::IGNORE,
                 Sprite {
@@ -736,7 +737,7 @@ pub fn draw_battle_overlays(
         for &c in cells {
             let world = cell_to_world(c);
             commands.spawn((
-                DespawnOnExit(AppState::Battle),
+                DespawnOnExit(Screen::Gameplay),
                 DynamicOverlaySprite,
                 Pickable::IGNORE,
                 Sprite {

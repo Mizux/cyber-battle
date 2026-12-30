@@ -1,45 +1,34 @@
-use bevy::app::AppExit;
+//! The tabbed settings menu (accessible from both the main menu and the pause menu).
+
+use bevy::ecs::system::SystemParam;
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
 use bevy::ui_widgets::Button as UiButton;
 
-use crate::assets::GameAssets;
-use crate::audio::PlaySfxEvent;
-use crate::battle::dissolve::{
-    MAX_DISSOLVE_DURATION, MIN_DISSOLVE_DURATION, step_dissolve_duration,
+use crate::{
+    AppSystems,
+    assets::GameAssets,
+    audio::PlaySfxEvent,
+    battle::{
+        dissolve::{MAX_DISSOLVE_DURATION, MIN_DISSOLVE_DURATION, step_dissolve_duration},
+        state::BattleState,
+    },
+    localization::{Locale, Localization},
+    menus::Menu,
+    save_data::SaveData,
+    screens::Screen,
+    theme::prelude::*,
 };
-use crate::localization::{Locale, Localization};
-use crate::save_data::SaveData;
-use crate::state::{AppState, SceneTransition};
-use crate::theme::prelude::*;
 
-const CREDITS_TEXT: &str = "~ Team ~
-Panchamon: Character art
-Saishoo: Music
-Mizux: Programming, UI
-
-~ Additional Graphics ~
-City background: Shinjuku Station South Entrance area at night, Tokyo, Japan (2015-01-24 by calvision @Pixabay 617590)
-Florentine24 palette by Haboo
-Fonts from Google Fonts: Cinzel Decorative, EB Garamond, Exo 2
-Kenney Particles Pack
-Antialiased Line2D addon copyright © 2022-present Hugo Locurcio and contributors
-
-~ Sounds ~
-Duelyst
-freesound.org: adambar, Bane_Sound, Barone026, cedarstudios, Clearwavsound, EminYILDIRIM, InspectorJ, kessir, Kinoton, lukabea, opticaillusions, Rock Savage, Timbre
-Kenney Casino Audio
-
-~ Additional Thanks ~
-Terra Battle wiki & community";
-
-#[derive(Component)]
-enum TitleButton {
-    Start,
-    Settings,
-    Credits,
-    #[allow(dead_code)]
-    Quit,
+pub(super) fn plugin(app: &mut App) {
+    app.add_systems(OnEnter(Menu::Settings), spawn_settings_menu);
+    app.add_systems(OnExit(Menu::Settings), cleanup_settings_state);
+    app.add_systems(
+        Update,
+        handle_settings_buttons
+            .in_set(AppSystems::Update)
+            .run_if(in_state(Menu::Settings)),
+    );
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -130,131 +119,6 @@ pub(crate) struct SettingsTabPanel(pub SettingsTab);
 #[derive(Component)]
 pub(crate) struct ResetConfirmPopup;
 
-#[derive(Component)]
-struct CreditsReturnButton;
-
-pub(super) fn plugin(app: &mut App) {
-    app.add_systems(OnEnter(AppState::Title), spawn_title_screen)
-        .add_systems(
-            Update,
-            handle_title_buttons.run_if(in_state(AppState::Title)),
-        )
-        .add_systems(OnEnter(AppState::Settings), spawn_settings_menu)
-        .add_systems(OnExit(AppState::Settings), cleanup_settings_state)
-        .add_systems(
-            Update,
-            handle_settings_buttons.run_if(in_state(AppState::Settings)),
-        )
-        .add_systems(OnEnter(AppState::Credits), spawn_credits_menu)
-        .add_systems(
-            Update,
-            handle_credits_buttons.run_if(in_state(AppState::Credits)),
-        );
-}
-
-fn spawn_title_screen(mut commands: Commands, assets: Res<GameAssets>, loc: Res<Localization>) {
-    widget::screen_root(&mut commands, AppState::Title, 50.0).with_children(|root| {
-        root.spawn(Node {
-            width: Val::Percent(100.0),
-            height: Val::Percent(100.0),
-            flex_direction: FlexDirection::Column,
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::SpaceBetween,
-            row_gap: Val::Px(24.0),
-            ..default()
-        })
-        .with_children(|col| {
-            col.spawn(Node {
-                flex_grow: 1.0,
-                width: Val::Percent(100.0),
-                justify_content: JustifyContent::Center,
-                align_items: AlignItems::Center,
-                ..default()
-            })
-            .with_children(|logo_wrap| {
-                logo_wrap.spawn((
-                    ImageNode::new(assets.title_logo.clone()),
-                    Node {
-                        max_width: Val::Px(600.0),
-                        max_height: Val::Px(360.0),
-                        ..default()
-                    },
-                ));
-            });
-
-            col.spawn(Node {
-                flex_direction: FlexDirection::Column,
-                align_items: AlignItems::Center,
-                row_gap: Val::Px(12.0),
-                margin: UiRect::bottom(Val::Px(32.0)),
-                ..default()
-            })
-            .with_children(|btns| {
-                widget::themed_button(
-                    btns,
-                    &assets,
-                    loc.tr("START"),
-                    240.0,
-                    false,
-                    TitleButton::Start,
-                );
-                widget::themed_button(
-                    btns,
-                    &assets,
-                    loc.tr("SETTINGS"),
-                    240.0,
-                    false,
-                    TitleButton::Settings,
-                );
-                widget::themed_button(
-                    btns,
-                    &assets,
-                    loc.tr("CREDITS"),
-                    240.0,
-                    false,
-                    TitleButton::Credits,
-                );
-                #[cfg(not(target_arch = "wasm32"))]
-                widget::themed_button(
-                    btns,
-                    &assets,
-                    loc.tr("QUIT"),
-                    240.0,
-                    false,
-                    TitleButton::Quit,
-                );
-            });
-        });
-    });
-}
-
-fn handle_title_buttons(
-    assets: Res<GameAssets>,
-    mut transition: ResMut<SceneTransition>,
-    mut sfx_writer: MessageWriter<PlaySfxEvent>,
-    mut exit_writer: MessageWriter<AppExit>,
-    mut clicks: MessageReader<UiButtonActivated>,
-    q: Query<&TitleButton>,
-) {
-    if transition.is_busy() {
-        return;
-    }
-    for ev in clicks.read() {
-        let Ok(btn) = q.get(ev.0) else {
-            continue;
-        };
-        sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
-        match btn {
-            TitleButton::Start => transition.goto(AppState::PreBattle),
-            TitleButton::Settings => transition.goto(AppState::Settings),
-            TitleButton::Credits => transition.goto(AppState::Credits),
-            TitleButton::Quit => {
-                exit_writer.write(AppExit::Success);
-            }
-        }
-    }
-}
-
 fn cleanup_settings_state(mut commands: Commands) {
     commands.remove_resource::<SettingsMenuState>();
 }
@@ -277,305 +141,307 @@ fn spawn_settings_menu(
     let active_tab = SettingsTab::Gameplay;
     commands.insert_resource(SettingsMenuState { active_tab });
 
-    widget::screen_root(&mut commands, AppState::Settings, 40.0).with_children(|root| {
-        root.spawn(Node {
-            width: Val::Percent(100.0),
-            height: Val::Percent(100.0),
-            flex_direction: FlexDirection::Column,
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::SpaceBetween,
-            row_gap: Val::Px(22.0),
-            ..default()
-        })
-        .with_children(|col| {
-            // Header
-            col.spawn((
-                SettingsText::Title,
-                Text::new(loc.tr("SETTINGS").to_uppercase()),
-                widget::text_font(assets.font_exo2.clone(), 30.0),
-                TextColor(ui_palette::TEXT_WHITE),
-            ));
-
-            // Tabbed settings area
-            col.spawn(Node {
+    widget::menu_root(&mut commands, Menu::Settings, 40.0, ui_palette::SCREEN_BG).with_children(
+        |root| {
+            root.spawn(Node {
                 width: Val::Percent(100.0),
-                flex_grow: 1.0,
+                height: Val::Percent(100.0),
                 flex_direction: FlexDirection::Column,
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::SpaceBetween,
+                row_gap: Val::Px(22.0),
                 ..default()
             })
-            .with_children(|tabs_area| {
-                // Tab bar: Gameplay | Sound | Graphics
-                tabs_area
-                    .spawn(Node {
-                        width: Val::Percent(100.0),
-                        flex_direction: FlexDirection::Row,
-                        column_gap: Val::Px(6.0),
-                        ..default()
-                    })
-                    .with_children(|bar| {
-                        for tab in SettingsTab::ALL {
-                            let is_active = tab == active_tab;
-                            bar.spawn((
-                                SettingsTabButton(tab),
-                                SettingsButton::SelectTab(tab),
-                                UiButton,
-                                Hovered::default(),
-                                Node {
-                                    flex_grow: 1.0,
-                                    flex_basis: Val::Px(0.0),
-                                    height: Val::Px(52.0),
-                                    padding: UiRect::horizontal(Val::Px(10.0)),
-                                    border: UiRect {
-                                        left: Val::Px(2.0),
-                                        right: Val::Px(2.0),
-                                        top: Val::Px(2.0),
-                                        bottom: Val::Px(0.0),
-                                    },
-                                    border_radius: BorderRadius::top(Val::Px(12.0)),
-                                    justify_content: JustifyContent::Center,
-                                    align_items: AlignItems::Center,
-                                    ..default()
-                                },
-                                BackgroundColor(if is_active {
-                                    ui_palette::PANEL_BG
-                                } else {
-                                    ui_palette::SCREEN_BG
-                                }),
-                                BorderColor::all(if is_active {
-                                    ui_palette::BUTTON_BORDER
-                                } else {
-                                    ui_palette::DISABLED_BORDER
-                                }),
-                            ))
-                            .with_children(|t| {
-                                t.spawn((
-                                    SettingsText::TabLabel(tab),
-                                    Text::new(loc.tr(tab.title_key())),
-                                    widget::text_font(assets.font_exo2.clone(), 22.0),
-                                    TextColor(if is_active {
-                                        ui_palette::TEXT_WHITE
-                                    } else {
-                                        ui_palette::TAB_INACTIVE_TEXT
-                                    }),
-                                ));
-                            });
-                        }
-                    });
-
-                // Tab content panel
-                tabs_area
-                    .spawn((
-                        Node {
-                            width: Val::Percent(100.0),
-                            flex_grow: 1.0,
-                            padding: UiRect::all(Val::Px(24.0)),
-                            border: UiRect::all(Val::Px(2.0)),
-                            border_radius: BorderRadius::bottom(Val::Px(16.0)),
-                            flex_direction: FlexDirection::Column,
-                            justify_content: JustifyContent::Center,
-                            ..default()
-                        },
-                        BackgroundColor(ui_palette::PANEL_BG),
-                        BorderColor::all(ui_palette::DISABLED_BORDER),
-                    ))
-                    .with_children(|card| {
-                        // 1. Gameplay tab panel: Language, Diagonal Movement, Dissolve Animation, Reset Data
-                        card.spawn((
-                            SettingsTabPanel(SettingsTab::Gameplay),
-                            Node {
-                                display: if active_tab == SettingsTab::Gameplay {
-                                    Display::Flex
-                                } else {
-                                    Display::None
-                                },
-                                width: Val::Percent(100.0),
-                                flex_direction: FlexDirection::Column,
-                                justify_content: JustifyContent::Center,
-                                row_gap: Val::Px(32.0),
-                                ..default()
-                            },
-                        ))
-                        .with_children(|rows| {
-                            spawn_toggle_row(
-                                rows,
-                                &assets,
-                                loc.tr("LANGUAGE"),
-                                loc.locale.display_name(),
-                                SettingsText::LangLabel,
-                                SettingsText::LangButton,
-                                SettingsButton::ToggleLanguage,
-                            );
-
-                            let diag_key = if save_data.allow_diagonal_movement {
-                                "ENABLED"
-                            } else {
-                                "DISABLED"
-                            };
-                            spawn_toggle_row(
-                                rows,
-                                &assets,
-                                loc.tr("DIAGONAL_MOVEMENT"),
-                                loc.tr(diag_key),
-                                SettingsText::DiagonalLabel,
-                                SettingsText::DiagonalButton,
-                                SettingsButton::ToggleDiagonalMovement,
-                            );
-
-                            let dissolve_key = if save_data.dissolve_animation_enabled {
-                                "ENABLED"
-                            } else {
-                                "DISABLED"
-                            };
-                            spawn_toggle_row(
-                                rows,
-                                &assets,
-                                loc.tr("DISSOLVE_ANIMATION"),
-                                loc.tr(dissolve_key),
-                                SettingsText::DissolveAnimLabel,
-                                SettingsText::DissolveAnimButton,
-                                SettingsButton::ToggleDissolveAnimation,
-                            );
-
-                            rows.spawn(Node {
-                                width: Val::Percent(100.0),
-                                justify_content: JustifyContent::Center,
-                                margin: UiRect::top(Val::Px(16.0)),
-                                ..default()
-                            })
-                            .with_children(|row| {
-                                row.spawn((
-                                    SettingsButton::ResetData,
-                                    UiButton,
-                                    Hovered::default(),
-                                    StyledButton::default(),
-                                    widget::styled_button_node(240.0),
-                                    BackgroundColor(ui_palette::PANEL_BG),
-                                    BorderColor::all(ui_palette::BUTTON_BORDER),
-                                ))
-                                .with_children(|btn| {
-                                    btn.spawn((
-                                        SettingsText::ResetButton,
-                                        Text::new(loc.tr("RESET_DATA")),
-                                        widget::text_font(assets.font_exo2.clone(), 24.0),
-                                        TextColor(ui_palette::TEXT_WHITE),
-                                    ));
-                                });
-                            });
-                        });
-
-                        // 2. Sound tab panel: Music Volume, Sound Effects
-                        card.spawn((
-                            SettingsTabPanel(SettingsTab::Sound),
-                            Node {
-                                display: if active_tab == SettingsTab::Sound {
-                                    Display::Flex
-                                } else {
-                                    Display::None
-                                },
-                                width: Val::Percent(100.0),
-                                flex_direction: FlexDirection::Column,
-                                justify_content: JustifyContent::Center,
-                                row_gap: Val::Px(40.0),
-                                ..default()
-                            },
-                        ))
-                        .with_children(|rows| {
-                            spawn_stepper_row(
-                                rows,
-                                &assets,
-                                loc.tr("MUSIC_VOLUME"),
-                                save_data.music_volume * 100.0,
-                                format!("{}%", (save_data.music_volume * 100.0).round() as i32),
-                                SettingsText::MusicLabel,
-                                SettingsText::MusicValue,
-                                SettingsBarFill::Music,
-                                SettingsButton::MusicDown,
-                                SettingsButton::MusicUp,
-                            );
-
-                            spawn_stepper_row(
-                                rows,
-                                &assets,
-                                loc.tr("SOUND_EFFECTS"),
-                                save_data.sound_effects_volume * 100.0,
-                                format!(
-                                    "{}%",
-                                    (save_data.sound_effects_volume * 100.0).round() as i32
-                                ),
-                                SettingsText::SfxLabel,
-                                SettingsText::SfxValue,
-                                SettingsBarFill::Sfx,
-                                SettingsButton::SfxDown,
-                                SettingsButton::SfxUp,
-                            );
-                        });
-
-                        // 3. Graphic tab panel: Unit Dissolve Duration, Boss Dissolve Duration
-                        card.spawn((
-                            SettingsTabPanel(SettingsTab::Graphic),
-                            Node {
-                                display: if active_tab == SettingsTab::Graphic {
-                                    Display::Flex
-                                } else {
-                                    Display::None
-                                },
-                                width: Val::Percent(100.0),
-                                flex_direction: FlexDirection::Column,
-                                justify_content: JustifyContent::Center,
-                                row_gap: Val::Px(40.0),
-                                ..default()
-                            },
-                        ))
-                        .with_children(|rows| {
-                            spawn_stepper_row(
-                                rows,
-                                &assets,
-                                loc.tr("UNIT_DISSOLVE_DURATION"),
-                                dissolve_duration_percent(save_data.unit_dissolve_duration),
-                                format_duration_seconds(save_data.unit_dissolve_duration),
-                                SettingsText::UnitDissolveLabel,
-                                SettingsText::UnitDissolveValue,
-                                SettingsBarFill::UnitDissolve,
-                                SettingsButton::UnitDissolveDown,
-                                SettingsButton::UnitDissolveUp,
-                            );
-
-                            spawn_stepper_row(
-                                rows,
-                                &assets,
-                                loc.tr("BOSS_DISSOLVE_DURATION"),
-                                dissolve_duration_percent(save_data.boss_dissolve_duration),
-                                format_duration_seconds(save_data.boss_dissolve_duration),
-                                SettingsText::BossDissolveLabel,
-                                SettingsText::BossDissolveValue,
-                                SettingsBarFill::BossDissolve,
-                                SettingsButton::BossDissolveDown,
-                                SettingsButton::BossDissolveUp,
-                            );
-                        });
-                    });
-            });
-
-            // Bottom Return button
-            col.spawn((
-                SettingsButton::Return,
-                UiButton,
-                Hovered::default(),
-                StyledButton::default(),
-                widget::styled_button_node(240.0),
-                BackgroundColor(ui_palette::PANEL_BG),
-                BorderColor::all(ui_palette::BUTTON_BORDER),
-            ))
-            .with_children(|btn| {
-                btn.spawn((
-                    SettingsText::Return,
-                    Text::new(loc.tr("RETURN")),
-                    widget::text_font(assets.font_exo2.clone(), 24.0),
+            .with_children(|col| {
+                // Header
+                col.spawn((
+                    SettingsText::Title,
+                    Text::new(loc.tr("SETTINGS").to_uppercase()),
+                    widget::text_font(assets.font_exo2.clone(), 30.0),
                     TextColor(ui_palette::TEXT_WHITE),
                 ));
+
+                // Tabbed settings area
+                col.spawn(Node {
+                    width: Val::Percent(100.0),
+                    flex_grow: 1.0,
+                    flex_direction: FlexDirection::Column,
+                    ..default()
+                })
+                .with_children(|tabs_area| {
+                    // Tab bar: Gameplay | Sound | Graphics
+                    tabs_area
+                        .spawn(Node {
+                            width: Val::Percent(100.0),
+                            flex_direction: FlexDirection::Row,
+                            column_gap: Val::Px(6.0),
+                            ..default()
+                        })
+                        .with_children(|bar| {
+                            for tab in SettingsTab::ALL {
+                                let is_active = tab == active_tab;
+                                bar.spawn((
+                                    SettingsTabButton(tab),
+                                    SettingsButton::SelectTab(tab),
+                                    UiButton,
+                                    Hovered::default(),
+                                    Node {
+                                        flex_grow: 1.0,
+                                        flex_basis: Val::Px(0.0),
+                                        height: Val::Px(52.0),
+                                        padding: UiRect::horizontal(Val::Px(10.0)),
+                                        border: UiRect {
+                                            left: Val::Px(2.0),
+                                            right: Val::Px(2.0),
+                                            top: Val::Px(2.0),
+                                            bottom: Val::Px(0.0),
+                                        },
+                                        border_radius: BorderRadius::top(Val::Px(12.0)),
+                                        justify_content: JustifyContent::Center,
+                                        align_items: AlignItems::Center,
+                                        ..default()
+                                    },
+                                    BackgroundColor(if is_active {
+                                        ui_palette::PANEL_BG
+                                    } else {
+                                        ui_palette::SCREEN_BG
+                                    }),
+                                    BorderColor::all(if is_active {
+                                        ui_palette::BUTTON_BORDER
+                                    } else {
+                                        ui_palette::DISABLED_BORDER
+                                    }),
+                                ))
+                                .with_children(|t| {
+                                    t.spawn((
+                                        SettingsText::TabLabel(tab),
+                                        Text::new(loc.tr(tab.title_key())),
+                                        widget::text_font(assets.font_exo2.clone(), 22.0),
+                                        TextColor(if is_active {
+                                            ui_palette::TEXT_WHITE
+                                        } else {
+                                            ui_palette::TAB_INACTIVE_TEXT
+                                        }),
+                                    ));
+                                });
+                            }
+                        });
+
+                    // Tab content panel
+                    tabs_area
+                        .spawn((
+                            Node {
+                                width: Val::Percent(100.0),
+                                flex_grow: 1.0,
+                                padding: UiRect::all(Val::Px(24.0)),
+                                border: UiRect::all(Val::Px(2.0)),
+                                border_radius: BorderRadius::bottom(Val::Px(16.0)),
+                                flex_direction: FlexDirection::Column,
+                                justify_content: JustifyContent::Center,
+                                ..default()
+                            },
+                            BackgroundColor(ui_palette::PANEL_BG),
+                            BorderColor::all(ui_palette::DISABLED_BORDER),
+                        ))
+                        .with_children(|card| {
+                            // 1. Gameplay tab panel: Language, Diagonal Movement, Dissolve Animation, Reset Data
+                            card.spawn((
+                                SettingsTabPanel(SettingsTab::Gameplay),
+                                Node {
+                                    display: if active_tab == SettingsTab::Gameplay {
+                                        Display::Flex
+                                    } else {
+                                        Display::None
+                                    },
+                                    width: Val::Percent(100.0),
+                                    flex_direction: FlexDirection::Column,
+                                    justify_content: JustifyContent::Center,
+                                    row_gap: Val::Px(32.0),
+                                    ..default()
+                                },
+                            ))
+                            .with_children(|rows| {
+                                spawn_toggle_row(
+                                    rows,
+                                    &assets,
+                                    loc.tr("LANGUAGE"),
+                                    loc.locale.display_name(),
+                                    SettingsText::LangLabel,
+                                    SettingsText::LangButton,
+                                    SettingsButton::ToggleLanguage,
+                                );
+
+                                let diag_key = if save_data.allow_diagonal_movement {
+                                    "ENABLED"
+                                } else {
+                                    "DISABLED"
+                                };
+                                spawn_toggle_row(
+                                    rows,
+                                    &assets,
+                                    loc.tr("DIAGONAL_MOVEMENT"),
+                                    loc.tr(diag_key),
+                                    SettingsText::DiagonalLabel,
+                                    SettingsText::DiagonalButton,
+                                    SettingsButton::ToggleDiagonalMovement,
+                                );
+
+                                let dissolve_key = if save_data.dissolve_animation_enabled {
+                                    "ENABLED"
+                                } else {
+                                    "DISABLED"
+                                };
+                                spawn_toggle_row(
+                                    rows,
+                                    &assets,
+                                    loc.tr("DISSOLVE_ANIMATION"),
+                                    loc.tr(dissolve_key),
+                                    SettingsText::DissolveAnimLabel,
+                                    SettingsText::DissolveAnimButton,
+                                    SettingsButton::ToggleDissolveAnimation,
+                                );
+
+                                rows.spawn(Node {
+                                    width: Val::Percent(100.0),
+                                    justify_content: JustifyContent::Center,
+                                    margin: UiRect::top(Val::Px(16.0)),
+                                    ..default()
+                                })
+                                .with_children(|row| {
+                                    row.spawn((
+                                        SettingsButton::ResetData,
+                                        UiButton,
+                                        Hovered::default(),
+                                        StyledButton::default(),
+                                        widget::styled_button_node(240.0),
+                                        BackgroundColor(ui_palette::PANEL_BG),
+                                        BorderColor::all(ui_palette::BUTTON_BORDER),
+                                    ))
+                                    .with_children(|btn| {
+                                        btn.spawn((
+                                            SettingsText::ResetButton,
+                                            Text::new(loc.tr("RESET_DATA")),
+                                            widget::text_font(assets.font_exo2.clone(), 24.0),
+                                            TextColor(ui_palette::TEXT_WHITE),
+                                        ));
+                                    });
+                                });
+                            });
+
+                            // 2. Sound tab panel: Music Volume, Sound Effects
+                            card.spawn((
+                                SettingsTabPanel(SettingsTab::Sound),
+                                Node {
+                                    display: if active_tab == SettingsTab::Sound {
+                                        Display::Flex
+                                    } else {
+                                        Display::None
+                                    },
+                                    width: Val::Percent(100.0),
+                                    flex_direction: FlexDirection::Column,
+                                    justify_content: JustifyContent::Center,
+                                    row_gap: Val::Px(40.0),
+                                    ..default()
+                                },
+                            ))
+                            .with_children(|rows| {
+                                spawn_stepper_row(
+                                    rows,
+                                    &assets,
+                                    loc.tr("MUSIC_VOLUME"),
+                                    save_data.music_volume * 100.0,
+                                    format!("{}%", (save_data.music_volume * 100.0).round() as i32),
+                                    SettingsText::MusicLabel,
+                                    SettingsText::MusicValue,
+                                    SettingsBarFill::Music,
+                                    SettingsButton::MusicDown,
+                                    SettingsButton::MusicUp,
+                                );
+
+                                spawn_stepper_row(
+                                    rows,
+                                    &assets,
+                                    loc.tr("SOUND_EFFECTS"),
+                                    save_data.sound_effects_volume * 100.0,
+                                    format!(
+                                        "{}%",
+                                        (save_data.sound_effects_volume * 100.0).round() as i32
+                                    ),
+                                    SettingsText::SfxLabel,
+                                    SettingsText::SfxValue,
+                                    SettingsBarFill::Sfx,
+                                    SettingsButton::SfxDown,
+                                    SettingsButton::SfxUp,
+                                );
+                            });
+
+                            // 3. Graphic tab panel: Unit Dissolve Duration, Boss Dissolve Duration
+                            card.spawn((
+                                SettingsTabPanel(SettingsTab::Graphic),
+                                Node {
+                                    display: if active_tab == SettingsTab::Graphic {
+                                        Display::Flex
+                                    } else {
+                                        Display::None
+                                    },
+                                    width: Val::Percent(100.0),
+                                    flex_direction: FlexDirection::Column,
+                                    justify_content: JustifyContent::Center,
+                                    row_gap: Val::Px(40.0),
+                                    ..default()
+                                },
+                            ))
+                            .with_children(|rows| {
+                                spawn_stepper_row(
+                                    rows,
+                                    &assets,
+                                    loc.tr("UNIT_DISSOLVE_DURATION"),
+                                    dissolve_duration_percent(save_data.unit_dissolve_duration),
+                                    format_duration_seconds(save_data.unit_dissolve_duration),
+                                    SettingsText::UnitDissolveLabel,
+                                    SettingsText::UnitDissolveValue,
+                                    SettingsBarFill::UnitDissolve,
+                                    SettingsButton::UnitDissolveDown,
+                                    SettingsButton::UnitDissolveUp,
+                                );
+
+                                spawn_stepper_row(
+                                    rows,
+                                    &assets,
+                                    loc.tr("BOSS_DISSOLVE_DURATION"),
+                                    dissolve_duration_percent(save_data.boss_dissolve_duration),
+                                    format_duration_seconds(save_data.boss_dissolve_duration),
+                                    SettingsText::BossDissolveLabel,
+                                    SettingsText::BossDissolveValue,
+                                    SettingsBarFill::BossDissolve,
+                                    SettingsButton::BossDissolveDown,
+                                    SettingsButton::BossDissolveUp,
+                                );
+                            });
+                        });
+                });
+
+                // Bottom Return button
+                col.spawn((
+                    SettingsButton::Return,
+                    UiButton,
+                    Hovered::default(),
+                    StyledButton::default(),
+                    widget::styled_button_node(240.0),
+                    BackgroundColor(ui_palette::PANEL_BG),
+                    BorderColor::all(ui_palette::BUTTON_BORDER),
+                ))
+                .with_children(|btn| {
+                    btn.spawn((
+                        SettingsText::Return,
+                        Text::new(loc.tr("RETURN")),
+                        widget::text_font(assets.font_exo2.clone(), 24.0),
+                        TextColor(ui_palette::TEXT_WHITE),
+                    ));
+                });
             });
-        });
-    });
+        },
+    );
 }
 
 fn spawn_toggle_row(
@@ -631,7 +497,7 @@ fn spawn_toggle_row(
 fn spawn_reset_confirm_popup(commands: &mut Commands, assets: &GameAssets, loc: &Localization) {
     commands
         .spawn((
-            DespawnOnExit(AppState::Settings),
+            DespawnOnExit(Menu::Settings),
             ResetConfirmPopup,
             Node {
                 position_type: PositionType::Absolute,
@@ -645,7 +511,7 @@ fn spawn_reset_confirm_popup(commands: &mut Commands, assets: &GameAssets, loc: 
                 ..default()
             },
             BackgroundColor(ui_palette::DIM_OVERLAY),
-            GlobalZIndex(80),
+            GlobalZIndex(120),
         ))
         .with_children(|overlay| {
             overlay
@@ -840,38 +706,79 @@ fn spawn_stepper_row(
         });
 }
 
+fn return_target_menu(screen: Screen) -> Menu {
+    if screen == Screen::Title {
+        Menu::Main
+    } else {
+        Menu::Pause
+    }
+}
+
+fn sync_battle_settings(save_data: &SaveData, battle: &mut Option<ResMut<BattleState>>) {
+    if let Some(battle) = battle.as_deref_mut() {
+        battle.allow_diagonal_movement = save_data.allow_diagonal_movement;
+        battle.dissolve_animation_enabled = save_data.dissolve_animation_enabled;
+        battle.unit_dissolve_duration = save_data.unit_dissolve_duration;
+        battle.boss_dissolve_duration = save_data.boss_dissolve_duration;
+    }
+}
+
+#[derive(SystemParam)]
+struct SettingsUiQueries<'w, 's> {
+    btn_q: Query<'w, 's, &'static SettingsButton>,
+    popup_q: Query<'w, 's, Entity, With<ResetConfirmPopup>>,
+    bar_q: Query<'w, 's, (&'static SettingsBarFill, &'static mut Node), Without<SettingsTabPanel>>,
+    panel_q:
+        Query<'w, 's, (&'static SettingsTabPanel, &'static mut Node), Without<SettingsBarFill>>,
+    tab_btn_q: Query<
+        'w,
+        's,
+        (
+            &'static SettingsTabButton,
+            &'static mut BackgroundColor,
+            &'static mut BorderColor,
+        ),
+    >,
+    text_q: Query<
+        'w,
+        's,
+        (
+            &'static SettingsText,
+            &'static mut Text,
+            &'static mut TextColor,
+        ),
+    >,
+}
+
 fn handle_settings_buttons(
     mut commands: Commands,
     assets: Res<GameAssets>,
     keys: Res<ButtonInput<KeyCode>>,
+    screen: Res<State<Screen>>,
+    mut next_menu: ResMut<NextState<Menu>>,
     mut loc: ResMut<Localization>,
     mut save_data: ResMut<SaveData>,
     mut menu_state: ResMut<SettingsMenuState>,
-    mut transition: ResMut<SceneTransition>,
+    mut battle: Option<ResMut<BattleState>>,
     mut sfx_writer: MessageWriter<PlaySfxEvent>,
     mut clicks: MessageReader<UiButtonActivated>,
-    btn_q: Query<&SettingsButton>,
-    popup_q: Query<Entity, With<ResetConfirmPopup>>,
-    mut bar_q: Query<(&SettingsBarFill, &mut Node), Without<SettingsTabPanel>>,
-    mut panel_q: Query<(&SettingsTabPanel, &mut Node), Without<SettingsBarFill>>,
-    mut tab_btn_q: Query<(&SettingsTabButton, &mut BackgroundColor, &mut BorderColor)>,
-    mut text_q: Query<(&SettingsText, &mut Text, &mut TextColor)>,
+    mut ui: SettingsUiQueries,
 ) {
-    if transition.is_busy() {
-        return;
-    }
-
-    let popup_open = !popup_q.is_empty();
-    if popup_open && keys.just_released(KeyCode::Escape) {
+    let popup_open = !ui.popup_q.is_empty();
+    if keys.just_released(KeyCode::Escape) {
         sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
-        for e in &popup_q {
-            commands.entity(e).despawn();
+        if popup_open {
+            for e in &ui.popup_q {
+                commands.entity(e).despawn();
+            }
+        } else {
+            next_menu.set(return_target_menu(*screen.get()));
         }
         return;
     }
 
     for ev in clicks.read() {
-        let Ok(btn) = btn_q.get(ev.0) else {
+        let Ok(btn) = ui.btn_q.get(ev.0) else {
             continue;
         };
         if popup_open
@@ -919,24 +826,28 @@ fn handle_settings_buttons(
                 save_data.unit_dissolve_duration =
                     step_dissolve_duration(save_data.unit_dissolve_duration, -1);
                 save_data.save_to_disk();
+                sync_battle_settings(&save_data, &mut battle);
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
             }
             SettingsButton::UnitDissolveUp => {
                 save_data.unit_dissolve_duration =
                     step_dissolve_duration(save_data.unit_dissolve_duration, 1);
                 save_data.save_to_disk();
+                sync_battle_settings(&save_data, &mut battle);
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
             }
             SettingsButton::BossDissolveDown => {
                 save_data.boss_dissolve_duration =
                     step_dissolve_duration(save_data.boss_dissolve_duration, -1);
                 save_data.save_to_disk();
+                sync_battle_settings(&save_data, &mut battle);
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
             }
             SettingsButton::BossDissolveUp => {
                 save_data.boss_dissolve_duration =
                     step_dissolve_duration(save_data.boss_dissolve_duration, 1);
                 save_data.save_to_disk();
+                sync_battle_settings(&save_data, &mut battle);
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
             }
             SettingsButton::ToggleLanguage => {
@@ -952,23 +863,25 @@ fn handle_settings_buttons(
             SettingsButton::ToggleDiagonalMovement => {
                 save_data.allow_diagonal_movement = !save_data.allow_diagonal_movement;
                 save_data.save_to_disk();
+                sync_battle_settings(&save_data, &mut battle);
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
             }
             SettingsButton::ToggleDissolveAnimation => {
                 save_data.dissolve_animation_enabled = !save_data.dissolve_animation_enabled;
                 save_data.save_to_disk();
+                sync_battle_settings(&save_data, &mut battle);
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
             }
             SettingsButton::ResetData => {
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
-                if popup_q.is_empty() {
+                if ui.popup_q.is_empty() {
                     spawn_reset_confirm_popup(&mut commands, &assets, &loc);
                 }
                 return;
             }
             SettingsButton::CancelReset => {
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
-                for e in &popup_q {
+                for e in &ui.popup_q {
                     commands.entity(e).despawn();
                 }
                 return;
@@ -976,27 +889,28 @@ fn handle_settings_buttons(
             SettingsButton::ConfirmReset => {
                 save_data.reset_to_default();
                 loc.set_locale(save_data.locale);
+                sync_battle_settings(&save_data, &mut battle);
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
-                for e in &popup_q {
+                for e in &ui.popup_q {
                     commands.entity(e).despawn();
                 }
             }
             SettingsButton::Return => {
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
-                transition.goto(AppState::Title);
+                next_menu.set(return_target_menu(*screen.get()));
                 return;
             }
         }
 
         let active_tab = menu_state.active_tab;
-        for (panel, mut node) in &mut panel_q {
+        for (panel, mut node) in &mut ui.panel_q {
             node.display = if panel.0 == active_tab {
                 Display::Flex
             } else {
                 Display::None
             };
         }
-        for (tab_btn, mut bg, mut border) in &mut tab_btn_q {
+        for (tab_btn, mut bg, mut border) in &mut ui.tab_btn_q {
             let is_active = tab_btn.0 == active_tab;
             bg.0 = if is_active {
                 ui_palette::PANEL_BG
@@ -1009,7 +923,7 @@ fn handle_settings_buttons(
                 ui_palette::DISABLED_BORDER
             });
         }
-        for (kind, mut node) in &mut bar_q {
+        for (kind, mut node) in &mut ui.bar_q {
             node.width = Val::Percent(match kind {
                 SettingsBarFill::Music => (save_data.music_volume * 100.0).clamp(0.0, 100.0),
                 SettingsBarFill::Sfx => (save_data.sound_effects_volume * 100.0).clamp(0.0, 100.0),
@@ -1021,7 +935,7 @@ fn handle_settings_buttons(
                 }
             });
         }
-        for (kind, mut text, mut color) in &mut text_q {
+        for (kind, mut text, mut color) in &mut ui.text_q {
             text.0 = match kind {
                 SettingsText::Title => loc.tr("SETTINGS").to_uppercase(),
                 SettingsText::TabLabel(tab) => {
@@ -1072,65 +986,6 @@ fn handle_settings_buttons(
                 SettingsText::ResetButton => loc.tr("RESET_DATA").to_string(),
                 SettingsText::Return => loc.tr("RETURN").to_string(),
             };
-        }
-    }
-}
-
-fn spawn_credits_menu(mut commands: Commands, assets: Res<GameAssets>, loc: Res<Localization>) {
-    widget::screen_root(&mut commands, AppState::Credits, 50.0).with_children(|root| {
-        root.spawn(Node {
-            width: Val::Percent(100.0),
-            height: Val::Percent(100.0),
-            flex_direction: FlexDirection::Column,
-            align_items: AlignItems::Center,
-            row_gap: Val::Px(20.0),
-            ..default()
-        })
-        .with_children(|col| {
-            col.spawn(Node {
-                flex_grow: 1.0,
-                width: Val::Percent(100.0),
-                flex_direction: FlexDirection::Column,
-                align_items: AlignItems::Center,
-                overflow: Overflow::scroll_y(),
-                padding: UiRect::all(Val::Px(8.0)),
-                ..default()
-            })
-            .with_children(|scroll| {
-                scroll.spawn((
-                    Text::new(CREDITS_TEXT),
-                    widget::text_font(assets.font_exo2.clone(), 22.0),
-                    TextColor(ui_palette::TEXT_WHITE),
-                    TextLayout::justify(Justify::Center),
-                ));
-            });
-
-            widget::themed_button(
-                col,
-                &assets,
-                loc.tr("RETURN"),
-                240.0,
-                false,
-                CreditsReturnButton,
-            );
-        });
-    });
-}
-
-fn handle_credits_buttons(
-    assets: Res<GameAssets>,
-    mut transition: ResMut<SceneTransition>,
-    mut sfx_writer: MessageWriter<PlaySfxEvent>,
-    mut clicks: MessageReader<UiButtonActivated>,
-    q: Query<&CreditsReturnButton>,
-) {
-    if transition.is_busy() {
-        return;
-    }
-    for ev in clicks.read() {
-        if q.get(ev.0).is_ok() {
-            sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
-            transition.goto(AppState::Title);
         }
     }
 }

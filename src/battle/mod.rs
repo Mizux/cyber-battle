@@ -19,7 +19,7 @@ use crate::{
     audio::MusicCommand,
     localization::Localization,
     save_data::SaveData,
-    state::{AppState, NavigationContext},
+    screens::{NavigationContext, Screen},
 };
 
 /// Ordered battle update phases executed inside [`AppSystems::Update`] & [`PausableSystems`].
@@ -49,15 +49,10 @@ pub(super) fn plugin(app: &mut App) {
             .chain()
             .in_set(AppSystems::Update)
             .in_set(PausableSystems)
-            .run_if(in_state(AppState::Battle)),
+            .run_if(in_state(Screen::Gameplay)),
     );
 
-    app.add_systems(
-        OnEnter(AppState::Battle),
-        (combat::init_battle, hud::spawn_battle_hud),
-    )
-    .add_systems(OnExit(AppState::Battle), cleanup_battle_resources)
-    .add_systems(Update, handle_battle_restart.in_set(BattleSystems::Restart));
+    app.add_systems(Update, handle_battle_restart.in_set(BattleSystems::Restart));
 
     app.add_plugins((
         combat::plugin,
@@ -69,12 +64,12 @@ pub(super) fn plugin(app: &mut App) {
     ));
 }
 
-fn cleanup_battle_resources(mut commands: Commands) {
+pub(crate) fn cleanup_battle_resources(mut commands: Commands) {
     commands.remove_resource::<state::BattleState>();
     commands.remove_resource::<hud::HudInspectTracker>();
 }
 
-/// Supports "Try Again" while staying in `AppState::Battle` by despawning battle entities and re-running init.
+/// Supports "Try Again" while staying in `Screen::Gameplay` by despawning battle entities and re-running init.
 fn handle_battle_restart(
     mut commands: Commands,
     assets: Res<GameAssets>,
@@ -82,7 +77,7 @@ fn handle_battle_restart(
     save_data: Res<SaveData>,
     mut nav: ResMut<NavigationContext>,
     mut music_writer: MessageWriter<MusicCommand>,
-    scoped_q: Query<Entity, With<DespawnOnExit<AppState>>>,
+    scoped_q: Query<Entity, With<DespawnOnExit<Screen>>>,
 ) {
     if !nav.battle_restart_requested {
         return;

@@ -1,14 +1,59 @@
+//! Script cutscenes, dialogue cutscenes, and post-battle support selection screens.
+
 use bevy::prelude::*;
 
-use crate::assets::GameAssets;
-use crate::audio::PlaySfxEvent;
-use crate::data::characters::CharacterId;
-use crate::data::cutscenes::{DialogueEntry, get_chapter_cutscenes};
-use crate::data::support::{SupportPair, get_support_dialogue};
-use crate::localization::Localization;
-use crate::save_data::SaveData;
-use crate::state::{AppState, NavigationContext, SceneTransition};
-use crate::theme::prelude::*;
+use crate::{
+    AppSystems,
+    assets::GameAssets,
+    audio::PlaySfxEvent,
+    data::{
+        characters::CharacterId,
+        cutscenes::{DialogueEntry, get_chapter_cutscenes},
+        support::{SupportPair, get_support_dialogue},
+    },
+    localization::Localization,
+    save_data::SaveData,
+    screens::{NavigationContext, Screen, transition::SceneTransition},
+    theme::prelude::*,
+};
+
+pub(super) fn plugin(app: &mut App) {
+    app.init_resource::<ScriptCutsceneState>()
+        .init_resource::<DialogueCutsceneState>()
+        .add_systems(OnEnter(Screen::ScriptCutscene), enter_pre_battle_script)
+        .add_systems(
+            OnEnter(Screen::PostBattleScriptCutscene),
+            enter_post_battle_script,
+        )
+        .add_systems(
+            Update,
+            update_script_cutscene
+                .in_set(AppSystems::Update)
+                .run_if(in_script_cutscene),
+        )
+        .add_systems(OnEnter(Screen::DialogueCutscene), enter_pre_battle_dialogue)
+        .add_systems(
+            OnEnter(Screen::PostBattleDialogueCutscene),
+            enter_post_battle_dialogue,
+        )
+        .add_systems(
+            OnEnter(Screen::SupportDialogueCutscene),
+            enter_support_dialogue,
+        )
+        .add_systems(
+            Update,
+            update_dialogue_cutscene
+                .in_set(AppSystems::Update)
+                .run_if(in_dialogue_cutscene),
+        )
+        .add_systems(OnEnter(Screen::SupportSelection), enter_support_selection)
+        .add_systems(
+            Update,
+            handle_support_selection
+                .in_set(AppSystems::Update)
+                .run_if(in_state(Screen::SupportSelection)),
+        );
+}
 
 #[derive(Resource, Default)]
 struct ScriptCutsceneState {
@@ -17,7 +62,7 @@ struct ScriptCutsceneState {
     current_paragraph: usize,
     visible_chars: usize,
     accum: f32,
-    next_state: AppState,
+    next_state: Screen,
     auto_skipped: bool,
     dirty: bool,
 }
@@ -28,7 +73,7 @@ struct DialogueCutsceneState {
     current_line: usize,
     visible_chars: usize,
     accum: f32,
-    next_state: AppState,
+    next_state: Screen,
     auto_skipped: bool,
     dirty: bool,
 }
@@ -48,52 +93,20 @@ enum SupportButton {
     Return,
 }
 
-fn in_script_cutscene(state: Res<State<AppState>>) -> bool {
+fn in_script_cutscene(state: Res<State<Screen>>) -> bool {
     matches!(
         state.get(),
-        AppState::ScriptCutscene | AppState::PostBattleScriptCutscene
+        Screen::ScriptCutscene | Screen::PostBattleScriptCutscene
     )
 }
 
-fn in_dialogue_cutscene(state: Res<State<AppState>>) -> bool {
+fn in_dialogue_cutscene(state: Res<State<Screen>>) -> bool {
     matches!(
         state.get(),
-        AppState::DialogueCutscene
-            | AppState::PostBattleDialogueCutscene
-            | AppState::SupportDialogueCutscene
+        Screen::DialogueCutscene
+            | Screen::PostBattleDialogueCutscene
+            | Screen::SupportDialogueCutscene
     )
-}
-
-pub(super) fn plugin(app: &mut App) {
-    app.init_resource::<ScriptCutsceneState>()
-        .init_resource::<DialogueCutsceneState>()
-        .add_systems(OnEnter(AppState::ScriptCutscene), enter_pre_battle_script)
-        .add_systems(
-            OnEnter(AppState::PostBattleScriptCutscene),
-            enter_post_battle_script,
-        )
-        .add_systems(Update, update_script_cutscene.run_if(in_script_cutscene))
-        .add_systems(
-            OnEnter(AppState::DialogueCutscene),
-            enter_pre_battle_dialogue,
-        )
-        .add_systems(
-            OnEnter(AppState::PostBattleDialogueCutscene),
-            enter_post_battle_dialogue,
-        )
-        .add_systems(
-            OnEnter(AppState::SupportDialogueCutscene),
-            enter_support_dialogue,
-        )
-        .add_systems(
-            Update,
-            update_dialogue_cutscene.run_if(in_dialogue_cutscene),
-        )
-        .add_systems(OnEnter(AppState::SupportSelection), enter_support_selection)
-        .add_systems(
-            Update,
-            handle_support_selection.run_if(in_state(AppState::SupportSelection)),
-        );
 }
 
 fn enter_pre_battle_script(
@@ -102,7 +115,7 @@ fn enter_pre_battle_script(
     loc: Res<Localization>,
     nav: Res<NavigationContext>,
     mut state: ResMut<ScriptCutsceneState>,
-    mut next_app_state: ResMut<NextState<AppState>>,
+    mut next_screen: ResMut<NextState<Screen>>,
 ) {
     let raw_pages = get_chapter_cutscenes(nav.selected_chapter)
         .map(|c| c.pre_battle_script.as_slice())
@@ -112,9 +125,9 @@ fn enter_pre_battle_script(
         &assets,
         &loc,
         &mut state,
-        &mut next_app_state,
-        AppState::ScriptCutscene,
-        AppState::DialogueCutscene,
+        &mut next_screen,
+        Screen::ScriptCutscene,
+        Screen::DialogueCutscene,
         raw_pages,
     );
 }
@@ -125,7 +138,7 @@ fn enter_post_battle_script(
     loc: Res<Localization>,
     nav: Res<NavigationContext>,
     mut state: ResMut<ScriptCutsceneState>,
-    mut next_app_state: ResMut<NextState<AppState>>,
+    mut next_screen: ResMut<NextState<Screen>>,
 ) {
     let raw_pages = get_chapter_cutscenes(nav.selected_chapter)
         .map(|c| c.post_battle_script.as_slice())
@@ -135,9 +148,9 @@ fn enter_post_battle_script(
         &assets,
         &loc,
         &mut state,
-        &mut next_app_state,
-        AppState::PostBattleScriptCutscene,
-        AppState::PostBattleDialogueCutscene,
+        &mut next_screen,
+        Screen::PostBattleScriptCutscene,
+        Screen::PostBattleDialogueCutscene,
         raw_pages,
     );
 }
@@ -147,9 +160,9 @@ fn start_script_cutscene(
     assets: &GameAssets,
     loc: &Localization,
     state: &mut ScriptCutsceneState,
-    next_app_state: &mut NextState<AppState>,
-    current_state: AppState,
-    next_state: AppState,
+    next_screen: &mut NextState<Screen>,
+    current_state: Screen,
+    next_state: Screen,
     raw_pages: &[String],
 ) {
     *state = ScriptCutsceneState {
@@ -165,7 +178,7 @@ fn start_script_cutscene(
 
     if state.pages.is_empty() {
         state.auto_skipped = true;
-        next_app_state.set(next_state);
+        next_screen.set(next_state);
         return;
     }
 
@@ -301,7 +314,7 @@ fn enter_pre_battle_dialogue(
     loc: Res<Localization>,
     nav: Res<NavigationContext>,
     mut state: ResMut<DialogueCutsceneState>,
-    mut next_app_state: ResMut<NextState<AppState>>,
+    mut next_screen: ResMut<NextState<Screen>>,
 ) {
     let lines = get_chapter_cutscenes(nav.selected_chapter)
         .map(|c| c.pre_battle_dialogue.as_slice())
@@ -311,9 +324,9 @@ fn enter_pre_battle_dialogue(
         &assets,
         &loc,
         &mut state,
-        &mut next_app_state,
-        AppState::DialogueCutscene,
-        AppState::Battle,
+        &mut next_screen,
+        Screen::DialogueCutscene,
+        Screen::Gameplay,
         lines,
     );
 }
@@ -324,7 +337,7 @@ fn enter_post_battle_dialogue(
     loc: Res<Localization>,
     nav: Res<NavigationContext>,
     mut state: ResMut<DialogueCutsceneState>,
-    mut next_app_state: ResMut<NextState<AppState>>,
+    mut next_screen: ResMut<NextState<Screen>>,
 ) {
     let lines = get_chapter_cutscenes(nav.selected_chapter)
         .map(|c| c.post_battle_dialogue.as_slice())
@@ -334,9 +347,9 @@ fn enter_post_battle_dialogue(
         &assets,
         &loc,
         &mut state,
-        &mut next_app_state,
-        AppState::PostBattleDialogueCutscene,
-        AppState::SupportSelection,
+        &mut next_screen,
+        Screen::PostBattleDialogueCutscene,
+        Screen::SupportSelection,
         lines,
     );
 }
@@ -347,7 +360,7 @@ fn enter_support_dialogue(
     loc: Res<Localization>,
     nav: Res<NavigationContext>,
     mut state: ResMut<DialogueCutsceneState>,
-    mut next_app_state: ResMut<NextState<AppState>>,
+    mut next_screen: ResMut<NextState<Screen>>,
 ) {
     let lines = nav
         .selected_support
@@ -358,9 +371,9 @@ fn enter_support_dialogue(
         &assets,
         &loc,
         &mut state,
-        &mut next_app_state,
-        AppState::SupportDialogueCutscene,
-        AppState::PreBattle,
+        &mut next_screen,
+        Screen::SupportDialogueCutscene,
+        Screen::PreBattle,
         lines,
     );
 }
@@ -370,9 +383,9 @@ fn start_dialogue_cutscene(
     assets: &GameAssets,
     loc: &Localization,
     state: &mut DialogueCutsceneState,
-    next_app_state: &mut NextState<AppState>,
-    current_state: AppState,
-    next_state: AppState,
+    next_screen: &mut NextState<Screen>,
+    current_state: Screen,
+    next_state: Screen,
     entries: &[DialogueEntry],
 ) {
     *state = DialogueCutsceneState {
@@ -385,7 +398,7 @@ fn start_dialogue_cutscene(
 
     if state.lines.is_empty() {
         state.auto_skipped = true;
-        next_app_state.set(next_state);
+        next_screen.set(next_state);
         return;
     }
 
@@ -587,17 +600,17 @@ fn enter_support_selection(
     loc: Res<Localization>,
     save_data: Res<SaveData>,
     nav: Res<NavigationContext>,
-    mut next_app_state: ResMut<NextState<AppState>>,
+    mut next_screen: ResMut<NextState<Screen>>,
 ) {
     if save_data.is_chapter_cleared(nav.selected_chapter) {
-        next_app_state.set(AppState::PreBattle);
+        next_screen.set(Screen::PreBattle);
         return;
     }
 
     let max_support = save_data.max_support_level();
     let mut any_enabled = false;
 
-    widget::screen_root(&mut commands, AppState::SupportSelection, 50.0).with_children(|root| {
+    widget::screen_root(&mut commands, Screen::SupportSelection, 50.0).with_children(|root| {
         root.spawn(Node {
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
@@ -690,14 +703,14 @@ fn handle_support_selection(
                 save_data.add_support_level(*pair);
                 save_data.save_to_disk();
                 nav.selected_support = Some((*pair, next_lvl));
-                transition.goto(AppState::SupportDialogueCutscene);
+                transition.goto(Screen::SupportDialogueCutscene);
                 return;
             }
             SupportButton::Return => {
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
                 save_data.mark_chapter_cleared(nav.selected_chapter);
                 save_data.save_to_disk();
-                transition.goto(AppState::PreBattle);
+                transition.goto(Screen::PreBattle);
                 return;
             }
         }

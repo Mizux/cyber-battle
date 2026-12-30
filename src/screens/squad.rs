@@ -1,19 +1,43 @@
+//! Squad management, unit replacement (`ChangeUnit`), and unit inspection (`ViewUnit`) screens.
+
 use bevy::prelude::*;
 
-use crate::assets::GameAssets;
-use crate::audio::PlaySfxEvent;
-use crate::data::chapters::{ChapterId, get_chapter_def};
-use crate::data::skills::get_skill_def;
-use crate::localization::Localization;
-use crate::save_data::{MAX_SQUAD_SIZE, MIN_SQUAD_SIZE, SaveData};
-use crate::state::{AppState, NavigationContext, SceneTransition};
-use crate::theme::prelude::*;
+use crate::{
+    AppSystems,
+    assets::GameAssets,
+    audio::PlaySfxEvent,
+    data::skills::get_skill_def,
+    localization::Localization,
+    save_data::{MAX_SQUAD_SIZE, MIN_SQUAD_SIZE, SaveData},
+    screens::{NavigationContext, Screen, transition::SceneTransition},
+    theme::prelude::*,
+};
 
-#[derive(Component)]
-enum PreBattleButton {
-    Chapter(ChapterId),
-    Squad,
-    MainMenu,
+pub(super) fn plugin(app: &mut App) {
+    app.init_resource::<SquadMenuState>()
+        .init_resource::<BenchClickState>()
+        .add_systems(OnEnter(Screen::Squad), enter_squad_menu)
+        .add_systems(
+            Update,
+            (handle_squad_buttons, rebuild_squad_if_needed)
+                .chain()
+                .in_set(AppSystems::Update)
+                .run_if(in_state(Screen::Squad)),
+        )
+        .add_systems(OnEnter(Screen::ChangeUnit), spawn_change_unit_menu)
+        .add_systems(
+            Update,
+            handle_change_unit_buttons
+                .in_set(AppSystems::Update)
+                .run_if(in_state(Screen::ChangeUnit)),
+        )
+        .add_systems(OnEnter(Screen::ViewUnit), spawn_view_unit_menu)
+        .add_systems(
+            Update,
+            handle_view_unit_buttons
+                .in_set(AppSystems::Update)
+                .run_if(in_state(Screen::ViewUnit)),
+        );
 }
 
 #[derive(Component)]
@@ -53,233 +77,6 @@ struct BenchClickState {
 
 #[derive(Component)]
 struct ViewUnitReturnButton;
-
-pub(super) fn plugin(app: &mut App) {
-    app.init_resource::<SquadMenuState>()
-        .init_resource::<BenchClickState>()
-        .add_systems(OnEnter(AppState::PreBattle), spawn_pre_battle_menu)
-        .add_systems(
-            Update,
-            handle_pre_battle_buttons.run_if(in_state(AppState::PreBattle)),
-        )
-        .add_systems(OnEnter(AppState::Squad), enter_squad_menu)
-        .add_systems(
-            Update,
-            (handle_squad_buttons, rebuild_squad_if_needed)
-                .chain()
-                .run_if(in_state(AppState::Squad)),
-        )
-        .add_systems(OnEnter(AppState::ChangeUnit), spawn_change_unit_menu)
-        .add_systems(
-            Update,
-            handle_change_unit_buttons.run_if(in_state(AppState::ChangeUnit)),
-        )
-        .add_systems(OnEnter(AppState::ViewUnit), spawn_view_unit_menu)
-        .add_systems(
-            Update,
-            handle_view_unit_buttons.run_if(in_state(AppState::ViewUnit)),
-        );
-}
-
-fn spawn_pre_battle_menu(
-    mut commands: Commands,
-    assets: Res<GameAssets>,
-    loc: Res<Localization>,
-    save_data: Res<SaveData>,
-) {
-    widget::screen_root(&mut commands, AppState::PreBattle, 44.0).with_children(|root| {
-        root.spawn(Node {
-            width: Val::Percent(100.0),
-            height: Val::Percent(100.0),
-            flex_direction: FlexDirection::Column,
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::SpaceBetween,
-            row_gap: Val::Px(20.0),
-            ..default()
-        })
-        .with_children(|col| {
-            col.spawn((
-                Text::new(loc.tr("BATTLES")),
-                widget::text_font(assets.font_exo2.clone(), 28.0),
-                TextColor(ui_palette::TEXT_WHITE),
-                Node {
-                    margin: UiRect::vertical(Val::Px(12.0)),
-                    ..default()
-                },
-            ));
-
-            col.spawn(Node {
-                flex_grow: 1.0,
-                width: Val::Percent(100.0),
-                flex_direction: FlexDirection::Column,
-                align_items: AlignItems::Center,
-                row_gap: Val::Px(18.0),
-                ..default()
-            })
-            .with_children(|list| {
-                for unlocked in &save_data.unlocked_chapters {
-                    let def = get_chapter_def(unlocked.chapter_id);
-                    let info = def.battle_info;
-
-                    list.spawn(Node {
-                        width: Val::Px(610.0),
-                        flex_direction: FlexDirection::Row,
-                        align_items: AlignItems::Center,
-                        column_gap: Val::Px(14.0),
-                        ..default()
-                    })
-                    .with_children(|row| {
-                        widget::themed_button(
-                            row,
-                            &assets,
-                            loc.tr(def.title_key),
-                            240.0,
-                            false,
-                            PreBattleButton::Chapter(def.id),
-                        );
-
-                        row.spawn(Node {
-                            flex_direction: FlexDirection::Column,
-                            row_gap: Val::Px(4.0),
-                            min_width: Val::Px(74.0),
-                            ..default()
-                        })
-                        .with_children(|c1| {
-                            spawn_weapon_count(
-                                c1,
-                                &assets,
-                                assets.sword_icon.clone(),
-                                info.sword_enemy_count,
-                            );
-                            spawn_weapon_count(
-                                c1,
-                                &assets,
-                                assets.spear_icon.clone(),
-                                info.spear_enemy_count,
-                            );
-                        });
-
-                        row.spawn(Node {
-                            flex_direction: FlexDirection::Column,
-                            row_gap: Val::Px(4.0),
-                            min_width: Val::Px(74.0),
-                            ..default()
-                        })
-                        .with_children(|c2| {
-                            spawn_weapon_count(
-                                c2,
-                                &assets,
-                                assets.gun_icon.clone(),
-                                info.gun_enemy_count,
-                            );
-                            spawn_weapon_count(
-                                c2,
-                                &assets,
-                                assets.staff_icon.clone(),
-                                info.staff_enemy_count,
-                            );
-                        });
-
-                        row.spawn((
-                            Text::new(format!("{}: {}", loc.tr("BATTLES"), info.phases_count)),
-                            widget::text_font(assets.font_exo2.clone(), 22.0),
-                            TextColor(ui_palette::TEXT_WHITE),
-                        ));
-                    });
-                }
-            });
-
-            col.spawn(Node {
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
-                justify_content: JustifyContent::Center,
-                column_gap: Val::Px(16.0),
-                ..default()
-            })
-            .with_children(|bottom| {
-                widget::themed_button(
-                    bottom,
-                    &assets,
-                    loc.tr("SQUAD"),
-                    240.0,
-                    false,
-                    PreBattleButton::Squad,
-                );
-                widget::themed_button(
-                    bottom,
-                    &assets,
-                    loc.tr("RETURN_TO_MAIN_MENU"),
-                    240.0,
-                    false,
-                    PreBattleButton::MainMenu,
-                );
-            });
-        });
-    });
-}
-
-fn spawn_weapon_count(
-    parent: &mut ChildSpawnerCommands,
-    assets: &GameAssets,
-    icon: Handle<Image>,
-    count: usize,
-) {
-    parent
-        .spawn(Node {
-            flex_direction: FlexDirection::Row,
-            align_items: AlignItems::Center,
-            column_gap: Val::Px(6.0),
-            ..default()
-        })
-        .with_children(|r| {
-            r.spawn((
-                ImageNode::new(icon),
-                Node {
-                    width: Val::Px(32.0),
-                    height: Val::Px(32.0),
-                    ..default()
-                },
-            ));
-            r.spawn((
-                Text::new(count.to_string()),
-                widget::text_font(assets.font_exo2.clone(), 22.0),
-                TextColor(ui_palette::TEXT_WHITE),
-            ));
-        });
-}
-
-fn handle_pre_battle_buttons(
-    assets: Res<GameAssets>,
-    mut nav: ResMut<NavigationContext>,
-    mut transition: ResMut<SceneTransition>,
-    mut sfx_writer: MessageWriter<PlaySfxEvent>,
-    mut clicks: MessageReader<UiButtonActivated>,
-    q: Query<&PreBattleButton>,
-) {
-    if transition.is_busy() {
-        return;
-    }
-    for ev in clicks.read() {
-        let Ok(btn) = q.get(ev.0) else {
-            continue;
-        };
-        sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
-        match btn {
-            PreBattleButton::Chapter(chapter_id) => {
-                nav.selected_chapter = *chapter_id;
-                transition.goto(AppState::ScriptCutscene);
-            }
-            PreBattleButton::Squad => {
-                nav.changed_slot_index = None;
-                nav.changed_character_before = None;
-                transition.goto(AppState::Squad);
-            }
-            PreBattleButton::MainMenu => {
-                transition.goto(AppState::Title);
-            }
-        }
-    }
-}
 
 fn enter_squad_menu(
     mut commands: Commands,
@@ -328,7 +125,7 @@ fn build_squad_ui(
     highlight_slot: Option<usize>,
     selected_swap_slot: Option<usize>,
 ) {
-    widget::screen_root(commands, AppState::Squad, 40.0).with_children(|root| {
+    widget::screen_root(commands, Screen::Squad, 40.0).with_children(|root| {
         root.spawn(Node {
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
@@ -461,7 +258,7 @@ fn handle_squad_buttons(
                     nav.changed_slot_index = Some(*slot);
                     nav.changed_character_before = Some(*char_idx);
                     nav.squad_count_before_change = save_data.active_units.len();
-                    transition.goto(AppState::ChangeUnit);
+                    transition.goto(Screen::ChangeUnit);
                     return;
                 }
                 SquadButton::AddUnit => {
@@ -470,7 +267,7 @@ fn handle_squad_buttons(
                     nav.changed_slot_index = None;
                     nav.changed_character_before = None;
                     nav.squad_count_before_change = save_data.active_units.len();
-                    transition.goto(AppState::ChangeUnit);
+                    transition.goto(Screen::ChangeUnit);
                     return;
                 }
                 SquadButton::Return => {
@@ -478,7 +275,7 @@ fn handle_squad_buttons(
                         sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
                         nav.changed_slot_index = None;
                         nav.changed_character_before = None;
-                        transition.goto(AppState::PreBattle);
+                        transition.goto(Screen::PreBattle);
                         return;
                     }
                 }
@@ -492,8 +289,8 @@ fn handle_squad_buttons(
                 squad_state.selected_swap_slot = None;
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
                 nav.viewing_character_index = Some(icon.char_idx);
-                nav.return_stack.push(AppState::Squad);
-                transition.goto(AppState::ViewUnit);
+                nav.return_stack.push(Screen::Squad);
+                transition.goto(Screen::ViewUnit);
                 return;
             }
             squad_state.last_click = Some((icon.slot, now));
@@ -528,7 +325,7 @@ fn rebuild_squad_if_needed(
     loc: Res<Localization>,
     save_data: Res<SaveData>,
     mut squad_state: ResMut<SquadMenuState>,
-    scoped_q: Query<Entity, With<DespawnOnExit<AppState>>>,
+    scoped_q: Query<Entity, With<DespawnOnExit<Screen>>>,
 ) {
     if !squad_state.needs_rebuild {
         return;
@@ -562,7 +359,7 @@ fn spawn_change_unit_menu(
         .map(|c| c.compute_stats());
     let remove_disabled = nav.changing_character_index.is_none();
 
-    widget::screen_root(&mut commands, AppState::ChangeUnit, 40.0).with_children(|root| {
+    widget::screen_root(&mut commands, Screen::ChangeUnit, 40.0).with_children(|root| {
         root.spawn(Node {
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
@@ -682,7 +479,7 @@ fn handle_change_unit_buttons(
                     sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
                     save_data.swap_characters(nav.changing_character_index, *new_char_idx);
                     save_data.save_to_disk();
-                    transition.goto(AppState::Squad);
+                    transition.goto(Screen::Squad);
                     return;
                 }
                 ChangeUnitButton::Remove => {
@@ -690,13 +487,13 @@ fn handle_change_unit_buttons(
                         sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
                         save_data.remove_character(old_idx);
                         save_data.save_to_disk();
-                        transition.goto(AppState::Squad);
+                        transition.goto(Screen::Squad);
                         return;
                     }
                 }
                 ChangeUnitButton::Return => {
                     sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
-                    transition.goto(AppState::Squad);
+                    transition.goto(Screen::Squad);
                     return;
                 }
             }
@@ -708,8 +505,8 @@ fn handle_change_unit_buttons(
                 click_state.last_click = None;
                 sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
                 nav.viewing_character_index = Some(icon.0);
-                nav.return_stack.push(AppState::ChangeUnit);
-                transition.goto(AppState::ViewUnit);
+                nav.return_stack.push(Screen::ChangeUnit);
+                transition.goto(Screen::ViewUnit);
                 return;
             }
             click_state.last_click = Some((icon.0, now));
@@ -735,7 +532,7 @@ fn spawn_view_unit_menu(
     let stats = owned.compute_stats();
     let unlocked = def.unlocked_skills(owned.level);
 
-    widget::screen_root(&mut commands, AppState::ViewUnit, 40.0).with_children(|root| {
+    widget::screen_root(&mut commands, Screen::ViewUnit, 40.0).with_children(|root| {
         root.spawn(Node {
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
@@ -863,7 +660,7 @@ fn handle_view_unit_buttons(
     for ev in clicks.read() {
         if q.get(ev.0).is_ok() {
             sfx_writer.write(PlaySfxEvent::new(assets.sfx_button.clone()));
-            let back = nav.return_stack.pop().unwrap_or(AppState::Squad);
+            let back = nav.return_stack.pop().unwrap_or(Screen::Squad);
             transition.goto(back);
         }
     }

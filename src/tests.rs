@@ -878,6 +878,9 @@ fn build_headless_test_app(
     use bevy::ui_render::UiRenderPlugin;
     use bevy::winit::WinitPlugin;
 
+    use crate::menus::Menu;
+    use crate::screens::Screen;
+
     let mut app = App::new();
     app.add_plugins(
         DefaultPlugins
@@ -911,9 +914,14 @@ fn build_headless_test_app(
     app.finish();
     app.cleanup();
 
-    // Boot frames (triggers OnEnter(AppState::Title), Startup, and Update)
+    // Boot frames (triggers OnEnter(Screen::Title) -> Menu::Main, Startup, and Update)
     app.update();
     app.update();
+    assert_eq!(
+        *app.world().resource::<State<Screen>>().get(),
+        Screen::Title
+    );
+    assert_eq!(*app.world().resource::<State<Menu>>().get(), Menu::Main);
 
     // Since RenderPlugin is disabled in headless tests, mirror `bevy_render`'s camera_system
     // so `Camera::viewport_to_world_2d` / `world_to_viewport` work accurately from PrimaryWindow.
@@ -966,7 +974,7 @@ fn tutorial_swap_prompt_and_all_ui_keys_are_localized() {
     use crate::data::skills::AreaOfEffect;
     use crate::data::stats::StatsType;
     use crate::data::support::SupportPair;
-    use crate::state::{AppState, NavigationContext};
+    use crate::screens::{NavigationContext, Screen};
 
     let mut loc = Localization::new(Locale::En);
 
@@ -1113,8 +1121,8 @@ fn tutorial_swap_prompt_and_all_ui_keys_are_localized() {
         .resource_mut::<NavigationContext>()
         .selected_chapter = ChapterId::Tutorial;
     app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Battle);
+        .resource_mut::<NextState<Screen>>()
+        .set(Screen::Gameplay);
     for _ in 0..3 {
         app.update();
     }
@@ -1142,7 +1150,7 @@ fn touch_input_drags_swaps_and_releases_player_unit_on_mobile_viewport() {
 
     use crate::battle::state::{BattlePhase, BattleState};
     use crate::data::battle::DragMode;
-    use crate::state::{AppState, NavigationContext};
+    use crate::screens::{NavigationContext, Screen};
 
     // Simulate a realistic mobile viewport (390x520 logical CSS px @ 3x DPR = 1170x1560 physical)
     // with the default Click drag mode.
@@ -1164,8 +1172,8 @@ fn touch_input_drags_swaps_and_releases_player_unit_on_mobile_viewport() {
         .resource_mut::<NavigationContext>()
         .selected_chapter = ChapterId::GreavesOfClay;
     app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Battle);
+        .resource_mut::<NextState<Screen>>()
+        .set(Screen::Gameplay);
     for _ in 0..3 {
         app.update();
     }
@@ -1313,7 +1321,7 @@ fn touch_input_cancel_long_press_and_enemy_double_tap() {
     use bevy::window::{PrimaryWindow, WindowResolution};
 
     use crate::battle::state::{BattlePhase, BattleState};
-    use crate::state::{AppState, NavigationContext};
+    use crate::screens::{NavigationContext, Screen};
 
     let window = Window {
         resolution: WindowResolution::new(720, 960),
@@ -1329,8 +1337,8 @@ fn touch_input_cancel_long_press_and_enemy_double_tap() {
         .resource_mut::<NavigationContext>()
         .selected_chapter = ChapterId::Tutorial;
     app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Battle);
+        .resource_mut::<NextState<Screen>>()
+        .set(Screen::Gameplay);
     for _ in 0..3 {
         app.update();
     }
@@ -1477,7 +1485,7 @@ fn touch_direct_swept_drag_tracks_1to1_without_tunneling_and_disables_msaa() {
 
     use crate::battle::grid::cell_to_board_local;
     use crate::battle::state::{BattlePhase, BattleState};
-    use crate::state::{AppState, NavigationContext};
+    use crate::screens::{NavigationContext, Screen};
 
     // Simulate Pixel 6a Chrome viewport (412x549 CSS px @ 2.625x DPR ≈ 1082x1441 physical).
     let mobile_window = Window {
@@ -1500,8 +1508,8 @@ fn touch_direct_swept_drag_tracks_1to1_without_tunneling_and_disables_msaa() {
         .resource_mut::<NavigationContext>()
         .selected_chapter = ChapterId::GreavesOfClay;
     app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Battle);
+        .resource_mut::<NextState<Screen>>()
+        .set(Screen::Gameplay);
     for _ in 0..3 {
         app.update();
     }
@@ -1685,7 +1693,7 @@ fn mouse_click_and_hold_drag_modes_still_work() {
 
     use crate::battle::state::{BattlePhase, BattleState};
     use crate::data::battle::DragMode;
-    use crate::state::{AppState, NavigationContext};
+    use crate::screens::{NavigationContext, Screen};
 
     let window = Window {
         resolution: WindowResolution::new(720, 960),
@@ -1701,8 +1709,8 @@ fn mouse_click_and_hold_drag_modes_still_work() {
         .resource_mut::<NavigationContext>()
         .selected_chapter = ChapterId::Tutorial;
     app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Battle);
+        .resource_mut::<NextState<Screen>>()
+        .set(Screen::Gameplay);
     for _ in 0..3 {
         app.update();
     }
@@ -1844,29 +1852,38 @@ fn headless_app_boots_and_runs_all_states_without_panic() {
     use bevy::asset::LoadState;
 
     use crate::assets::GameAssets;
-    use crate::state::{AppState, NavigationContext};
+    use crate::menus::Menu;
+    use crate::screens::{NavigationContext, Screen};
 
     let mut app = build_headless_test_app(SaveData::default(), None, None);
 
-    // Exercise every AppState transition (including both chapters) and run multiple Update ticks!
+    // Exercise Menu transitions on Title screen
+    for target_menu in [Menu::Settings, Menu::Credits, Menu::Main] {
+        app.world_mut()
+            .resource_mut::<NextState<Menu>>()
+            .set(target_menu);
+        for _ in 0..5 {
+            app.update();
+        }
+    }
+
+    // Exercise every Screen transition (including all chapters) and run multiple Update ticks!
     for target in [
-        AppState::Settings,
-        AppState::Credits,
-        AppState::PreBattle,
-        AppState::Squad,
-        AppState::ChangeUnit,
-        AppState::ViewUnit,
-        AppState::ScriptCutscene,
-        AppState::DialogueCutscene,
-        AppState::Battle, // Tutorial
-        AppState::PostBattleScriptCutscene,
-        AppState::PostBattleDialogueCutscene,
-        AppState::SupportSelection,
-        AppState::SupportDialogueCutscene,
-        AppState::Title,
+        Screen::PreBattle,
+        Screen::Squad,
+        Screen::ChangeUnit,
+        Screen::ViewUnit,
+        Screen::ScriptCutscene,
+        Screen::DialogueCutscene,
+        Screen::Gameplay, // Tutorial
+        Screen::PostBattleScriptCutscene,
+        Screen::PostBattleDialogueCutscene,
+        Screen::SupportSelection,
+        Screen::SupportDialogueCutscene,
+        Screen::Title,
     ] {
         app.world_mut()
-            .resource_mut::<NextState<AppState>>()
+            .resource_mut::<NextState<Screen>>()
             .set(target);
         for _ in 0..5 {
             app.update();
@@ -1876,8 +1893,8 @@ fn headless_app_boots_and_runs_all_states_without_panic() {
     // Also enter Battle with GreavesOfClay and TestBattle
     for chapter in [ChapterId::GreavesOfClay, ChapterId::TestBattle] {
         app.world_mut()
-            .resource_mut::<NextState<AppState>>()
-            .set(AppState::PreBattle);
+            .resource_mut::<NextState<Screen>>()
+            .set(Screen::PreBattle);
         for _ in 0..2 {
             app.update();
         }
@@ -1885,8 +1902,8 @@ fn headless_app_boots_and_runs_all_states_without_panic() {
             .resource_mut::<NavigationContext>()
             .selected_chapter = chapter;
         app.world_mut()
-            .resource_mut::<NextState<AppState>>()
-            .set(AppState::Battle);
+            .resource_mut::<NextState<Screen>>()
+            .set(Screen::Gameplay);
         for _ in 0..10 {
             app.update();
         }
@@ -1928,7 +1945,7 @@ fn cutscenes_toml_loads_and_renders_all_four_cutscene_states() {
     use std::time::Duration;
 
     use crate::data::cutscenes::{get_chapter_cutscenes, parse_cutscenes_toml};
-    use crate::state::{AppState, NavigationContext};
+    use crate::screens::{NavigationContext, Screen};
 
     // Error handling: invalid TOML and unknown chapter key
     assert!(parse_cutscenes_toml("not [valid toml").is_err());
@@ -1949,26 +1966,26 @@ fn cutscenes_toml_loads_and_renders_all_four_cutscene_states() {
         .selected_chapter = ChapterId::GreavesOfClay;
 
     for (target, expected_tag) in [
-        (AppState::ScriptCutscene, "[ScriptCutscene]"),
-        (AppState::DialogueCutscene, "[DialogueCutscene]"),
+        (Screen::ScriptCutscene, "[ScriptCutscene]"),
+        (Screen::DialogueCutscene, "[DialogueCutscene]"),
         (
-            AppState::PostBattleScriptCutscene,
+            Screen::PostBattleScriptCutscene,
             "[PostBattleScriptCutscene]",
         ),
         (
-            AppState::PostBattleDialogueCutscene,
+            Screen::PostBattleDialogueCutscene,
             "[PostBattleDialogueCutscene]",
         ),
     ] {
         app.world_mut()
-            .resource_mut::<NextState<AppState>>()
+            .resource_mut::<NextState<Screen>>()
             .set(target);
         // Run enough ticks for the typewriter effect to reveal the state tag + Lorem ipsum
         for _ in 0..80 {
             app.update();
         }
         assert_eq!(
-            *app.world().resource::<State<AppState>>().get(),
+            *app.world().resource::<State<Screen>>().get(),
             target,
             "State {:?} unexpectedly auto-skipped",
             target
@@ -1991,7 +2008,7 @@ fn supports_toml_loads_and_renders_all_three_pairs() {
     use std::time::Duration;
 
     use crate::data::support::{SupportPair, get_support_dialogue, parse_supports_toml};
-    use crate::state::{AppState, NavigationContext};
+    use crate::screens::{NavigationContext, Screen};
 
     // Error handling: invalid TOML, unknown pair key, and invalid support level keys
     assert!(parse_supports_toml("not [valid toml").is_err());
@@ -2037,23 +2054,23 @@ fn supports_toml_loads_and_renders_all_three_pairs() {
         ),
     ] {
         app.world_mut()
-            .resource_mut::<NextState<AppState>>()
-            .set(AppState::PreBattle);
+            .resource_mut::<NextState<Screen>>()
+            .set(Screen::PreBattle);
         app.update();
 
         app.world_mut()
             .resource_mut::<NavigationContext>()
             .selected_support = Some((pair, 1));
         app.world_mut()
-            .resource_mut::<NextState<AppState>>()
-            .set(AppState::SupportDialogueCutscene);
+            .resource_mut::<NextState<Screen>>()
+            .set(Screen::SupportDialogueCutscene);
         // Run enough ticks for the typewriter effect to reveal the support tag + Lorem ipsum
         for _ in 0..80 {
             app.update();
         }
         assert_eq!(
-            *app.world().resource::<State<AppState>>().get(),
-            AppState::SupportDialogueCutscene,
+            *app.world().resource::<State<Screen>>().get(),
+            Screen::SupportDialogueCutscene,
             "SupportDialogueCutscene unexpectedly auto-skipped for {:?}",
             pair
         );
@@ -2072,7 +2089,7 @@ fn supports_toml_loads_and_renders_all_three_pairs() {
 
 #[test]
 fn squad_view_displays_unit_level_next_to_hp() {
-    use crate::state::{AppState, NavigationContext};
+    use crate::screens::{NavigationContext, Screen};
 
     let mut save_data = SaveData::default();
     save_data.characters[0].level = 15; // Active unit 0 (Yachie)
@@ -2080,8 +2097,8 @@ fn squad_view_displays_unit_level_next_to_hp() {
 
     let mut app = build_headless_test_app(save_data, None, None);
     app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Squad);
+        .resource_mut::<NextState<Screen>>()
+        .set(Screen::Squad);
     for _ in 0..3 {
         app.update();
     }
@@ -2118,8 +2135,8 @@ fn squad_view_displays_unit_level_next_to_hp() {
         .resource_mut::<NavigationContext>()
         .changing_character_index = Some(0);
     app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::ChangeUnit);
+        .resource_mut::<NextState<Screen>>()
+        .set(Screen::ChangeUnit);
     for _ in 0..3 {
         app.update();
     }
@@ -2139,15 +2156,15 @@ fn battle_hud_places_rewards_on_left_and_weapon_triangle_below_right_buttons() {
         WeaponTriangleHudRow,
     };
     use crate::battle::state::BattleState;
-    use crate::state::{AppState, NavigationContext};
+    use crate::screens::{NavigationContext, Screen};
 
     let mut app = build_headless_test_app(SaveData::default(), None, None);
     app.world_mut()
         .resource_mut::<NavigationContext>()
         .selected_chapter = ChapterId::GreavesOfClay;
     app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Battle);
+        .resource_mut::<NextState<Screen>>()
+        .set(Screen::Gameplay);
     for _ in 0..3 {
         app.update();
     }
@@ -2306,9 +2323,9 @@ fn battle_hud_places_rewards_on_left_and_weapon_triangle_below_right_buttons() {
 
 #[test]
 fn settings_reset_data_confirmation_popup_cancel_and_confirm() {
-    use crate::state::AppState;
+    use crate::menus::Menu;
+    use crate::menus::settings::{ResetConfirmPopup, SettingsButton};
     use crate::theme::interaction::UiButtonActivated;
-    use crate::ui::main_menu::{ResetConfirmPopup, SettingsButton};
 
     let mut modified_save = SaveData {
         music_volume: 0.25,
@@ -2324,8 +2341,8 @@ fn settings_reset_data_confirmation_popup_cancel_and_confirm() {
 
     let mut app = build_headless_test_app(modified_save, None, None);
     app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Settings);
+        .resource_mut::<NextState<Menu>>()
+        .set(Menu::Settings);
     for _ in 0..3 {
         app.update();
     }
@@ -2423,9 +2440,10 @@ fn diagonal_movement_setting_and_drag_behavior() {
 
     use crate::battle::grid::cell_to_board_local;
     use crate::battle::state::{BattlePhase, BattleState};
-    use crate::state::{AppState, NavigationContext};
+    use crate::menus::Menu;
+    use crate::menus::settings::SettingsButton;
+    use crate::screens::{NavigationContext, Screen};
     use crate::theme::interaction::UiButtonActivated;
-    use crate::ui::main_menu::SettingsButton;
 
     // 1. Settings button toggles `SaveData.allow_diagonal_movement`
     let window = Window {
@@ -2440,8 +2458,8 @@ fn diagonal_movement_setting_and_drag_behavior() {
     assert!(app.world().resource::<SaveData>().allow_diagonal_movement);
 
     app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Settings);
+        .resource_mut::<NextState<Menu>>()
+        .set(Menu::Settings);
     for _ in 0..3 {
         app.update();
     }
@@ -2460,8 +2478,8 @@ fn diagonal_movement_setting_and_drag_behavior() {
         .resource_mut::<NavigationContext>()
         .selected_chapter = ChapterId::GreavesOfClay;
     app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Battle);
+        .resource_mut::<NextState<Screen>>()
+        .set(Screen::Gameplay);
     for _ in 0..3 {
         app.update();
     }
@@ -2706,7 +2724,7 @@ fn killed_characters_spawn_full_portrait_dissolve_and_escaped_units_do_not() {
     };
     use crate::battle::state::{BattlePhase, BattleState, PostDeadNext};
     use crate::battle::vfx::SimpleParticle;
-    use crate::state::{AppState, NavigationContext};
+    use crate::screens::{NavigationContext, Screen};
 
     // 1. Verify the dissolve WESL shader asset exists on disk and compiles through Bevy's WESL ShaderCache.
     let shader_disk_path = Path::new("assets").join(PORTRAIT_DISSOLVE_SHADER_PATH);
@@ -2780,8 +2798,8 @@ fn killed_characters_spawn_full_portrait_dissolve_and_escaped_units_do_not() {
         .resource_mut::<NavigationContext>()
         .selected_chapter = ChapterId::GreavesOfClay;
     app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Battle);
+        .resource_mut::<NextState<Screen>>()
+        .set(Screen::Gameplay);
     for _ in 0..3 {
         app.update();
     }
@@ -2955,15 +2973,18 @@ fn settings_three_tabs_and_dissolve_duration_with_pop_in_hold() {
         MIN_DISSOLVE_DURATION, PortraitDissolveMaterial, PortraitDissolveVfx, pop_in_hold_seconds,
     };
     use crate::battle::state::{BattlePhase, BattleState, PostDeadNext};
-    use crate::state::{AppState, NavigationContext};
+    use crate::menus::Menu;
+    use crate::menus::settings::{
+        SettingsButton, SettingsMenuState, SettingsTab, SettingsTabPanel,
+    };
+    use crate::screens::{NavigationContext, Screen};
     use crate::theme::interaction::UiButtonActivated;
-    use crate::ui::main_menu::{SettingsButton, SettingsMenuState, SettingsTab, SettingsTabPanel};
 
     let mut app =
         build_headless_test_app(SaveData::default(), None, Some(Duration::from_millis(50)));
     app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Settings);
+        .resource_mut::<NextState<Menu>>()
+        .set(Menu::Settings);
     for _ in 0..3 {
         app.update();
     }
@@ -3105,8 +3126,8 @@ fn settings_three_tabs_and_dissolve_duration_with_pop_in_hold() {
         .resource_mut::<NavigationContext>()
         .selected_chapter = ChapterId::GreavesOfClay;
     app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Battle);
+        .resource_mut::<NextState<Screen>>()
+        .set(Screen::Gameplay);
     for _ in 0..3 {
         app.update();
     }
@@ -3175,8 +3196,14 @@ fn settings_three_tabs_and_dissolve_duration_with_pop_in_hold() {
     // 5. Disable Dissolve Animation in Settings -> verify killed units skip full-portrait dissolve
     //    while still removing the unit cleanly after the normal tile death fade.
     app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Settings);
+        .resource_mut::<NextState<Screen>>()
+        .set(Screen::Title);
+    for _ in 0..3 {
+        app.update();
+    }
+    app.world_mut()
+        .resource_mut::<NextState<Menu>>()
+        .set(Menu::Settings);
     for _ in 0..3 {
         app.update();
     }
@@ -3193,8 +3220,8 @@ fn settings_three_tabs_and_dissolve_duration_with_pop_in_hold() {
     );
 
     app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Battle);
+        .resource_mut::<NextState<Screen>>()
+        .set(Screen::Gameplay);
     for _ in 0..3 {
         app.update();
     }
@@ -3278,5 +3305,154 @@ fn mobile_viewport_auto_scales_ui_to_fit_reference_layout() {
     assert!(
         (app.world().resource::<UiScale>().0 - 1.0).abs() < 1e-4,
         "Resizing back to 720x960 @ 1.0 DPR should restore UiScale(1.0)"
+    );
+}
+
+#[test]
+fn gameplay_pause_menu_freezes_pausable_systems_and_reuses_settings_menu() {
+    use std::time::Duration;
+
+    use bevy::input::ButtonState;
+    use bevy::input::keyboard::{Key, KeyboardInput};
+
+    use crate::Pause;
+    use crate::battle::state::{BattlePhase, BattleState};
+    use crate::menus::Menu;
+    use crate::menus::pause::PauseButton;
+    use crate::menus::settings::SettingsButton;
+    use crate::screens::gameplay::PauseOverlay;
+    use crate::screens::{NavigationContext, Screen};
+    use crate::theme::interaction::UiButtonActivated;
+
+    let mut app =
+        build_headless_test_app(SaveData::default(), None, Some(Duration::from_millis(50)));
+
+    // Enter Gameplay (GreavesOfClay starts in EnemyWaveAppear with a ticking timer)
+    app.world_mut()
+        .resource_mut::<NavigationContext>()
+        .selected_chapter = ChapterId::GreavesOfClay;
+    app.world_mut()
+        .resource_mut::<NextState<Screen>>()
+        .set(Screen::Gameplay);
+    for _ in 0..3 {
+        app.update();
+    }
+    assert_eq!(
+        *app.world().resource::<State<Screen>>().get(),
+        Screen::Gameplay
+    );
+    assert_eq!(*app.world().resource::<State<Menu>>().get(), Menu::None);
+    assert_eq!(*app.world().resource::<State<Pause>>().get(), Pause(false));
+
+    // Press KeyP to pause gameplay (via Bevy's real KeyboardInput message pipeline)
+    app.world_mut().write_message(KeyboardInput {
+        key_code: KeyCode::KeyP,
+        logical_key: Key::Character("p".into()),
+        state: ButtonState::Pressed,
+        text: None,
+        repeat: false,
+        window: Entity::PLACEHOLDER,
+    });
+    app.update();
+    app.world_mut().write_message(KeyboardInput {
+        key_code: KeyCode::KeyP,
+        logical_key: Key::Character("p".into()),
+        state: ButtonState::Released,
+        text: None,
+        repeat: false,
+        window: Entity::PLACEHOLDER,
+    });
+    app.update();
+
+    assert_eq!(*app.world().resource::<State<Pause>>().get(), Pause(true));
+    assert_eq!(*app.world().resource::<State<Menu>>().get(), Menu::Pause);
+    assert_eq!(
+        app.world_mut()
+            .query::<&PauseOverlay>()
+            .iter(app.world())
+            .count(),
+        1
+    );
+
+    // Verify PausableSystems are frozen while paused: EnemyWaveAppear timer does not advance
+    let phase_timer_before = match &app.world().resource::<BattleState>().phase {
+        BattlePhase::EnemyWaveAppear { timer, .. } => *timer,
+        other => panic!("Expected EnemyWaveAppear phase, got {other:?}"),
+    };
+    for _ in 0..10 {
+        app.update();
+    }
+    let phase_timer_after = match &app.world().resource::<BattleState>().phase {
+        BattlePhase::EnemyWaveAppear { timer, .. } => *timer,
+        other => panic!("Expected EnemyWaveAppear phase while paused, got {other:?}"),
+    };
+    assert!(
+        (phase_timer_after - phase_timer_before).abs() < 1e-6,
+        "Battle timer should remain frozen while Pause(true): before={phase_timer_before}, after={phase_timer_after}"
+    );
+
+    // Open Settings from Pause menu -> stays on Screen::Gameplay & Pause(true), toggles diagonal movement live
+    let settings_btn = app
+        .world_mut()
+        .query::<(Entity, &PauseButton)>()
+        .iter(app.world())
+        .find_map(|(e, b)| matches!(b, PauseButton::Settings).then_some(e))
+        .expect("PauseButton::Settings should exist");
+    app.world_mut()
+        .write_message(UiButtonActivated(settings_btn));
+    for _ in 0..2 {
+        app.update();
+    }
+    assert_eq!(*app.world().resource::<State<Menu>>().get(), Menu::Settings);
+    assert_eq!(*app.world().resource::<State<Pause>>().get(), Pause(true));
+
+    let diag_btn = app
+        .world_mut()
+        .query::<(Entity, &SettingsButton)>()
+        .iter(app.world())
+        .find_map(|(e, b)| matches!(b, SettingsButton::ToggleDiagonalMovement).then_some(e))
+        .expect("ToggleDiagonalMovement button should exist");
+    app.world_mut().write_message(UiButtonActivated(diag_btn));
+    app.update();
+    assert!(!app.world().resource::<SaveData>().allow_diagonal_movement);
+    assert!(
+        !app.world()
+            .resource::<BattleState>()
+            .allow_diagonal_movement
+    );
+
+    // Return from Settings goes back to Menu::Pause (not Menu::Main)
+    let return_btn = app
+        .world_mut()
+        .query::<(Entity, &SettingsButton)>()
+        .iter(app.world())
+        .find_map(|(e, b)| matches!(b, SettingsButton::Return).then_some(e))
+        .expect("SettingsButton::Return should exist");
+    app.world_mut().write_message(UiButtonActivated(return_btn));
+    for _ in 0..2 {
+        app.update();
+    }
+    assert_eq!(*app.world().resource::<State<Menu>>().get(), Menu::Pause);
+
+    // Continue closes Menu::Pause, unpauses, and despawns PauseOverlay
+    let continue_btn = app
+        .world_mut()
+        .query::<(Entity, &PauseButton)>()
+        .iter(app.world())
+        .find_map(|(e, b)| matches!(b, PauseButton::Continue).then_some(e))
+        .expect("PauseButton::Continue should exist");
+    app.world_mut()
+        .write_message(UiButtonActivated(continue_btn));
+    for _ in 0..3 {
+        app.update();
+    }
+    assert_eq!(*app.world().resource::<State<Menu>>().get(), Menu::None);
+    assert_eq!(*app.world().resource::<State<Pause>>().get(), Pause(false));
+    assert_eq!(
+        app.world_mut()
+            .query::<&PauseOverlay>()
+            .iter(app.world())
+            .count(),
+        0
     );
 }

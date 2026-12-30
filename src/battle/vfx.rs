@@ -5,10 +5,11 @@ use crate::assets::GameAssets;
 use crate::data::battle::PincerOrientation;
 use crate::data::skills::SkillEffectKind;
 use crate::data::status_effects::StatusParticleKind;
-use crate::state::AppState;
+use crate::screens::Screen;
 use crate::theme::prelude::*;
 
 use super::BattleSystems;
+
 use super::grid::{UnitId, board_local_to_world, cell_to_world};
 use super::state::BattleState;
 
@@ -152,7 +153,7 @@ pub fn spawn_attack_hit_vfx(commands: &mut Commands, assets: &GameAssets, world_
     let angle = rng.random_range(0.0..std::f32::consts::TAU);
     let flip_x = rng.random::<bool>();
     commands.spawn((
-        DespawnOnExit(AppState::Battle),
+        DespawnOnExit(Screen::Gameplay),
         Sprite {
             image: assets.vfx_hit_cross.clone(),
             texture_atlas: Some(TextureAtlas {
@@ -220,7 +221,7 @@ pub fn spawn_static_skill_vfx(
     };
 
     commands.spawn((
-        DespawnOnExit(AppState::Battle),
+        DespawnOnExit(Screen::Gameplay),
         Sprite {
             image,
             texture_atlas: Some(TextureAtlas {
@@ -266,7 +267,7 @@ pub fn spawn_particle_arc(
     };
 
     commands.spawn((
-        DespawnOnExit(AppState::Battle),
+        DespawnOnExit(Screen::Gameplay),
         Transform::from_translation(start_world.extend(17.0)),
         ParticleArcVfx {
             start_world,
@@ -315,7 +316,7 @@ pub fn spawn_heal_burst(
         };
         let peak_scale = if is_antidote { 0.13 } else { 0.5 };
         commands.spawn((
-            DespawnOnExit(AppState::Battle),
+            DespawnOnExit(Screen::Gameplay),
             Sprite {
                 image: texture,
                 color: Color::srgba(0.498039, 0.827451, 0.901961, 0.95),
@@ -347,7 +348,7 @@ pub fn spawn_death_burst(commands: &mut Commands, assets: &GameAssets, world_pos
         let r = rng.random_range(0.0..48.0);
         let speed = rng.random_range(160.0..420.0);
         commands.spawn((
-            DespawnOnExit(AppState::Battle),
+            DespawnOnExit(Screen::Gameplay),
             Sprite {
                 image: assets.vfx_star_02.clone(),
                 color: Color::srgba(0.961426, 0.221579, 0.221579, 1.0),
@@ -390,7 +391,7 @@ pub fn spawn_damage_number(
     };
     let start_y = world_pos.y + 32.0;
     commands.spawn((
-        DespawnOnExit(AppState::Battle),
+        DespawnOnExit(Screen::Gameplay),
         Text2d::new(value.abs().to_string()),
         widget::text_font(assets.font_cinzel.clone(), 44.0),
         TextColor(color),
@@ -482,7 +483,7 @@ pub fn spawn_pincer_highlight(
     };
 
     commands.spawn((
-        DespawnOnExit(AppState::Battle),
+        DespawnOnExit(Screen::Gameplay),
         Sprite {
             image,
             color: base_color.with_alpha(0.0),
@@ -529,7 +530,7 @@ pub fn spawn_skill_popup(
 
     commands
         .spawn((
-            DespawnOnExit(AppState::Battle),
+            DespawnOnExit(Screen::Gameplay),
             Sprite {
                 color: Color::srgba(0.047, 0.031, 0.165, 0.88),
                 custom_size: Some(Vec2::new(panel_width, panel_height)),
@@ -677,7 +678,7 @@ pub fn update_vfx_systems(
             arc.spawn_accum -= 0.008;
             let jitter = Vec2::new(rng.random_range(-10.0..10.0), rng.random_range(-10.0..10.0));
             commands.spawn((
-                DespawnOnExit(AppState::Battle),
+                DespawnOnExit(Screen::Gameplay),
                 Sprite {
                     image: arc.texture.clone(),
                     color: arc.color,
@@ -805,7 +806,7 @@ pub fn emit_status_effect_particles(
                     let off =
                         Vec2::new(rng.random_range(-24.0..24.0), rng.random_range(-20.0..12.0));
                     commands.spawn((
-                        DespawnOnExit(AppState::Battle),
+                        DespawnOnExit(Screen::Gameplay),
                         Sprite {
                             image: assets.vfx_spotlight.clone(),
                             color: Color::srgba(1.0, 0.42, 0.08, 0.95),
@@ -835,7 +836,7 @@ pub fn emit_status_effect_particles(
                     let off =
                         Vec2::new(rng.random_range(-16.0..16.0), rng.random_range(-12.0..12.0));
                     commands.spawn((
-                        DespawnOnExit(AppState::Battle),
+                        DespawnOnExit(Screen::Gameplay),
                         Sprite {
                             image: assets.vfx_circle_01.clone(),
                             color: Color::srgba(0.18, 0.50, 0.40, 1.0),
@@ -862,7 +863,7 @@ pub fn emit_status_effect_particles(
                     let off =
                         Vec2::new(rng.random_range(-35.0..35.0), rng.random_range(-35.0..35.0));
                     commands.spawn((
-                        DespawnOnExit(AppState::Battle),
+                        DespawnOnExit(Screen::Gameplay),
                         Sprite {
                             image: assets.vfx_spotlight.clone(),
                             color: Color::srgba(0.50, 0.83, 0.90, 0.9),
@@ -887,7 +888,7 @@ pub fn emit_status_effect_particles(
                 }
                 StatusParticleKind::Sleep => {
                     commands.spawn((
-                        DespawnOnExit(AppState::Battle),
+                        DespawnOnExit(Screen::Gameplay),
                         Sprite {
                             image: assets.letter_z_icon.clone(),
                             color: Color::WHITE,
@@ -915,7 +916,7 @@ pub fn emit_status_effect_particles(
                 StatusParticleKind::Paralyze => {
                     let idx = rng.random_range(0..4);
                     commands.spawn((
-                        DespawnOnExit(AppState::Battle),
+                        DespawnOnExit(Screen::Gameplay),
                         Sprite {
                             image: assets.vfx_spark_all.clone(),
                             texture_atlas: Some(TextureAtlas {

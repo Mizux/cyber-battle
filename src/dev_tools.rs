@@ -4,13 +4,17 @@ use bevy::{
     dev_tools::states::log_transitions, input::common_conditions::input_just_pressed, prelude::*,
 };
 
-use crate::{Pause, state::AppState};
+use crate::{Pause, menus::Menu, screens::Screen};
 
 pub(super) fn plugin(app: &mut App) {
     // Log top-level state transitions.
     app.add_systems(
         Update,
-        (log_transitions::<AppState>, log_transitions::<Pause>),
+        (
+            log_transitions::<Screen>,
+            log_transitions::<Menu>,
+            log_transitions::<Pause>,
+        ),
     );
 
     // Toggle the debug overlay for UI.

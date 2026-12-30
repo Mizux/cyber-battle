@@ -1,70 +1,24 @@
+//! Fade-in / fade-out screen transition overlay matching Godot's `LoadingScreen`.
+
 use bevy::prelude::*;
 
-use crate::AppSystems;
-use crate::data::chapters::ChapterId;
-use crate::data::support::SupportPair;
-use crate::theme::palette;
+use crate::{
+    AppSystems,
+    screens::{NavigationContext, Screen},
+    theme::palette,
+};
 
-#[derive(States, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub enum AppState {
-    #[default]
-    Title,
-    Settings,
-    Credits,
-    PreBattle,
-    Squad,
-    ChangeUnit,
-    ViewUnit,
-    ScriptCutscene,
-    DialogueCutscene,
-    Battle,
-    PostBattleScriptCutscene,
-    PostBattleDialogueCutscene,
-    SupportSelection,
-    SupportDialogueCutscene,
+pub(super) fn plugin(app: &mut App) {
+    app.init_resource::<SceneTransition>()
+        .add_systems(Startup, spawn_transition_overlay)
+        .add_systems(Update, update_scene_transition.in_set(AppSystems::Update));
 }
 
-#[derive(Resource, Debug, Clone)]
-pub struct NavigationContext {
-    pub return_stack: Vec<AppState>,
-    pub selected_chapter: ChapterId,
-    /// When opening `ChangeUnit`, the character index in `SaveData.characters` being replaced (None if adding).
-    pub changing_character_index: Option<usize>,
-    /// Slot index in `SaveData.active_units` before opening `ChangeUnit` (for highlight pulse).
-    pub changed_slot_index: Option<usize>,
-    /// Character index before change (to detect if a swap happened).
-    pub changed_character_before: Option<usize>,
-    /// Squad count before entering `ChangeUnit` (to highlight added unit).
-    pub squad_count_before_change: usize,
-    /// When opening `ViewUnit`, which character index in `SaveData.characters` is being viewed.
-    pub viewing_character_index: Option<usize>,
-    /// Support dialogue pair and level when entering `SupportDialogueCutscene`.
-    pub selected_support: Option<(SupportPair, u32)>,
-    /// Incremented when returning to `Battle` via Try Again so `OnEnter(Battle)` restarts cleanly.
-    pub battle_restart_requested: bool,
-}
-
-impl Default for NavigationContext {
-    fn default() -> Self {
-        Self {
-            return_stack: Vec::new(),
-            selected_chapter: ChapterId::Tutorial,
-            changing_character_index: None,
-            changed_slot_index: None,
-            changed_character_before: None,
-            squad_count_before_change: 0,
-            viewing_character_index: None,
-            selected_support: None,
-            battle_restart_requested: false,
-        }
-    }
-}
-
-/// Fade-in / fade-out scene transition matching Godot's `LoadingScreen` (`playback_speed = 3.0` -> 0.333s each way).
+/// Fade-in / fade-out scene transition (`playback_speed = 3.0` -> 0.333s each way).
 #[derive(Resource, Default)]
 pub struct SceneTransition {
     pub phase: TransitionPhase,
-    pub target_state: Option<AppState>,
+    pub target_state: Option<Screen>,
     pub timer: f32,
     pub restart_same_state: bool,
 }
@@ -80,7 +34,7 @@ pub enum TransitionPhase {
 pub const FADE_DURATION_SECONDS: f32 = 1.0 / 3.0;
 
 impl SceneTransition {
-    pub fn goto(&mut self, target: AppState) {
+    pub fn goto(&mut self, target: Screen) {
         self.target_state = Some(target);
         self.restart_same_state = false;
         if self.phase == TransitionPhase::Idle {
@@ -89,7 +43,7 @@ impl SceneTransition {
         }
     }
 
-    pub fn restart(&mut self, target: AppState) {
+    pub fn restart(&mut self, target: Screen) {
         self.target_state = Some(target);
         self.restart_same_state = true;
         if self.phase == TransitionPhase::Idle {
@@ -105,13 +59,6 @@ impl SceneTransition {
 
 #[derive(Component)]
 struct TransitionOverlay;
-
-pub(super) fn plugin(app: &mut App) {
-    app.init_resource::<NavigationContext>()
-        .init_resource::<SceneTransition>()
-        .add_systems(Startup, spawn_transition_overlay)
-        .add_systems(Update, update_scene_transition.in_set(AppSystems::Update));
-}
 
 fn spawn_transition_overlay(mut commands: Commands) {
     commands.spawn((
@@ -134,8 +81,8 @@ fn spawn_transition_overlay(mut commands: Commands) {
 fn update_scene_transition(
     time: Res<Time>,
     mut transition: ResMut<SceneTransition>,
-    current_state: Res<State<AppState>>,
-    mut next_state: ResMut<NextState<AppState>>,
+    current_state: Res<State<Screen>>,
+    mut next_state: ResMut<NextState<Screen>>,
     mut nav: ResMut<NavigationContext>,
     mut overlay_q: Query<(&mut BackgroundColor, &mut Visibility), With<TransitionOverlay>>,
 ) {
