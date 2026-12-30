@@ -57,7 +57,13 @@ Pushes to `main` also build and deploy this static bundle automatically via `.gi
 
 ## License
 
-The source code files (`.rs`) belonging to this project are licensed under the MIT license.
+The source code in this repository is licensed under any of the following at your option:
+
+- [CC0-1.0 License](./LICENSE-CC0-1.0.txt)
+- [MIT License](./LICENSE-MIT.txt)
+- [Apache License, Version 2.0](./LICENSE-Apache-2.0.txt)
+
+The CC0 license explicitly does not waive patent rights, but we confirm that we hold no patent rights to anything presented in this repository.
 
 The license for the assets varies, please see the following subsections for more information.
 
