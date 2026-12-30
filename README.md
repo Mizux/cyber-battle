@@ -2,10 +2,35 @@
 
 Fangame project with Terra Battle-inspired mechanics built with Rust and [Bevy](https://bevyengine.org/) (ported from the original Godot 3.5.1 release, [available on itch.io](https://illusorybread.itch.io/genso-battle)).
 
+## Project Layout
+
+Structured following the canonical [`bevy_new_2d`](https://github.com/TheBevyFlock/bevy_new_2d) layout:
+
+| Path | Description |
+| --- | --- |
+| [`src/main.rs`](./src/main.rs) | `AppPlugin`, `AppSystems`, `Pause`/`PausableSystems`, and camera/UI-scale setup |
+| [`src/asset_tracking.rs`](./src/asset_tracking.rs) | `LoadResource` trait and `ResourceHandles` preloading queue |
+| [`src/assets.rs`](./src/assets.rs) | Preloaded `GameAssets` collection |
+| [`src/audio.rs`](./src/audio.rs) | Music and SFX playback with independent Music/SFX volume and fade-out |
+| [`src/dev_tools.rs`](./src/dev_tools.rs) | Dev-only tools (`dev` feature): state transition logging & UI debug overlay (`` ` ``) |
+| [`src/theme/`](./src/theme) | Florentine24 palette, button interaction styling, and reusable UI widgets |
+| [`src/menus/`](./src/menus) | Main menu, tabbed settings menu, credits menu, and in-battle pause menu (`Menu` state) |
+| [`src/screens/`](./src/screens) | Loading, title, pre-battle, squad, cutscenes, gameplay, and fade transitions (`Screen` state) |
+| [`src/battle/`](./src/battle) | Battle gameplay domain (grid, combat, AI, VFX, dissolve shader, HUD, input, rendering) |
+| [`src/data/`](./src/data) | TOML-backed game definitions (chapters, characters, skills, weapons, cutscenes, supports) |
+
 ## Running
+
+Default builds enable the `dev_native` feature (`bevy/dynamic_linking`, `bevy/file_watcher`, `bevy/bevy_dev_tools`, `bevy/bevy_ui_debug`). Press `` ` `` (backtick) in dev builds to toggle the UI debug overlay, and `Esc` / `P` in battle to pause.
 
 ```bash
 cargo run
+```
+
+For an optimized native release build without dev tools:
+
+```bash
+cargo run --release --no-default-features
 ```
 
 To run the test suite:
@@ -20,9 +45,9 @@ Install the WASM target and `wasm-bindgen-cli` (matching the `wasm-bindgen` vers
 
 ```bash
 rustup target add wasm32-unknown-unknown
-cargo build --profile wasm-release --target wasm32-unknown-unknown
+cargo build --no-default-features --profile web-release --target wasm32-unknown-unknown
 wasm-bindgen --out-dir dist --out-name cyber-battle --target web --no-typescript \
-  target/wasm32-unknown-unknown/wasm-release/cyber-battle.wasm
+  target/wasm32-unknown-unknown/web-release/cyber-battle.wasm
 cp web/index.html icon.png dist/
 cp -r assets dist/assets
 ```
