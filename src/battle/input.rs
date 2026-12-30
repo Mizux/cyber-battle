@@ -45,7 +45,6 @@ struct DragStepCtx {
 }
 
 /// Handles player unit hover, selection, dragging (mouse Click/Hold & touchscreen), swapping, and unit inspection.
-#[allow(clippy::too_many_arguments)]
 pub fn handle_battle_input(
     mut commands: Commands,
     time: Res<Time>,
@@ -500,7 +499,6 @@ pub fn handle_battle_input(
 
 /// Directly sweeps a touch-dragged unit along all coalesced target positions in the current frame,
 /// sliding cleanly around enemy colliders and triggering every cell swap / trap / fleer along the path.
-#[allow(clippy::too_many_arguments)]
 fn sweep_touch_targets(
     battle: &mut BattleState,
     commands: &mut Commands,
@@ -622,7 +620,6 @@ fn sweep_touch_targets(
 
 /// Attempts to move the dragged unit into `candidate_cell` (bridging orthogonally if needed),
 /// swapping with any 1x1 ally, activating traps, triggering Fleer enemies, and updating previews.
-#[allow(clippy::too_many_arguments)]
 fn try_step_into_cell(
     battle: &mut BattleState,
     commands: &mut Commands,
@@ -957,7 +954,6 @@ fn choose_orthogonal_bridge(from: IVec2, to: IVec2, battle: &BattleState) -> Opt
     })
 }
 
-#[allow(clippy::too_many_arguments)]
 fn trigger_fleer_if_fast(
     battle: &mut BattleState,
     commands: &mut Commands,

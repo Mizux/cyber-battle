@@ -17,6 +17,21 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  format:
+    name: Format
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
   build-and-test:
     name: Build & Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -45,15 +60,25 @@ jobs:
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
 
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
 
+      - name: Run Clippy lints
+        if: runner.os == 'Linux'
+        run: cargo clippy --locked --all-targets --profile ci
+
       - name: Build
-        run: cargo build --locked --all-targets
+        run: cargo build --locked --all-targets --profile ci
 
       - name: Run tests
-        run: cargo test --locked -- --nocapture
+        run: cargo test --locked --profile ci -- --nocapture
+
+      - name: Run tests (no default features)
+        if: runner.os == 'Linux'
+        run: cargo test --locked --no-default-features --profile ci -- --nocapture
 
   wasm-check:
     name: Check WebAssembly Build
@@ -76,4 +101,4 @@ jobs:
           key: wasm-check
 
       - name: Check WASM target
-        run: cargo check --locked --target wasm32-unknown-unknown
+        run: cargo check --locked --no-default-features --profile ci --target wasm32-unknown-unknown

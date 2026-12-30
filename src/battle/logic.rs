@@ -755,7 +755,6 @@ pub fn find_chain_preview_endpoints(
 }
 
 /// Exact port of `BoardUtils.find_area_of_effect_target_cells`.
-#[allow(clippy::too_many_arguments)]
 pub fn find_aoe_target_cells(
     caster: &UnitData,
     start_cell: IVec2,
@@ -806,7 +805,6 @@ pub fn find_aoe_target_cells(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn find_aoe_from_cell(
     cell: IVec2,
     skill: &SkillDef,

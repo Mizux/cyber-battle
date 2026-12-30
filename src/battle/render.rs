@@ -322,7 +322,6 @@ pub fn spawn_unit_entity(
 }
 
 /// Syncs unit transforms, animations (swap/push tweens, shake, chain pulse, appear/death/disappear, HP bars, turn counters, status icons).
-#[allow(clippy::too_many_arguments)]
 pub fn sync_unit_visuals(
     time: Res<Time>,
     assets: Res<GameAssets>,

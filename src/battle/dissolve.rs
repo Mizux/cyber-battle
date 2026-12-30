@@ -214,7 +214,6 @@ pub struct PortraitDissolveSpawner<'w, 's> {
 }
 
 /// Spawns a Terra Battle-style full-portrait dissolve over the battle board for a killed character.
-#[allow(clippy::too_many_arguments)]
 pub fn spawn_death_portrait_dissolve(
     commands: &mut Commands,
     assets: &GameAssets,
@@ -439,7 +438,6 @@ fn spawn_dissolve_ash_particle(
 }
 
 /// Animates every active full-portrait death dissolve (uniforms, motion, halo, and rising ash particles).
-#[allow(clippy::too_many_arguments)]
 pub fn update_portrait_dissolve_vfx(
     mut commands: Commands,
     time: Res<Time>,

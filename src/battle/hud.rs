@@ -648,7 +648,6 @@ pub fn spawn_battle_hud_inner(
 }
 
 /// Syncs battle HUD progress bar, turn counter, banners, victory/defeat overlays, and inspect overlay.
-#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn update_battle_hud_display(
     mut commands: Commands,
     time: Res<Time>,
@@ -867,7 +866,6 @@ pub fn update_battle_reward_counters(
 }
 
 /// Handles all battle HUD and overlay button activations.
-#[allow(clippy::too_many_arguments)]
 pub fn handle_battle_hud_actions(
     assets: Res<GameAssets>,
     loc: Res<Localization>,
@@ -1263,7 +1261,6 @@ fn spawn_stat_line(
         });
 }
 
-#[allow(clippy::too_many_arguments)]
 fn spawn_stat_pair_line(
     parent: &mut ChildSpawnerCommands,
     assets: &GameAssets,

@@ -148,7 +148,6 @@ fn enter_post_battle_script(
     );
 }
 
-#[allow(clippy::too_many_arguments)]
 fn start_script_cutscene(
     commands: &mut Commands,
     assets: &GameAssets,
@@ -208,7 +207,6 @@ fn start_script_cutscene(
     });
 }
 
-#[allow(clippy::too_many_arguments)]
 fn update_script_cutscene(
     mut commands: Commands,
     time: Res<Time>,
@@ -373,7 +371,6 @@ fn enter_support_dialogue(
     );
 }
 
-#[allow(clippy::too_many_arguments)]
 fn start_dialogue_cutscene(
     commands: &mut Commands,
     assets: &GameAssets,
@@ -432,7 +429,6 @@ fn start_dialogue_cutscene(
     });
 }
 
-#[allow(clippy::too_many_arguments)]
 fn update_dialogue_cutscene(
     mut commands: Commands,
     time: Res<Time>,
@@ -671,7 +667,6 @@ fn enter_support_selection(
     });
 }
 
-#[allow(clippy::too_many_arguments)]
 fn handle_support_selection(
     assets: Res<GameAssets>,
     mut save_data: ResMut<SaveData>,

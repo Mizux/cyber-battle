@@ -713,7 +713,6 @@ fn spawn_reset_confirm_popup(commands: &mut Commands, assets: &GameAssets, loc: 
         });
 }
 
-#[allow(clippy::too_many_arguments)]
 fn spawn_stepper_row(
     parent: &mut ChildSpawnerCommands,
     assets: &GameAssets,
@@ -847,7 +846,6 @@ fn spawn_stepper_row(
         });
 }
 
-#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn handle_settings_buttons(
     mut commands: Commands,
     assets: Res<GameAssets>,

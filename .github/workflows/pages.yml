@@ -34,7 +34,7 @@ jobs:
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
         with:
-          key: wasm-release
+          key: web-release
 
       - name: Resolve wasm-bindgen version from Cargo.lock
         id: wasm-bindgen-version
@@ -53,13 +53,13 @@ jobs:
           tool: wasm-opt
 
       - name: Build WASM binary
-        run: cargo build --locked --profile wasm-release --target wasm32-unknown-unknown
+        run: cargo build --locked --no-default-features --profile web-release --target wasm32-unknown-unknown
 
       - name: Package static web bundle
         run: |
           rm -rf dist
           wasm-bindgen --out-dir dist --out-name cyber-battle --target web --no-typescript \
-            target/wasm32-unknown-unknown/wasm-release/cyber-battle.wasm
+            target/wasm32-unknown-unknown/web-release/cyber-battle.wasm
           # Enable only standard Wasm 2.0 features used by rustc/wasm-bindgen;
           # --all-features enables unshipped proposals (e.g. compact-imports) that browsers reject.
           wasm-opt -Oz \

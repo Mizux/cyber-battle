@@ -54,7 +54,6 @@ fn cleanup_battle_resources(mut commands: Commands) {
 }
 
 /// Supports "Try Again" while staying in `AppState::Battle` by despawning battle entities and re-running init.
-#[allow(clippy::too_many_arguments)]
 fn handle_battle_restart(
     mut commands: Commands,
     assets: Res<GameAssets>,

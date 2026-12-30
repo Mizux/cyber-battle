@@ -401,7 +401,6 @@ pub fn decide_move_after_skill(
     )
 }
 
-#[allow(clippy::too_many_arguments)]
 fn execute_move_decision(
     enemy: &UnitData,
     action: &AiActionSpec,
@@ -485,7 +484,6 @@ fn is_coordinated_pincer_valid(
     true
 }
 
-#[allow(clippy::too_many_arguments)]
 fn choose_movement_path(
     enemy: &UnitData,
     pref: MovementPreference,
@@ -653,7 +651,6 @@ fn count_neighboring(
     count
 }
 
-#[allow(clippy::too_many_arguments)]
 fn execute_skill_decision(
     enemy: &UnitData,
     action: &AiActionSpec,
@@ -814,7 +811,6 @@ fn execute_skill_decision(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn execute_pincer_decision(
     enemy: &UnitData,
     action: &AiActionSpec,
@@ -908,7 +904,6 @@ fn execute_pincer_decision(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn execute_escape_decision(
     enemy: &UnitData,
     action: &AiActionSpec,
@@ -980,7 +975,6 @@ impl PossiblePincer {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn find_possible_pincers(
     unit: &UnitData,
     grid: &BattleGrid,

@@ -1,0 +1,39 @@
+# Reference configuration for faster local builds (from `bevy_new_2d`).
+# Merge the target section(s) you need into `.cargo/config.toml` (keeping the
+# `[target.wasm32-unknown-unknown]` entry for `getrandom_backend="wasm_js"`).
+
+[target.x86_64-unknown-linux-gnu]
+rustflags = [
+  # Mold linker (`sudo apt-get install mold clang`)
+  # "-Clink-arg=-fuse-ld=mold",
+
+  # Nightly
+  # "-Zshare-generics=y",
+  # "-Zthreads=0",
+]
+rustdocflags = [
+  # "-Clink-arg=-fuse-ld=mold",
+]
+
+[target.x86_64-apple-darwin]
+rustflags = [
+  # Nightly
+  # "-Zshare-generics=y",
+  # "-Zthreads=0",
+]
+
+[target.aarch64-apple-darwin]
+rustflags = [
+  # Nightly
+  # "-Zshare-generics=y",
+  # "-Zthreads=0",
+]
+
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld.exe"
+rustdocflags = ["-Clinker=rust-lld.exe"]
+rustflags = [
+  # Nightly
+  # "-Zshare-generics=n", # Must be off when using dynamic linking on Windows.
+  # "-Zthreads=0",
+]

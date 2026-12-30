@@ -245,7 +245,6 @@ fn load_next_enemy_wave(
 }
 
 /// Drives the main battle turn & animation state machine.
-#[allow(clippy::too_many_arguments)]
 pub fn step_battle_state_machine(
     mut commands: Commands,
     time: Res<Time>,
@@ -1705,7 +1704,6 @@ fn skill_target_world_pos(battle: &BattleState, individual: bool, cell: IVec2) -
     cell_to_world(cell)
 }
 
-#[allow(clippy::too_many_arguments)]
 fn step_skill_execution(
     battle: &mut BattleState,
     commands: &mut Commands,
@@ -2069,7 +2067,6 @@ fn move_unit_step_on_grid(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn trigger_enemy_skill_or_delay(
     battle: &mut BattleState,
     commands: &mut Commands,

@@ -444,7 +444,6 @@ fn build_squad_ui(
     });
 }
 
-#[allow(clippy::too_many_arguments)]
 fn handle_squad_buttons(
     time: Res<Time>,
     assets: Res<GameAssets>,
@@ -668,7 +667,6 @@ fn spawn_change_unit_menu(
     });
 }
 
-#[allow(clippy::too_many_arguments)]
 fn handle_change_unit_buttons(
     time: Res<Time>,
     assets: Res<GameAssets>,
