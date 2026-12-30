@@ -1,0 +1,432 @@
+name: Release
+
+on:
+  # Trigger this workflow on a manual workflow dispatch.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number in the format `v1.2.3`"
+        required: true
+        type: string
+      build_for_windows:
+        description: "Build for Windows (WARNING: slow!)"
+        default: true
+        type: boolean
+      build_for_macos:
+        description: "Build for macOS"
+        default: true
+        type: boolean
+      build_for_linux:
+        description: "Build for Linux"
+        default: true
+        type: boolean
+      build_for_web:
+        description: "Build for web"
+        default: true
+        type: boolean
+      upload_to_github:
+        description: "Upload to GitHub releases"
+        default: true
+        type: boolean
+      deploy_to_itch:
+        description: "Deploy to itch.io (if `itch_page` is configured)"
+        default: false
+        type: boolean
+      deny_warnings:
+        description: "Deny warnings"
+        default: false
+        type: boolean
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Configure the release workflow by editing the following values.
+env:
+  CARGO_TERM_COLOR: always
+
+  # The base filename of the binary produced by `cargo build`.
+  cargo_build_binary_name: cyber-battle
+
+  # The path to the assets directory.
+  assets_path: assets
+
+  # The itch.io project to deploy to in the format `user-name/project-name`.
+  # There will be no deployment to itch.io if this is commented out.
+  #itch_page: mizux/cyber-battle
+
+  # The ID of the app produced by this workflow.
+  # Applies to macOS releases.
+  # Must contain only A-Z, a-z, 0-9, hyphen, and period:
+  # <https://developer.apple.com/documentation/bundleresources/information_property_list/cfbundleidentifier>.
+  app_id: mizux.cyber-battle
+
+  # The base filename of the binary in the package produced by this workflow.
+  # Applies to Windows, macOS, and Linux releases.
+  # Defaults to `cargo_build_binary_name` if commented out.
+  #app_binary_name: cyber-battle
+
+  # The name of the `.zip` or `.dmg` file produced by this workflow.
+  # Defaults to `app_binary_name` if commented out.
+  app_package_name: cyber-battle
+
+  # The display name of the app produced by this workflow.
+  # Applies to macOS releases.
+  # Defaults to `app_package_name` if commented out.
+  app_display_name: Cyber Battle
+
+  # The short display name of the app produced by this workflow.
+  # Applies to macOS releases.
+  # Must be 15 or fewer characters:
+  # <https://developer.apple.com/documentation/bundleresources/information_property_list/cfbundlename>.
+  # Defaults to `app_display_name` if commented out.
+  app_short_name: Cyber Battle
+
+  # Before enabling LFS, please take a look at GitHub's documentation for costs and quota limits:
+  # <https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-storage-and-bandwidth-usage>
+  git_lfs: false
+
+jobs:
+  # Forward environment variables needed in downstream job `if:` expressions.
+  forward-env:
+    name: Forward environment
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Do nothing
+        run: "true"
+    outputs:
+      itch_page: ${{ env.itch_page }}
+
+  # Determine the version number for this workflow.
+  get-version:
+    name: Determine version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Determine version number
+        id: version
+        run: |
+          if [ -n '${{ inputs.version }}' ]; then
+            echo "version=${{ inputs.version }}" >> "${GITHUB_OUTPUT}"
+          else
+            echo "version=$(cargo pkgid | sed 's/.*#//')" >> "${GITHUB_OUTPUT}"
+          fi
+
+  # Build and package a release for each enabled platform.
+  build:
+    name: Build (${{ matrix.platform }})
+    needs:
+      - forward-env
+      - get-version
+    timeout-minutes: 45
+    env:
+      version: ${{ needs.get-version.outputs.version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: web
+            targets: wasm32-unknown-unknown
+            package_ext: .zip
+            runner: ubuntu-latest
+
+          - platform: linux
+            targets: x86_64-unknown-linux-gnu
+            package_ext: .zip
+            runner: ubuntu-latest
+
+          - platform: windows
+            targets: x86_64-pc-windows-msvc
+            binary_ext: .exe
+            package_ext: .zip
+            runner: windows-latest
+
+          - platform: macos
+            targets: x86_64-apple-darwin aarch64-apple-darwin
+            app_suffix: .app/Contents/MacOS
+            package_ext: .dmg
+            runner: macos-latest
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Set up environment
+        run: |
+          # Default values:
+          echo "app_binary_name=${app_binary_name:=${{ env.cargo_build_binary_name }}}" >> "${GITHUB_ENV}"
+          echo "app_package_name=${app_package_name:=${app_binary_name}}" >> "${GITHUB_ENV}"
+          echo "app_display_name=${app_display_name:=${app_package_name}}" >> "${GITHUB_ENV}"
+          echo "app_short_name=${app_short_name:=${app_display_name}}" >> "${GITHUB_ENV}"
+
+          # File paths:
+          echo "app=tmp/app/${app_package_name}"'${{ matrix.app_suffix }}' >> "${GITHUB_ENV}"
+          echo "package=${app_package_name}-"'${{ matrix.platform }}${{ matrix.package_ext }}' >> "${GITHUB_ENV}"
+
+          # Rustflags:
+          RUSTFLAGS=""
+          if [ '${{ matrix.platform }}' = 'web' ]; then
+            RUSTFLAGS='--cfg getrandom_backend="wasm_js"'
+          fi
+          if [ '${{ inputs.deny_warnings }}' = 'true' ]; then
+            RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-Dwarnings"
+          fi
+          if [ -n "${RUSTFLAGS}" ]; then
+            echo "RUSTFLAGS=${RUSTFLAGS}" >> "${GITHUB_ENV}"
+          fi
+
+          # macOS environment:
+          if [ '${{ matrix.platform }}' = 'macos' ]; then
+            # macOS 11.0 Big Sur is the first version to support universal binaries.
+            echo 'MACOSX_DEPLOYMENT_TARGET=11.0' >> "${GITHUB_ENV}"
+            echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)" >> "${GITHUB_ENV}"
+          fi
+
+          # Check if building for this platform is enabled.
+          echo 'is_platform_enabled=${{
+            (matrix.platform == 'web' && inputs.build_for_web) ||
+            (matrix.platform == 'linux' && inputs.build_for_linux) ||
+            (matrix.platform == 'windows' && inputs.build_for_windows) ||
+            (matrix.platform == 'macos' && inputs.build_for_macos)
+          }}' >> "${GITHUB_ENV}"
+
+      - name: Checkout repository
+        if: ${{ env.is_platform_enabled == 'true' }}
+        uses: actions/checkout@v7
+        with:
+          lfs: ${{ env.git_lfs }}
+
+      - name: Install Rust toolchain
+        if: ${{ env.is_platform_enabled == 'true' }}
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
+
+      - name: Restore Rust cache
+        if: ${{ env.is_platform_enabled == 'true' }}
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-${{ matrix.platform }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install Linux system dependencies
+        if: ${{ env.is_platform_enabled == 'true' && matrix.platform == 'linux' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config \
+            libasound2-dev \
+            libudev-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libx11-dev
+
+      - name: Prepare output directories
+        if: ${{ env.is_platform_enabled == 'true' }}
+        run: rm -rf tmp && mkdir -p tmp/binary tmp/dist '${{ env.app }}'
+
+      - name: Resolve wasm-bindgen version from Cargo.lock (Web)
+        if: ${{ env.is_platform_enabled == 'true' && matrix.platform == 'web' }}
+        id: wasm-bindgen-version
+        run: |
+          VERSION=$(python3 -c 'import tomllib; lock = tomllib.load(open("Cargo.lock", "rb")); print(next(p["version"] for p in lock["package"] if p["name"] == "wasm-bindgen"))')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install wasm-bindgen-cli (Web)
+        if: ${{ env.is_platform_enabled == 'true' && matrix.platform == 'web' }}
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@${{ steps.wasm-bindgen-version.outputs.version }}
+
+      - name: Install wasm-opt (Web)
+        if: ${{ env.is_platform_enabled == 'true' && matrix.platform == 'web' }}
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-opt
+
+      - name: Build and bundle app (Web)
+        if: ${{ env.is_platform_enabled == 'true' && matrix.platform == 'web' }}
+        run: |
+          cargo build --locked --no-default-features --profile web-release --target wasm32-unknown-unknown
+          wasm-bindgen --out-dir '${{ env.app }}' --out-name '${{ env.cargo_build_binary_name }}' --target web --no-typescript \
+            'target/wasm32-unknown-unknown/web-release/${{ env.cargo_build_binary_name }}.wasm'
+          # Enable only standard Wasm 2.0 features used by rustc/wasm-bindgen;
+          # --all-features enables unshipped proposals (e.g. compact-imports) that browsers reject.
+          wasm-opt -Oz \
+            --enable-bulk-memory \
+            --enable-multivalue \
+            --enable-mutable-globals \
+            --enable-nontrapping-float-to-int \
+            --enable-reference-types \
+            --enable-sign-ext \
+            -o '${{ env.app }}/${{ env.cargo_build_binary_name }}_bg.wasm' \
+            '${{ env.app }}/${{ env.cargo_build_binary_name }}_bg.wasm'
+          node -e 'const fs = require("fs"); WebAssembly.compile(fs.readFileSync(process.argv[1])).catch((e) => { console.error(e); process.exit(1); });' \
+            '${{ env.app }}/${{ env.cargo_build_binary_name }}_bg.wasm'
+          cp web/index.html icon.png '${{ env.app }}/'
+          cp -r '${{ env.assets_path }}' '${{ env.app }}/${{ env.assets_path }}'
+
+      - name: Build and add binaries to app (non-Web)
+        if: ${{ env.is_platform_enabled == 'true' && matrix.platform != 'web' }}
+        run: |
+          for target in ${{ matrix.targets }}; do
+            cargo build --locked --release --no-default-features --target="${target}"
+            mv "target/${target}/release/${{ env.cargo_build_binary_name }}${{ matrix.binary_ext }}" \
+              "tmp/binary/${target}${{ matrix.binary_ext }}"
+          done
+          if [ '${{ matrix.platform }}' = 'macos' ]; then
+            lipo tmp/binary/*'${{ matrix.binary_ext }}' -create -output '${{ env.app }}/${{ env.app_binary_name }}${{ matrix.binary_ext }}'
+          else
+            mv tmp/binary/*'${{ matrix.binary_ext }}' '${{ env.app }}/${{ env.app_binary_name }}${{ matrix.binary_ext }}'
+          fi
+
+      - name: Add assets to app (non-Web)
+        if: ${{ env.is_platform_enabled == 'true' && matrix.platform != 'web' }}
+        run: cp -R './${{ env.assets_path }}' '${{ env.app }}/'
+
+      - name: Add metadata to app (macOS)
+        if: ${{ env.is_platform_enabled == 'true' && matrix.platform == 'macos' }}
+        run: |
+          cat >'${{ env.app }}/../Info.plist' <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+              <dict>
+                  <key>CFBundleDevelopmentRegion</key>
+                  <string>en</string>
+                  <key>CFBundleDisplayName</key>
+                  <string>${{ env.app_display_name }}</string>
+                  <key>CFBundleExecutable</key>
+                  <string>${{ env.app_binary_name }}</string>
+                  <key>CFBundleIdentifier</key>
+                  <string>${{ env.app_id }}</string>
+                  <key>CFBundleName</key>
+                  <string>${{ env.app_short_name }}</string>
+                  <key>CFBundleShortVersionString</key>
+                  <string>${{ env.version }}</string>
+                  <key>CFBundleVersion</key>
+                  <string>${{ env.version }}</string>
+                  <key>CFBundleInfoDictionaryVersion</key>
+                  <string>6.0</string>
+                  <key>CFBundlePackageType</key>
+                  <string>APPL</string>
+                  <key>CFBundleSupportedPlatforms</key>
+                  <array>
+                      <string>MacOSX</string>
+                  </array>
+              </dict>
+          </plist>
+          EOF
+
+      - name: Package app (Web)
+        if: ${{ env.is_platform_enabled == 'true' && matrix.platform == 'web' }}
+        working-directory: ${{ env.app }}
+        run: zip --recurse-paths "../../dist/${{ env.package }}" .
+
+      - name: Package app (Linux / macOS)
+        if: ${{ env.is_platform_enabled == 'true' && (matrix.platform == 'linux' || matrix.platform == 'macos') }}
+        working-directory: tmp/app
+        run: |
+          if [ '${{ matrix.platform }}' = 'macos' ]; then
+            ln -s /Applications .
+            hdiutil create -fs HFS+ -volname '${{ env.app_package_name }}' -srcfolder . "../dist/${{ env.package }}"
+          else
+            zip --recurse-paths "../dist/${{ env.package }}" '${{ env.app_package_name }}'
+          fi
+
+      - name: Package app (Windows)
+        if: ${{ env.is_platform_enabled == 'true' && matrix.platform == 'windows' }}
+        working-directory: tmp/app
+        shell: pwsh
+        run: Compress-Archive -Path '${{ env.app_package_name }}' -DestinationPath "../dist/${{ env.package }}"
+
+      - name: Upload package to workflow artifacts
+        if: ${{ env.is_platform_enabled == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          path: tmp/dist/${{ env.package }}
+          name: package-${{ matrix.platform }}
+          retention-days: 1
+
+  # Publish packages to a GitHub Release.
+  publish-github-release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs:
+      - get-version
+      - build
+    if: ${{ inputs.upload_to_github }}
+    permissions:
+      contents: write
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: tmp
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.get-version.outputs.version }}
+        run: |
+          shopt -s nullglob
+          files=(tmp/package-*/*)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No release packages were built; skipping GitHub Release upload."
+            exit 0
+          fi
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${files[@]}" --clobber
+          else
+            gh release create "${TAG}" "${files[@]}" --title "${TAG}" --generate-notes
+          fi
+
+  # Deploy to itch.io (only runs if `itch_page` is uncommented above and `deploy_to_itch` is checked).
+  deploy-to-itch:
+    name: Deploy to itch.io
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs:
+      - forward-env
+      - get-version
+      - build
+    if: ${{ inputs.deploy_to_itch && needs.forward-env.outputs.itch_page != '' }}
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: tmp
+
+      - name: Install butler
+        run: |
+          curl -L -o butler.zip 'https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default'
+          unzip butler.zip
+          chmod +x butler
+          ./butler -V
+
+      - name: Upload packages to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_CREDENTIALS }}
+        run: |
+          for package in tmp/package-*; do
+            channel="${package#tmp/package-}"
+            ./butler push \
+              --fix-permissions \
+              --userversion='${{ needs.get-version.outputs.version }}' \
+              "${package}"/* \
+              '${{ needs.forward-env.outputs.itch_page }}':"${channel}"
+          done
