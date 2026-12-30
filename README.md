@@ -31,17 +31,55 @@ Default builds enable the `dev_native` feature (`bevy/dynamic_linking`, `bevy/fi
 cargo run
 ```
 
-For an optimized native release build without dev tools:
+This repository also includes [VS Code tasks](./.vscode/tasks.json) (using [`bevy_cli`](https://github.com/TheBevyFlock/bevy_cli)) to run native/web builds and tests from your editor.
 
-```bash
-cargo run --release --no-default-features
-```
+<details>
+  <summary><ins>Running release builds &amp; tests</ins></summary>
 
-To run the test suite:
+  For an optimized native release build without dev tools:
 
-```bash
-cargo test
-```
+  ```bash
+  cargo run --release --no-default-features
+  # Or with bevy_cli:
+  bevy run --release
+  ```
+
+  To run the test suite:
+
+  ```bash
+  cargo test
+  ```
+</details>
+
+<details>
+  <summary><ins>Installing Linux dependencies</ins></summary>
+
+  If you're using Linux, make sure you've installed Bevy's [Linux dependencies](https://github.com/bevyengine/bevy/blob/main/docs/linux_dependencies.md).
+  On Debian/Ubuntu:
+
+  ```bash
+  sudo apt-get install -y --no-install-recommends \
+    pkg-config libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev
+  ```
+</details>
+
+<details>
+  <summary><ins>(Optional) Improving compile times</ins></summary>
+
+  [`.cargo/config_fast_builds.toml`](./.cargo/config_fast_builds.toml) contains linker (`mold` / `rust-lld`) and nightly Rust tips for faster local builds.
+  Merge the target section(s) you need into [`.cargo/config.toml`](./.cargo/config.toml) while keeping the existing `[target.wasm32-unknown-unknown]` `getrandom_backend="wasm_js"` entry intact.
+</details>
+
+<details>
+  <summary><ins>(Optional) Hot-patching with <code>subsecond</code></ins></summary>
+
+  Hot-patching is an experimental feature that allows you to edit game code _while it's running_ and see changes without recompiling or restarting.
+  Follow the setup instructions in the [Bevy release announcement](https://bevy.org/news/bevy-0-17/#hot-patching-systems-in-a-running-app), then run:
+
+  ```bash
+  BEVY_ASSET_ROOT='.' dx serve --hot-patch --features "bevy/hotpatching"
+  ```
+</details>
 
 ## Web Build & Workflows
 
