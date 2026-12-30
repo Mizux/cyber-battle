@@ -8,7 +8,7 @@ use crate::data::status_effects::StatusParticleKind;
 use crate::state::AppState;
 use crate::theme;
 
-use super::grid::{board_local_to_world, cell_to_world, UnitId};
+use super::grid::{UnitId, board_local_to_world, cell_to_world};
 use super::state::BattleState;
 
 /// Sprite sheet animation component (used for `hit_cross`, `chomp`, `gun`, `hit_simple`, `sweep`).
@@ -213,7 +213,10 @@ pub fn spawn_static_skill_vfx(
         DespawnOnExit(AppState::Battle),
         Sprite {
             image,
-            texture_atlas: Some(TextureAtlas { layout, index: frames[0] }),
+            texture_atlas: Some(TextureAtlas {
+                layout,
+                index: frames[0],
+            }),
             color,
             ..default()
         },
@@ -269,7 +272,12 @@ pub fn spawn_particle_arc(
     ));
 }
 
-pub fn spawn_heal_burst(commands: &mut Commands, assets: &GameAssets, world_pos: Vec2, is_antidote: bool) {
+pub fn spawn_heal_burst(
+    commands: &mut Commands,
+    assets: &GameAssets,
+    world_pos: Vec2,
+    is_antidote: bool,
+) {
     let mut rng = rand::rng();
     for _ in 0..12 {
         let offset = if is_antidote {
@@ -335,8 +343,10 @@ pub fn spawn_death_burst(commands: &mut Commands, assets: &GameAssets, world_pos
                 color: Color::srgba(0.961426, 0.221579, 0.221579, 1.0),
                 ..default()
             },
-            Transform::from_translation((world_pos + Vec2::new(a.cos() * r, a.sin() * r)).extend(18.0))
-                .with_scale(Vec3::splat(0.125)),
+            Transform::from_translation(
+                (world_pos + Vec2::new(a.cos() * r, a.sin() * r)).extend(18.0),
+            )
+            .with_scale(Vec3::splat(0.125)),
             SimpleParticle {
                 velocity: Vec2::new(a.cos(), a.sin()) * speed,
                 gravity: Vec2::new(0.0, 260.0),
@@ -414,26 +424,50 @@ pub fn spawn_pincer_highlight(
             (assets.pincer_highlights[idx].clone(), mid, rot)
         }
         PincerOrientation::TopLeftCorner => {
-            let corner_local = Vec2::new(start_local.x.min(end_local.x), start_local.y.max(end_local.y));
+            let corner_local = Vec2::new(
+                start_local.x.min(end_local.x),
+                start_local.y.max(end_local.y),
+            );
             let pos = board_local_to_world(corner_local + Vec2::new(50.0, -50.0));
             (assets.pincer_highlight_corner.clone(), pos, 0.0)
         }
         PincerOrientation::TopRightCorner => {
-            let corner_local = Vec2::new(start_local.x.max(end_local.x), start_local.y.max(end_local.y));
+            let corner_local = Vec2::new(
+                start_local.x.max(end_local.x),
+                start_local.y.max(end_local.y),
+            );
             let pos = board_local_to_world(corner_local + Vec2::new(-50.0, -50.0));
             // Godot +90 deg CW -> Bevy -90 deg CCW
-            (assets.pincer_highlight_corner.clone(), pos, -std::f32::consts::FRAC_PI_2)
+            (
+                assets.pincer_highlight_corner.clone(),
+                pos,
+                -std::f32::consts::FRAC_PI_2,
+            )
         }
         PincerOrientation::BottomRightCorner => {
-            let corner_local = Vec2::new(start_local.x.max(end_local.x), start_local.y.min(end_local.y));
+            let corner_local = Vec2::new(
+                start_local.x.max(end_local.x),
+                start_local.y.min(end_local.y),
+            );
             let pos = board_local_to_world(corner_local + Vec2::new(-50.0, 50.0));
-            (assets.pincer_highlight_corner.clone(), pos, std::f32::consts::PI)
+            (
+                assets.pincer_highlight_corner.clone(),
+                pos,
+                std::f32::consts::PI,
+            )
         }
         PincerOrientation::BottomLeftCorner => {
-            let corner_local = Vec2::new(start_local.x.min(end_local.x), start_local.y.min(end_local.y));
+            let corner_local = Vec2::new(
+                start_local.x.min(end_local.x),
+                start_local.y.min(end_local.y),
+            );
             let pos = board_local_to_world(corner_local + Vec2::new(50.0, 50.0));
             // Godot -90 deg CCW -> Bevy +90 deg CCW
-            (assets.pincer_highlight_corner.clone(), pos, std::f32::consts::FRAC_PI_2)
+            (
+                assets.pincer_highlight_corner.clone(),
+                pos,
+                std::f32::consts::FRAC_PI_2,
+            )
         }
     };
 
@@ -478,7 +512,9 @@ pub fn spawn_skill_popup(
     let panel_height = lines.len() as f32 * 28.0 + 18.0;
 
     // Keep popup inside viewport horizontally & vertically
-    let x = world_pos.x.clamp(-340.0 + panel_width * 0.5, 340.0 - panel_width * 0.5);
+    let x = world_pos
+        .x
+        .clamp(-340.0 + panel_width * 0.5, 340.0 - panel_width * 0.5);
     let y = (world_pos.y + 52.0).clamp(-420.0, 320.0);
 
     commands
@@ -528,11 +564,33 @@ pub fn update_vfx_systems(
     time: Res<Time>,
     assets: Res<GameAssets>,
     mut anim_q: Query<(Entity, &mut AnimatedVfx, &mut Sprite)>,
-    mut dmg_q: Query<(Entity, &mut FloatingDamageNumber, &mut Transform, &mut TextColor)>,
-    mut pincer_q: Query<(Entity, &mut PincerHighlightVfx, &mut Transform, &mut Sprite), (Without<AnimatedVfx>, Without<FloatingDamageNumber>)>,
+    mut dmg_q: Query<(
+        Entity,
+        &mut FloatingDamageNumber,
+        &mut Transform,
+        &mut TextColor,
+    )>,
+    mut pincer_q: Query<
+        (Entity, &mut PincerHighlightVfx, &mut Transform, &mut Sprite),
+        (Without<AnimatedVfx>, Without<FloatingDamageNumber>),
+    >,
     mut arc_q: Query<(Entity, &mut ParticleArcVfx)>,
-    mut part_q: Query<(Entity, &mut SimpleParticle, &mut Transform, &mut Sprite), (Without<AnimatedVfx>, Without<FloatingDamageNumber>, Without<PincerHighlightVfx>)>,
-    mut popup_q: Query<(Entity, &mut SkillPopupVfx, &mut Sprite), (Without<AnimatedVfx>, Without<PincerHighlightVfx>, Without<SimpleParticle>)>,
+    mut part_q: Query<
+        (Entity, &mut SimpleParticle, &mut Transform, &mut Sprite),
+        (
+            Without<AnimatedVfx>,
+            Without<FloatingDamageNumber>,
+            Without<PincerHighlightVfx>,
+        ),
+    >,
+    mut popup_q: Query<
+        (Entity, &mut SkillPopupVfx, &mut Sprite),
+        (
+            Without<AnimatedVfx>,
+            Without<PincerHighlightVfx>,
+            Without<SimpleParticle>,
+        ),
+    >,
 ) {
     let dt = time.delta_secs();
 
@@ -618,7 +676,10 @@ pub fn update_vfx_systems(
                 Transform::from_translation((pos + jitter).extend(17.5))
                     .with_scale(Vec3::splat(arc.scale)),
                 SimpleParticle {
-                    velocity: Vec2::new(rng.random_range(-20.0..20.0), rng.random_range(10.0..40.0)),
+                    velocity: Vec2::new(
+                        rng.random_range(-20.0..20.0),
+                        rng.random_range(10.0..40.0),
+                    ),
                     gravity: Vec2::new(0.0, 49.0),
                     damping: 0.0,
                     elapsed: 0.0,
@@ -719,8 +780,8 @@ pub fn emit_status_effect_particles(
         }
         anim.status_particle_accum = 0.0;
 
-        let world_pos = cell_to_world(unit.cell)
-            + super::grid::unit_visual_offset_world(unit.is_2x2());
+        let world_pos =
+            cell_to_world(unit.cell) + super::grid::unit_visual_offset_world(unit.is_2x2());
 
         let mut spawned_kinds = Vec::new();
         for effect in &unit.status_effects {
@@ -731,7 +792,8 @@ pub fn emit_status_effect_particles(
             spawned_kinds.push(kind);
             match kind {
                 StatusParticleKind::Burn => {
-                    let off = Vec2::new(rng.random_range(-24.0..24.0), rng.random_range(-20.0..12.0));
+                    let off =
+                        Vec2::new(rng.random_range(-24.0..24.0), rng.random_range(-20.0..12.0));
                     commands.spawn((
                         DespawnOnExit(AppState::Battle),
                         Sprite {
@@ -742,7 +804,10 @@ pub fn emit_status_effect_particles(
                         Transform::from_translation((world_pos + off).extend(12.0))
                             .with_scale(Vec3::splat(0.18)),
                         SimpleParticle {
-                            velocity: Vec2::new(rng.random_range(-14.0..14.0), rng.random_range(26.0..52.0)),
+                            velocity: Vec2::new(
+                                rng.random_range(-14.0..14.0),
+                                rng.random_range(26.0..52.0),
+                            ),
                             gravity: Vec2::new(0.0, 70.0),
                             damping: 0.0,
                             elapsed: 0.0,
@@ -757,7 +822,8 @@ pub fn emit_status_effect_particles(
                     ));
                 }
                 StatusParticleKind::Poison => {
-                    let off = Vec2::new(rng.random_range(-16.0..16.0), rng.random_range(-12.0..12.0));
+                    let off =
+                        Vec2::new(rng.random_range(-16.0..16.0), rng.random_range(-12.0..12.0));
                     commands.spawn((
                         DespawnOnExit(AppState::Battle),
                         Sprite {
@@ -783,7 +849,8 @@ pub fn emit_status_effect_particles(
                     ));
                 }
                 StatusParticleKind::Regenerate => {
-                    let off = Vec2::new(rng.random_range(-35.0..35.0), rng.random_range(-35.0..35.0));
+                    let off =
+                        Vec2::new(rng.random_range(-35.0..35.0), rng.random_range(-35.0..35.0));
                     commands.spawn((
                         DespawnOnExit(AppState::Battle),
                         Sprite {
@@ -816,8 +883,10 @@ pub fn emit_status_effect_particles(
                             color: Color::WHITE,
                             ..default()
                         },
-                        Transform::from_translation((world_pos + Vec2::new(28.0, 28.0)).extend(12.0))
-                            .with_scale(Vec3::splat(0.2)),
+                        Transform::from_translation(
+                            (world_pos + Vec2::new(28.0, 28.0)).extend(12.0),
+                        )
+                        .with_scale(Vec3::splat(0.2)),
                         SimpleParticle {
                             velocity: Vec2::new(12.0, 18.0),
                             gravity: Vec2::new(8.0, 12.0),

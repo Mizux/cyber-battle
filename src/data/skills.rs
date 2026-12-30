@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::localization::Localization;
 
 use super::stats::Attribute;
-use super::status_effects::{get_status_effect_def, StatusEffectId, StatusEffectType};
+use super::status_effects::{StatusEffectId, StatusEffectType, get_status_effect_def};
 use super::weapons::WeaponType;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -277,13 +277,16 @@ impl SkillDef {
             text.push_str(", ");
             text.push_str(&desc);
         } else if self.is_healing() && self.primary_power > 0.0 {
-            let heal_desc = loc
-                .tr("HEAL_DESCRIPTION")
-                .replacen("%.1f", &format!("{:.1}", self.primary_power), 1);
-            let max_desc = loc
-                .tr("MAX_HEAL_DESCRIPTION")
-                .to_lowercase()
-                .replacen("%d", &self.max_heal.to_string(), 1);
+            let heal_desc = loc.tr("HEAL_DESCRIPTION").replacen(
+                "%.1f",
+                &format!("{:.1}", self.primary_power),
+                1,
+            );
+            let max_desc = loc.tr("MAX_HEAL_DESCRIPTION").to_lowercase().replacen(
+                "%d",
+                &self.max_heal.to_string(),
+                1,
+            );
             text.push_str(&format!(", {heal_desc} {max_desc}"));
         }
 
@@ -305,10 +308,11 @@ impl SkillDef {
                 &format!("{:.0}%", self.absorb_rate * 100.0),
                 1,
             );
-            let max_desc = loc
-                .tr("MAX_HEAL_DESCRIPTION")
-                .to_lowercase()
-                .replacen("%d", &self.max_heal.to_string(), 1);
+            let max_desc = loc.tr("MAX_HEAL_DESCRIPTION").to_lowercase().replacen(
+                "%d",
+                &self.max_heal.to_string(),
+                1,
+            );
             text.push_str(&format!(", {abs_desc} {max_desc}"));
         }
 

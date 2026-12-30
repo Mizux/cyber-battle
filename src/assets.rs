@@ -2,8 +2,8 @@ use std::collections::HashMap;
 
 use bevy::prelude::*;
 
-use crate::data::characters::{get_character_def, CharacterId};
-use crate::data::status_effects::{get_status_effect_def, StatusEffectId};
+use crate::data::characters::{CharacterId, get_character_def};
+use crate::data::status_effects::{StatusEffectId, get_status_effect_def};
 use crate::data::weapons::WeaponType;
 
 #[derive(Resource)]
@@ -301,7 +301,7 @@ fn build_game_assets(
         }
     }
 
-    let assets = GameAssets {
+    GameAssets {
         font_exo2: asset_server.load("fonts/Exo2-Regular.ttf"),
         font_garamond: asset_server.load("fonts/EBGaramond-Regular.ttf"),
         font_cinzel: asset_server.load("fonts/CinzelDecorative-Bold.ttf"),
@@ -393,7 +393,5 @@ fn build_game_assets(
         sfx_spell_1: asset_server.load("sfx/spell_1.wav"),
         sfx_bells: asset_server.load("sfx/bells.wav"),
         sfx_trap: asset_server.load("sfx/sfx_neutral_beastsaberspinetiger_attack_impact.wav"),
-    };
-
-    assets
+    }
 }

@@ -814,7 +814,10 @@ pub fn update_battle_hud_display(
                 },
                 Transform::from_translation(Vec3::new(x, y, 24.0)).with_scale(Vec3::splat(0.45)),
                 SimpleParticle {
-                    velocity: Vec2::new(rng.random_range(-60.0..60.0), rng.random_range(30.0..90.0)),
+                    velocity: Vec2::new(
+                        rng.random_range(-60.0..60.0),
+                        rng.random_range(30.0..90.0),
+                    ),
                     gravity: Vec2::new(0.0, 30.0),
                     damping: 0.0,
                     elapsed: 0.0,

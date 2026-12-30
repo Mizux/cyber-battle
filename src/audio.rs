@@ -66,11 +66,7 @@ impl Plugin for AudioManagerPlugin {
             .add_message::<MusicCommand>()
             .add_systems(
                 Update,
-                (
-                    handle_play_sfx,
-                    handle_music_commands,
-                    sync_audio_volumes,
-                ),
+                (handle_play_sfx, handle_music_commands, sync_audio_volumes),
             );
     }
 }

@@ -5,10 +5,10 @@ mod data;
 mod localization;
 mod save_data;
 mod state;
-mod theme;
-mod ui;
 #[cfg(test)]
 mod tests;
+mod theme;
+mod ui;
 
 use bevy::asset::AssetMetaCheck;
 use bevy::camera::ScalingMode;
@@ -132,10 +132,7 @@ pub(crate) fn sync_ui_scale(
 
 /// Switches the 2D camera to `Msaa::Off` on the first touch event (covers native touchscreens
 /// and any browser that didn't report touch capability at startup).
-fn disable_msaa_on_touch(
-    touches: Res<Touches>,
-    mut camera_q: Query<&mut Msaa, With<Camera2d>>,
-) {
+fn disable_msaa_on_touch(touches: Res<Touches>, mut camera_q: Query<&mut Msaa, With<Camera2d>>) {
     if touches.any_just_pressed()
         && let Ok(mut msaa) = camera_q.single_mut()
         && *msaa != Msaa::Off

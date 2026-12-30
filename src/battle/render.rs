@@ -9,8 +9,8 @@ use crate::state::AppState;
 use crate::theme;
 
 use super::grid::{
-    board_local_to_world, cell_to_world, unit_visual_offset_world, UnitId, GRID_PIXEL_HEIGHT,
-    GRID_PIXEL_WIDTH, HALF_TILE,
+    GRID_PIXEL_HEIGHT, GRID_PIXEL_WIDTH, HALF_TILE, UnitId, board_local_to_world, cell_to_world,
+    unit_visual_offset_world,
 };
 use super::logic::UnitData;
 use super::state::{BattlePhase, BattleState};
@@ -90,10 +90,8 @@ pub fn spawn_battle_board_visuals(commands: &mut Commands, assets: &GameAssets) 
     ));
 
     // 6x8 Grid sprite (`board_grid.png`, 602x802 centered at board center)
-    let grid_center = board_local_to_world(Vec2::new(
-        GRID_PIXEL_WIDTH * 0.5,
-        GRID_PIXEL_HEIGHT * 0.5,
-    ));
+    let grid_center =
+        board_local_to_world(Vec2::new(GRID_PIXEL_WIDTH * 0.5, GRID_PIXEL_HEIGHT * 0.5));
     commands.spawn((
         DespawnOnExit(AppState::Battle),
         Sprite {
@@ -199,8 +197,11 @@ pub fn spawn_unit_entity(
                         color: glow_color.with_alpha(initial_alpha),
                         ..default()
                     },
-                    Transform::from_xyz(0.0, 0.0, -0.4)
-                        .with_scale(Vec3::splat(if is_2x2 { 2.0 } else { 1.0 })),
+                    Transform::from_xyz(0.0, 0.0, -0.4).with_scale(Vec3::splat(if is_2x2 {
+                        2.0
+                    } else {
+                        1.0
+                    })),
                 ));
 
                 // Square BG
@@ -327,13 +328,52 @@ pub fn sync_unit_visuals(
     assets: Res<GameAssets>,
     mut battle: ResMut<BattleState>,
     mut root_q: Query<(&UnitRoot, &mut UnitVisualAnim, &mut Transform, &Children)>,
-    mut body_q: Query<(&mut Transform, &Children), (With<UnitBodyVisual>, Without<UnitRoot>, Without<UnitHpFill>, Without<UnitStatusIconSprite>)>,
-    mut sprite_q: Query<&mut Sprite, (Without<UnitHpFill>, Without<UnitStatusIconSprite>, Without<UnitGlowSprite>)>,
-    mut glow_q: Query<&mut Sprite, (With<UnitGlowSprite>, Without<UnitHpFill>, Without<UnitStatusIconSprite>)>,
-    mut hp_q: Query<(&mut UnitHpFill, &mut Sprite, &mut Transform), (Without<UnitRoot>, Without<UnitBodyVisual>, Without<UnitStatusIconSprite>)>,
+    mut body_q: Query<
+        (&mut Transform, &Children),
+        (
+            With<UnitBodyVisual>,
+            Without<UnitRoot>,
+            Without<UnitHpFill>,
+            Without<UnitStatusIconSprite>,
+        ),
+    >,
+    mut sprite_q: Query<
+        &mut Sprite,
+        (
+            Without<UnitHpFill>,
+            Without<UnitStatusIconSprite>,
+            Without<UnitGlowSprite>,
+        ),
+    >,
+    mut glow_q: Query<
+        &mut Sprite,
+        (
+            With<UnitGlowSprite>,
+            Without<UnitHpFill>,
+            Without<UnitStatusIconSprite>,
+        ),
+    >,
+    mut hp_q: Query<
+        (&mut UnitHpFill, &mut Sprite, &mut Transform),
+        (
+            Without<UnitRoot>,
+            Without<UnitBodyVisual>,
+            Without<UnitStatusIconSprite>,
+        ),
+    >,
     mut tc_q: Query<(&UnitTurnCounterText, &mut Text2d, &mut TextColor), Without<UnitNameOverlay>>,
-    mut name_q: Query<(&UnitNameOverlay, &mut TextColor, Option<&Children>), Without<UnitTurnCounterText>>,
-    mut status_icon_q: Query<(&mut UnitStatusIconSprite, &mut Sprite, &mut Transform), (Without<UnitRoot>, Without<UnitBodyVisual>, Without<UnitHpFill>)>,
+    mut name_q: Query<
+        (&UnitNameOverlay, &mut TextColor, Option<&Children>),
+        Without<UnitTurnCounterText>,
+    >,
+    mut status_icon_q: Query<
+        (&mut UnitStatusIconSprite, &mut Sprite, &mut Transform),
+        (
+            Without<UnitRoot>,
+            Without<UnitBodyVisual>,
+            Without<UnitHpFill>,
+        ),
+    >,
 ) {
     let dt = time.delta_secs();
     let dragging_unit = match &battle.phase {
@@ -444,7 +484,8 @@ pub fn sync_unit_visuals(
             1.0
         };
         let scale_speed = 6.0;
-        anim.current_scale += (anim.target_scale - anim.current_scale) * (dt * scale_speed).min(1.0);
+        anim.current_scale +=
+            (anim.target_scale - anim.current_scale) * (dt * scale_speed).min(1.0);
 
         let mut final_scale = anim.current_scale;
         if anim.chain_pulse {
@@ -502,15 +543,17 @@ pub fn sync_unit_visuals(
     // 4. Update HP bars smoothly
     for (mut hp, mut sprite, mut tf) in &mut hp_q {
         if let Some(unit) = battle.units.get(&hp.unit_id) {
-            let target_ratio =
-                (unit.current_stats.health as f32 / unit.max_health().max(1) as f32).clamp(0.0, 1.0);
+            let target_ratio = (unit.current_stats.health as f32 / unit.max_health().max(1) as f32)
+                .clamp(0.0, 1.0);
             hp.current_ratio += (target_ratio - hp.current_ratio) * (dt * 8.0).min(1.0);
             let width = (hp.max_width * hp.current_ratio).max(0.0);
             sprite.custom_size = Some(Vec2::new(width, 7.0));
             // Align left edge with HP bar bg
             let bg_x = if unit.is_2x2() { 20.0 } else { -13.0 };
             tf.translation.x = bg_x - (hp.max_width - width) * 0.5;
-            if let Some((_, anim, _, _)) = root_q.iter().find(|(r, _, _, _)| r.unit_id == hp.unit_id) {
+            if let Some((_, anim, _, _)) =
+                root_q.iter().find(|(r, _, _, _)| r.unit_id == hp.unit_id)
+            {
                 sprite.color = Color::WHITE.with_alpha(anim.alpha);
             }
         }
@@ -523,7 +566,9 @@ pub fn sync_unit_visuals(
             if text.0 != s {
                 text.0 = s;
             }
-            if let Some((_, anim, _, _)) = root_q.iter().find(|(r, _, _, _)| r.unit_id == tc.unit_id) {
+            if let Some((_, anim, _, _)) =
+                root_q.iter().find(|(r, _, _, _)| r.unit_id == tc.unit_id)
+            {
                 color.0 = Color::WHITE.with_alpha(anim.alpha);
             }
         }

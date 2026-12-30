@@ -6,25 +6,26 @@ use rand::Rng;
 use crate::assets::GameAssets;
 use crate::audio::{MusicCommand, PlaySfxEvent};
 use crate::data::battle::Faction;
-use crate::data::chapters::{get_battle_def, EnemyArchetype};
-use crate::data::skills::{get_skill_def, SkillEffectKind, SkillId, SkillType, SummonEnemyKind};
+use crate::data::chapters::{EnemyArchetype, get_battle_def};
+use crate::data::skills::{SkillEffectKind, SkillId, SkillType, SummonEnemyKind, get_skill_def};
 use crate::data::stats::calculate_damage;
 use crate::data::status_effects::StatusEffectType;
 use crate::localization::Localization;
-use crate::save_data::{SaveData, MIN_SQUAD_SIZE};
+use crate::save_data::{MIN_SQUAD_SIZE, SaveData};
 use crate::state::NavigationContext;
 
-use super::ai::{decide_enemy_action, decide_move_after_skill, EnemyAiState, EnemyDecision};
+use super::ai::{EnemyAiState, EnemyDecision, decide_enemy_action, decide_move_after_skill};
 use super::dissolve::{
-    clamp_dissolve_duration, spawn_death_portrait_dissolve, PortraitDissolveSpawner,
+    PortraitDissolveSpawner, clamp_dissolve_duration, spawn_death_portrait_dissolve,
 };
 use super::grid::{
-    board_local_to_world, cell_to_board_local, cell_to_world, unit_visual_offset_world,
-    BattleGrid, UnitId,
+    BattleGrid, UnitId, board_local_to_world, cell_to_board_local, cell_to_world,
+    unit_visual_offset_world,
 };
 use super::logic::{
-    apply_skill_to_unit, filter_cells, find_aoe_target_cells, find_chain_preview_endpoints,
-    find_pincers, inflict_status_effect_type, populate_chains, push_unit_from_cell, UnitData,
+    UnitData, apply_skill_to_unit, filter_cells, find_aoe_target_cells,
+    find_chain_preview_endpoints, find_pincers, inflict_status_effect_type, populate_chains,
+    push_unit_from_cell,
 };
 use super::render::{spawn_battle_board_visuals, spawn_unit_entity, weapon_hit_sfx};
 use super::state::*;
@@ -178,32 +179,34 @@ fn load_next_enemy_wave(
     for spec in specs {
         let uid = state.alloc_unit_id();
         let ai_spec = spec.archetype.ai_spec();
-        let mut enemy =
-            UnitData::new_enemy(uid, spec.archetype, spec.level, spec.cell, spec.turn_counter, &ai_spec);
+        let mut enemy = UnitData::new_enemy(
+            uid,
+            spec.archetype,
+            spec.level,
+            spec.cell,
+            spec.turn_counter,
+            &ai_spec,
+        );
 
         // Push any existing unit out of target cell(s) (exact port of `Board._assign_unit_to_cell`)
         if enemy.is_2x2() {
             for area_c in BattleGrid::cells_in_2x2_area(spec.cell) {
-                if state.grid.unit_at(area_c).is_some() {
-                    if let Some((pushed_id, dest)) =
+                if state.grid.unit_at(area_c).is_some()
+                    && let Some((pushed_id, dest)) =
                         push_unit_from_cell(&mut state.grid, &mut state.units, spec.cell, area_c)
-                    {
-                        if let Some(u) = state.units.get_mut(&pushed_id) {
-                            u.board_pos = cell_to_board_local(dest);
-                        }
-                    }
+                    && let Some(u) = state.units.get_mut(&pushed_id)
+                {
+                    u.board_pos = cell_to_board_local(dest);
                 }
                 state.grid.set_unit(area_c, Some(uid));
             }
         } else {
-            if state.grid.unit_at(spec.cell).is_some() {
-                if let Some((pushed_id, dest)) =
+            if state.grid.unit_at(spec.cell).is_some()
+                && let Some((pushed_id, dest)) =
                     push_unit_from_cell(&mut state.grid, &mut state.units, spec.cell, spec.cell)
-                {
-                    if let Some(u) = state.units.get_mut(&pushed_id) {
-                        u.board_pos = cell_to_board_local(dest);
-                    }
-                }
+                && let Some(u) = state.units.get_mut(&pushed_id)
+            {
+                u.board_pos = cell_to_board_local(dest);
             }
             state.grid.set_unit(spec.cell, Some(uid));
         }
@@ -216,7 +219,12 @@ fn load_next_enemy_wave(
         spawned_ids.push(uid);
     }
 
-    state.banner_text = format!("{} {}/{}", loc.tr("BATTLE"), state.current_wave, state.total_waves);
+    state.banner_text = format!(
+        "{} {}/{}",
+        loc.tr("BATTLE"),
+        state.current_wave,
+        state.total_waves
+    );
     state.banner_target_alpha = 1.0;
 
     // Reset tutorial lock flags when changing waves
@@ -254,16 +262,19 @@ pub fn step_battle_state_machine(
     // Update enemy phase banner fade (0.5s linear)
     let fade_rate = 1.0 / 0.5;
     if battle.banner_alpha < battle.banner_target_alpha {
-        battle.banner_alpha = (battle.banner_alpha + dt * fade_rate).min(battle.banner_target_alpha);
+        battle.banner_alpha =
+            (battle.banner_alpha + dt * fade_rate).min(battle.banner_target_alpha);
     } else if battle.banner_alpha > battle.banner_target_alpha {
-        battle.banner_alpha = (battle.banner_alpha - dt * fade_rate).max(battle.banner_target_alpha);
+        battle.banner_alpha =
+            (battle.banner_alpha - dt * fade_rate).max(battle.banner_target_alpha);
     }
 
     // Update drag bar smooth reset tween (0.5s linear)
     if battle.drag_bar_resetting {
         battle.drag_bar_reset_elapsed += dt;
         let t = (battle.drag_bar_reset_elapsed / 0.5).clamp(0.0, 1.0);
-        battle.drag_bar_percent = battle.drag_bar_reset_from + (100.0 - battle.drag_bar_reset_from) * t;
+        battle.drag_bar_percent =
+            battle.drag_bar_reset_from + (100.0 - battle.drag_bar_reset_from) * t;
         if t >= 1.0 {
             battle.drag_bar_resetting = false;
             battle.drag_bar_percent = 100.0;
@@ -511,10 +522,7 @@ pub fn step_battle_state_machine(
                 u.board_pos = pos;
             }
             if t >= 1.0 {
-                sfx_writer.write(PlaySfxEvent::with_db(
-                    assets.sfx_ceramic_place.clone(),
-                    6.0,
-                ));
+                sfx_writer.write(PlaySfxEvent::with_db(assets.sfx_ceramic_place.clone(), 6.0));
                 battle.preview_lines.clear();
                 battle.possible_chained_units.clear();
 
@@ -776,8 +784,7 @@ pub fn step_battle_state_machine(
                     }
                 }
 
-                let world_pos =
-                    cell_to_world(unit.cell) + unit_visual_offset_world(unit.is_2x2());
+                let world_pos = cell_to_world(unit.cell) + unit_visual_offset_world(unit.is_2x2());
                 spawn_skill_popup(
                     &mut commands,
                     &assets,
@@ -1181,10 +1188,7 @@ pub fn step_battle_state_machine(
                     after,
                 };
             } else {
-                sfx_writer.write(PlaySfxEvent::with_db(
-                    assets.sfx_ceramic_place.clone(),
-                    6.0,
-                ));
+                sfx_writer.write(PlaySfxEvent::with_db(assets.sfx_ceramic_place.clone(), 6.0));
                 match after {
                     EnemyMoveAfter::ActionDone => {
                         start_dead_check(
@@ -1500,7 +1504,9 @@ fn advance_after_dead_check(battle: &mut BattleState, next: PostDeadNext, rng: &
                             .iter()
                             .any(|prev| prev.has_same_pincering_pair(p))
                 });
-                battle.completed_enemy_pincers.extend(pincers.iter().cloned());
+                battle
+                    .completed_enemy_pincers
+                    .extend(pincers.iter().cloned());
             }
             battle.pincer_queue = pincers.into_iter().collect();
             battle.phase = BattlePhase::PincerNext;
@@ -1790,7 +1796,9 @@ fn step_skill_execution(
                             {
                                 anim.start_move_tween(from, to, PLAYER_SWAP_VELOCITY, true);
                             }
-                            activate_cell_trap(battle, commands, assets, sfx_writer, dest, pushed_id);
+                            activate_cell_trap(
+                                battle, commands, assets, sfx_writer, dest, pushed_id,
+                            );
                         }
                     }
 
@@ -1821,7 +1829,8 @@ fn step_skill_execution(
                                 1,
                                 &ai_spec,
                             );
-                            let ent = spawn_unit_entity(commands, assets, loc, &summoned, 0.0, true);
+                            let ent =
+                                spawn_unit_entity(commands, assets, loc, &summoned, 0.0, true);
                             summoned.entity = Some(ent);
                             battle.grid.set_unit(tc, Some(new_id));
                             battle.units.insert(new_id, summoned);
@@ -1926,10 +1935,7 @@ fn finish_skill_execution(battle: &mut BattleState, next: SkillExecNext) {
             battle.phase = BattlePhase::SkillQueue { kind };
         }
         SkillExecNext::EnemySkillDone { enemy, move_after } => {
-            start_dead_check(
-                battle,
-                PostDeadNext::EnemyAfterSkill { enemy, move_after },
-            );
+            start_dead_check(battle, PostDeadNext::EnemyAfterSkill { enemy, move_after });
         }
     }
 }
@@ -2006,17 +2012,15 @@ fn move_unit_step_on_grid(
         for area_c in BattleGrid::cells_in_2x2_area(next_cell) {
             if let Some(other_id) = battle.grid.unit_at(area_c)
                 && other_id != mover_id
-            {
-                if let Some((pushed_id, dest)) =
+                && let Some((pushed_id, dest)) =
                     push_unit_from_cell(&mut battle.grid, &mut battle.units, next_cell, area_c)
+            {
+                let from = cell_to_board_local(area_c);
+                let to = cell_to_board_local(dest);
+                if let Some(ent) = battle.units.get(&pushed_id).and_then(|u| u.entity)
+                    && let Ok(mut anim) = anim_q.get_mut(ent)
                 {
-                    let from = cell_to_board_local(area_c);
-                    let to = cell_to_board_local(dest);
-                    if let Some(ent) = battle.units.get(&pushed_id).and_then(|u| u.entity)
-                        && let Ok(mut anim) = anim_q.get_mut(ent)
-                    {
-                        anim.start_move_tween(from, to, PLAYER_SWAP_VELOCITY, true);
-                    }
+                    anim.start_move_tween(from, to, PLAYER_SWAP_VELOCITY, true);
                 }
             }
             battle.grid.set_unit(area_c, Some(mover_id));
@@ -2099,7 +2103,9 @@ fn trigger_enemy_skill_or_delay(
             u.has_active_delayed_skill = true;
             u.delayed_skill = Some((skill_id, target_cells.clone()));
         }
-        battle.delayed_highlights.insert(enemy_id, target_cells.clone());
+        battle
+            .delayed_highlights
+            .insert(enemy_id, target_cells.clone());
         battle.phase = BattlePhase::EnemySkillBannerWait {
             enemy: enemy_id,
             skill: skill_id,

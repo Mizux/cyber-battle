@@ -2,19 +2,19 @@ use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 
 use bevy::prelude::*;
-use rand::seq::SliceRandom;
 use rand::Rng;
+use rand::seq::SliceRandom;
 
 use crate::data::battle::{Direction, Faction, PincerOrientation, UnitSize};
 use crate::data::chapters::{AiActionSpec, AiControllerSpec, EnemyArchetype};
-use crate::data::characters::{get_character_def, CharacterId};
-use crate::data::skills::{get_skill_def, AreaOfEffect, SkillDef, SkillId, SkillType};
-use crate::data::stats::{calculate_damage, Stats};
+use crate::data::characters::{CharacterId, get_character_def};
+use crate::data::skills::{AreaOfEffect, SkillDef, SkillId, SkillType, get_skill_def};
+use crate::data::stats::{Stats, calculate_damage};
 use crate::data::status_effects::{
-    get_status_effect_def, ActiveStatusEffect, StatusEffectId, StatusEffectType,
+    ActiveStatusEffect, StatusEffectId, StatusEffectType, get_status_effect_def,
 };
 
-use super::grid::{cell_to_board_local, BattleGrid, UnitId, GRID_HEIGHT, GRID_WIDTH};
+use super::grid::{BattleGrid, GRID_HEIGHT, GRID_WIDTH, UnitId, cell_to_board_local};
 
 #[derive(Debug, Clone)]
 #[allow(dead_code)]
@@ -303,9 +303,11 @@ pub fn apply_skill_to_unit(
                             .current_stats
                             .get_vulnerability(se_def.status_effect_type);
                 if applies {
-                    target
-                        .status_effects
-                        .push(ActiveStatusEffect::new(se_id, caster_stats, skill.is_equipped()));
+                    target.status_effects.push(ActiveStatusEffect::new(
+                        se_id,
+                        caster_stats,
+                        skill.is_equipped(),
+                    ));
                     result.added_status_effects.push(se_id);
                     has_modified_stats = true;
                 }
@@ -459,7 +461,12 @@ pub fn find_pincers(
                 PincerOrientation::Horizontal,
             ) {
                 x += (pincer.size(units) as i32) - 1;
-                push_pincer(active_unit, &mut leading_pincers, &mut other_pincers, pincer);
+                push_pincer(
+                    active_unit,
+                    &mut leading_pincers,
+                    &mut other_pincers,
+                    pincer,
+                );
             } else {
                 x += 1;
             }
@@ -479,7 +486,12 @@ pub fn find_pincers(
                 PincerOrientation::Vertical,
             ) {
                 y += (pincer.size(units) as i32) - 1;
-                push_pincer(active_unit, &mut leading_pincers, &mut other_pincers, pincer);
+                push_pincer(
+                    active_unit,
+                    &mut leading_pincers,
+                    &mut other_pincers,
+                    pincer,
+                );
             } else {
                 y += 1;
             }
@@ -489,8 +501,14 @@ pub fn find_pincers(
     // Corners
     let corner_orientations = [
         (IVec2::new(0, 0), PincerOrientation::BottomLeftCorner),
-        (IVec2::new(GRID_WIDTH - 1, 0), PincerOrientation::BottomRightCorner),
-        (IVec2::new(0, GRID_HEIGHT - 1), PincerOrientation::TopLeftCorner),
+        (
+            IVec2::new(GRID_WIDTH - 1, 0),
+            PincerOrientation::BottomRightCorner,
+        ),
+        (
+            IVec2::new(0, GRID_HEIGHT - 1),
+            PincerOrientation::TopLeftCorner,
+        ),
         (
             IVec2::new(GRID_WIDTH - 1, GRID_HEIGHT - 1),
             PincerOrientation::TopRightCorner,
@@ -499,7 +517,12 @@ pub fn find_pincers(
 
     for (corner, orientation) in corner_orientations {
         if let Some(pincer) = find_corner_pincer(grid, units, corner, faction, orientation) {
-            push_pincer(active_unit, &mut leading_pincers, &mut other_pincers, pincer);
+            push_pincer(
+                active_unit,
+                &mut leading_pincers,
+                &mut other_pincers,
+                pincer,
+            );
         }
     }
 
@@ -538,12 +561,8 @@ fn check_neighbors_for_pincer(
     let mut cursor = BattleGrid::neighbor(start, direction);
 
     while let Some(c) = cursor {
-        let Some(next_uid) = grid.unit_at(c) else {
-            return None;
-        };
-        let Some(next_unit) = units.get(&next_uid) else {
-            return None;
-        };
+        let next_uid = grid.unit_at(c)?;
+        let next_unit = units.get(&next_uid)?;
 
         if next_unit.faction.is_enemy(faction) {
             if !pincered.contains(&next_uid) {
@@ -604,11 +623,7 @@ fn find_corner_pincer(
 }
 
 /// Exact port of `Pincerer.find_chains`.
-pub fn populate_chains(
-    grid: &BattleGrid,
-    units: &HashMap<UnitId, UnitData>,
-    pincer: &mut Pincer,
-) {
+pub fn populate_chains(grid: &BattleGrid, units: &HashMap<UnitId, UnitData>, pincer: &mut Pincer) {
     let faction = units[&pincer.pincering_units[0]].faction;
     let mut chain_families: HashMap<UnitId, Vec<Vec<UnitId>>> = HashMap::new();
     for &u in &pincer.pincering_units {
@@ -719,15 +734,15 @@ pub fn find_chain_preview_endpoints(
         let mut cursor = BattleGrid::neighbor(cell, dir);
         let mut last_ally = None;
         while let Some(c) = cursor {
-            if let Some(other_id) = grid.unit_at(c) {
-                if let Some(other) = units.get(&other_id) {
-                    if other.faction.is_ally(u.faction) {
-                        if other.can_act() && other_id != unit {
-                            last_ally = Some(c);
-                        }
-                    } else {
-                        break;
+            if let Some(other_id) = grid.unit_at(c)
+                && let Some(other) = units.get(&other_id)
+            {
+                if other.faction.is_ally(u.faction) {
+                    if other.can_act() && other_id != unit {
+                        last_ally = Some(c);
                     }
+                } else {
+                    break;
                 }
             }
             cursor = BattleGrid::neighbor(c, dir);
@@ -1035,8 +1050,8 @@ pub fn build_navigation_graph(
         for neighbor in BattleGrid::neighbors(node) {
             let dist = node_dist + 1;
             let reachable = can_reach_cell(grid, units, neighbor, dist, movement_range, unit);
-            if !discovered.contains_key(&neighbor) {
-                discovered.insert(neighbor, dist);
+            if let std::collections::hash_map::Entry::Vacant(e) = discovered.entry(neighbor) {
+                e.insert(dist);
                 if reachable {
                     graph.entry(node).or_default().push(neighbor);
                     queue.push_back(neighbor);
@@ -1186,7 +1201,12 @@ fn is_cell_excluded(cell: IVec2, unit: &UnitData, excluded: &HashSet<IVec2>) -> 
 }
 
 /// Checks if a single action's conditions pass (used by `ai.rs`).
-pub fn condition_counter_valid(turn_offset: i32, turn_steps: i32, counter: i32, current_turn: i32) -> bool {
+pub fn condition_counter_valid(
+    turn_offset: i32,
+    turn_steps: i32,
+    counter: i32,
+    current_turn: i32,
+) -> bool {
     turn_offset + counter * turn_steps == current_turn
 }
 

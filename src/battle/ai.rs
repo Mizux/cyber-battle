@@ -1,19 +1,19 @@
 use std::collections::{HashMap, HashSet};
 
 use bevy::prelude::*;
-use rand::seq::SliceRandom;
 use rand::Rng;
+use rand::seq::SliceRandom;
 
 use crate::data::ai::{AiBehavior, AiMode, AiPreference, MovementPreference};
 use crate::data::battle::{Direction, Faction};
 use crate::data::chapters::{AiActionSpec, AiConditionSpec, AiControllerSpec};
-use crate::data::skills::{get_skill_def, SkillId};
+use crate::data::skills::{SkillId, get_skill_def};
 use crate::data::stats::calculate_damage;
 
-use super::grid::{cell_to_board_local, BattleGrid, UnitId};
+use super::grid::{BattleGrid, UnitId, cell_to_board_local};
 use super::logic::{
-    build_navigation_graph, condition_counter_valid, find_aoe_target_cells, find_path,
-    has_valid_action_cell, UnitData,
+    UnitData, build_navigation_graph, condition_counter_valid, find_aoe_target_cells, find_path,
+    has_valid_action_cell,
 };
 
 #[derive(Debug, Clone)]
@@ -99,7 +99,8 @@ impl ActionRuntime {
     ) -> bool {
         let mut all_true = true;
         for c in &mut self.conditions {
-            all_true = all_true && c.is_true(current_hp_percentage, current_turn, can_use_turn_counter);
+            all_true =
+                all_true && c.is_true(current_hp_percentage, current_turn, can_use_turn_counter);
         }
         all_true
     }
@@ -503,7 +504,11 @@ fn choose_movement_path(
     if results.len() > controller.max_number_of_random_top_results
         && rng.random::<f32>() < controller.chance_to_select_random_top_result
     {
-        let idx = rng.random_range(0..=controller.max_number_of_random_top_results.min(results.len() - 1));
+        let idx = rng.random_range(
+            0..=controller
+                .max_number_of_random_top_results
+                .min(results.len() - 1),
+        );
         chosen = &results[idx];
     }
     find_path(grid, units, nav_graph, enemy, chosen.cell, &HashSet::new())
@@ -540,12 +545,22 @@ fn evaluate_movement_cells(
         };
         match pref {
             MovementPreference::HugEnemies => {
-                r.neighboring_enemies =
-                    count_neighboring(unit.faction, &BattleGrid::neighbors(cell), true, grid, units);
+                r.neighboring_enemies = count_neighboring(
+                    unit.faction,
+                    &BattleGrid::neighbors(cell),
+                    true,
+                    grid,
+                    units,
+                );
             }
             MovementPreference::HugAllies => {
-                r.neighboring_allies =
-                    count_neighboring(unit.faction, &BattleGrid::neighbors(cell), false, grid, units);
+                r.neighboring_allies = count_neighboring(
+                    unit.faction,
+                    &BattleGrid::neighbors(cell),
+                    false,
+                    grid,
+                    units,
+                );
             }
             MovementPreference::OrbitEnemies => {
                 r.neighboring_enemies = count_neighboring(
@@ -612,7 +627,7 @@ fn evaluate_movement_cells(
             results.shuffle(rng);
         }
         MovementPreference::Border => {
-            results.sort_by(|a, b| a.distance_to_border.cmp(&b.distance_to_border));
+            results.sort_by_key(|a| a.distance_to_border);
         }
     }
     results
@@ -629,12 +644,10 @@ fn count_neighboring(
     for &c in cells {
         if let Some(uid) = grid.unit_at(c)
             && let Some(u) = units.get(&uid)
+            && ((count_enemies && u.faction.is_enemy(faction))
+                || (!count_enemies && u.faction.is_ally(faction)))
         {
-            if count_enemies && u.faction.is_enemy(faction) {
-                count += 1;
-            } else if !count_enemies && u.faction.is_ally(faction) {
-                count += 1;
-            }
+            count += 1;
         }
     }
     count
@@ -782,7 +795,11 @@ fn execute_skill_decision(
     if results.len() > controller.max_number_of_random_top_results
         && rng.random::<f32>() < controller.chance_to_select_random_top_result
     {
-        let idx = rng.random_range(0..=controller.max_number_of_random_top_results.min(results.len() - 1));
+        let idx = rng.random_range(
+            0..=controller
+                .max_number_of_random_top_results
+                .min(results.len() - 1),
+        );
         chosen = &results[idx];
     }
 
@@ -1142,9 +1159,9 @@ fn find_possible_corner_pincer(
     };
 
     let (start_cell, end_cell) =
-        if is_coordinated && grid.unit_at(n1).is_none() && grid.unit_at(n2).is_none() {
-            (n1, n2)
-        } else if is_possible(n1, n2) {
+        if (is_coordinated && grid.unit_at(n1).is_none() && grid.unit_at(n2).is_none())
+            || is_possible(n1, n2)
+        {
             (n1, n2)
         } else if is_possible(n2, n1) {
             (n2, n1)
@@ -1245,21 +1262,22 @@ fn resolve_coordinated_pincer(
     ally_nav: &HashMap<IVec2, Vec<IVec2>>,
     mut pincer: PossiblePincer,
 ) -> Option<PossiblePincer> {
-    let build_excluded = |mover: &UnitData, partner_cell: IVec2| -> (HashSet<IVec2>, HashSet<IVec2>) {
-        let mut ex_start = HashSet::new();
-        let mut ex_end = HashSet::new();
-        ex_start.insert(pincer.start_cell);
-        ex_end.insert(pincer.end_cell);
-        if mover.is_2x2() {
-            for &c in &pincer.pincered_cells {
-                ex_start.insert(c);
-                ex_end.insert(c);
+    let build_excluded =
+        |mover: &UnitData, partner_cell: IVec2| -> (HashSet<IVec2>, HashSet<IVec2>) {
+            let mut ex_start = HashSet::new();
+            let mut ex_end = HashSet::new();
+            ex_start.insert(pincer.start_cell);
+            ex_end.insert(pincer.end_cell);
+            if mover.is_2x2() {
+                for &c in &pincer.pincered_cells {
+                    ex_start.insert(c);
+                    ex_end.insert(c);
+                }
+                ex_start.insert(partner_cell);
+                ex_end.insert(partner_cell);
             }
-            ex_start.insert(partner_cell);
-            ex_end.insert(partner_cell);
-        }
-        (ex_start, ex_end)
-    };
+            (ex_start, ex_end)
+        };
 
     let (u_ex_start, u_ex_end) = build_excluded(unit, ally.cell);
     let u_to_end = find_path(grid, units, nav_graph, unit, pincer.end_cell, &u_ex_start);

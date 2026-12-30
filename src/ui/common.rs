@@ -4,7 +4,7 @@ use bevy::ui::{InteractionDisabled, Pressed};
 use bevy::ui_widgets::{Activate, Button as UiButton};
 
 use crate::assets::GameAssets;
-use crate::data::characters::{get_character_def, CharacterId};
+use crate::data::characters::{CharacterId, get_character_def};
 use crate::data::stats::Stats;
 use crate::state::AppState;
 use crate::theme::{self, StyledButton};
@@ -227,7 +227,10 @@ pub fn spawn_unit_stats_container(
     let (atk_s, atk_c) = fmt_val(stats.attack, compare.map(|c| c.attack));
     let (def_s, def_c) = fmt_val(stats.defense, compare.map(|c| c.defense));
     let (satk_s, satk_c) = fmt_val(stats.spiritual_attack, compare.map(|c| c.spiritual_attack));
-    let (sdef_s, sdef_c) = fmt_val(stats.spiritual_defense, compare.map(|c| c.spiritual_defense));
+    let (sdef_s, sdef_c) = fmt_val(
+        stats.spiritual_defense,
+        compare.map(|c| c.spiritual_defense),
+    );
 
     parent
         .spawn(Node {

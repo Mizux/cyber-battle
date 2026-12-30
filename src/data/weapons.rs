@@ -154,8 +154,7 @@ pub fn parse_weapons_toml(content: &str) -> Result<HashMap<WeaponType, WeaponDef
 fn get_all_weapon_defs() -> &'static HashMap<WeaponType, WeaponDef> {
     static DEFS: OnceLock<HashMap<WeaponType, WeaponDef>> = OnceLock::new();
     DEFS.get_or_init(|| {
-        parse_weapons_toml(WEAPONS_TOML)
-            .expect("Failed to parse embedded assets/data/weapons.toml")
+        parse_weapons_toml(WEAPONS_TOML).expect("Failed to parse embedded assets/data/weapons.toml")
     })
 }
 

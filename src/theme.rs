@@ -49,15 +49,9 @@ pub fn nine_slice_image(image: Handle<Image>, l: f32, t: f32, r: f32, b: f32) ->
 }
 
 /// Marker for interactive themed buttons (handles hover/press/disabled visual styling & click SFX).
-#[derive(Component)]
+#[derive(Component, Default)]
 pub struct StyledButton {
     pub disabled: bool,
-}
-
-impl Default for StyledButton {
-    fn default() -> Self {
-        Self { disabled: false }
-    }
 }
 
 pub fn styled_button_node(min_width: f32) -> Node {

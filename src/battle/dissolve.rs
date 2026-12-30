@@ -148,7 +148,11 @@ pub struct PortraitDissolveBackdrop;
 
 /// Computes the portrait display size fitted inside the target bounding box while preserving aspect ratio.
 pub fn fit_portrait_size(image: Option<&Image>, is_2x2: bool) -> (Vec2, f32, bool) {
-    let (max_w, max_h) = if is_2x2 { (480.0, 520.0) } else { (430.0, 470.0) };
+    let (max_w, max_h) = if is_2x2 {
+        (480.0, 520.0)
+    } else {
+        (430.0, 470.0)
+    };
 
     if let Some(img) = image {
         let sz = img.size_f32();
@@ -164,25 +168,31 @@ pub fn fit_portrait_size(image: Option<&Image>, is_2x2: bool) -> (Vec2, f32, boo
 }
 
 /// Chooses a clean board-overlay anchor near center, fanning out slightly if multiple kills overlap.
-fn choose_portrait_anchor(
-    unit_world_pos: Vec2,
-    existing: &[(Vec2, f32)],
-) -> (Vec2, f32) {
+fn choose_portrait_anchor(unit_world_pos: Vec2, existing: &[(Vec2, f32)]) -> (Vec2, f32) {
     let mut x = (unit_world_pos.x * 0.36).clamp(-105.0, 105.0);
     let mut y = (-42.0 + (unit_world_pos.y + 49.0) * 0.10).clamp(-95.0, 18.0);
 
     // If another portrait is already dissolving near this spot, gently fan horizontally
     // so multi-kills remain individually readable on the board.
     if existing.iter().any(|(pos, _)| (pos.x - x).abs() < 70.0) {
-        let dir = if existing.len().is_multiple_of(2) { 1.0 } else { -1.0 };
-        let offset_step = 82.0 * (((existing.len() + 1) / 2) as f32);
+        let dir = if existing.len().is_multiple_of(2) {
+            1.0
+        } else {
+            -1.0
+        };
+        let offset_step = 82.0 * (existing.len().div_ceil(2) as f32);
         let candidate = x + dir * offset_step;
         x = if candidate.abs() <= 135.0 {
             candidate
         } else {
             (x - dir * offset_step).clamp(-135.0, 135.0)
         };
-        y = (y + if existing.len().is_multiple_of(2) { 18.0 } else { -18.0 }).clamp(-105.0, 28.0);
+        y = (y + if existing.len().is_multiple_of(2) {
+            18.0
+        } else {
+            -18.0
+        })
+        .clamp(-105.0, 28.0);
     }
 
     let next_z = existing
@@ -413,10 +423,7 @@ fn spawn_dissolve_ash_particle(
         },
         Transform::from_translation(world_pos.extend(z)).with_scale(Vec3::splat(peak_scale * 0.4)),
         SimpleParticle {
-            velocity: Vec2::new(
-                rng.random_range(-48.0..48.0),
-                rng.random_range(70.0..185.0),
-            ),
+            velocity: Vec2::new(rng.random_range(-48.0..48.0), rng.random_range(70.0..185.0)),
             gravity: Vec2::new(rng.random_range(-18.0..18.0), 110.0),
             damping: 65.0,
             elapsed: 0.0,
@@ -531,7 +538,11 @@ pub fn update_portrait_dissolve_vfx(
         };
         let float_y = dissolve_progress * 22.0;
 
-        root_tf.translation = Vec3::new(vfx.base_pos.x + shake_x, vfx.base_pos.y + float_y, vfx.base_z);
+        root_tf.translation = Vec3::new(
+            vfx.base_pos.x + shake_x,
+            vfx.base_pos.y + float_y,
+            vfx.base_z,
+        );
         root_tf.scale = Vec3::splat(anim_scale);
         root_tf.rotation = Quat::from_rotation_z(shake_rot);
 

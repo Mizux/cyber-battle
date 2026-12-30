@@ -202,7 +202,10 @@ pub fn world_to_board_local(world: Vec2) -> Vec2 {
 
 /// Cell center in board-local coordinates (x right, y up).
 pub fn cell_to_board_local(c: IVec2) -> Vec2 {
-    Vec2::new(c.x as f32 * TILE_SIZE + HALF_TILE, c.y as f32 * TILE_SIZE + HALF_TILE)
+    Vec2::new(
+        c.x as f32 * TILE_SIZE + HALF_TILE,
+        c.y as f32 * TILE_SIZE + HALF_TILE,
+    )
 }
 
 /// Cell center in Bevy 2D world coordinates.
@@ -222,7 +225,11 @@ pub fn board_local_to_cell(pos: Vec2) -> IVec2 {
 /// Convert Bevy world position to grid cell coordinates if inside board bounds.
 pub fn world_to_cell_checked(world: Vec2) -> Option<IVec2> {
     let local = world_to_board_local(world);
-    if local.x < 0.0 || local.x >= GRID_WIDTH as f32 * TILE_SIZE || local.y < 0.0 || local.y >= GRID_HEIGHT as f32 * TILE_SIZE {
+    if local.x < 0.0
+        || local.x >= GRID_WIDTH as f32 * TILE_SIZE
+        || local.y < 0.0
+        || local.y >= GRID_HEIGHT as f32 * TILE_SIZE
+    {
         return None;
     }
     let c = IVec2::new(

@@ -3,14 +3,14 @@ use bevy::prelude::*;
 use crate::assets::GameAssets;
 use crate::audio::PlaySfxEvent;
 use crate::data::characters::CharacterId;
-use crate::data::cutscenes::{get_chapter_cutscenes, DialogueEntry};
-use crate::data::support::{get_support_dialogue, SupportPair};
+use crate::data::cutscenes::{DialogueEntry, get_chapter_cutscenes};
+use crate::data::support::{SupportPair, get_support_dialogue};
 use crate::localization::Localization;
 use crate::save_data::SaveData;
 use crate::state::{AppState, NavigationContext, SceneTransition};
 use crate::theme;
 
-use super::common::{spawn_screen_root, spawn_themed_button, UiButtonActivated};
+use super::common::{UiButtonActivated, spawn_screen_root, spawn_themed_button};
 
 #[derive(Resource, Default)]
 struct ScriptCutsceneState {
@@ -78,7 +78,10 @@ impl Plugin for CutscenePlugin {
                 enter_post_battle_script,
             )
             .add_systems(Update, update_script_cutscene.run_if(in_script_cutscene))
-            .add_systems(OnEnter(AppState::DialogueCutscene), enter_pre_battle_dialogue)
+            .add_systems(
+                OnEnter(AppState::DialogueCutscene),
+                enter_pre_battle_dialogue,
+            )
             .add_systems(
                 OnEnter(AppState::PostBattleDialogueCutscene),
                 enter_post_battle_dialogue,
@@ -87,7 +90,10 @@ impl Plugin for CutscenePlugin {
                 OnEnter(AppState::SupportDialogueCutscene),
                 enter_support_dialogue,
             )
-            .add_systems(Update, update_dialogue_cutscene.run_if(in_dialogue_cutscene))
+            .add_systems(
+                Update,
+                update_dialogue_cutscene.run_if(in_dialogue_cutscene),
+            )
             .add_systems(OnEnter(AppState::SupportSelection), enter_support_selection)
             .add_systems(
                 Update,
@@ -161,12 +167,7 @@ fn start_script_cutscene(
 
     state.pages = raw_pages
         .iter()
-        .map(|line| {
-            loc.tr(line)
-                .split('\n')
-                .map(|s| s.to_string())
-                .collect()
-        })
+        .map(|line| loc.tr(line).split('\n').map(|s| s.to_string()).collect())
         .collect();
 
     if state.pages.is_empty() {

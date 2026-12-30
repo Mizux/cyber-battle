@@ -2,16 +2,16 @@ use bevy::prelude::*;
 
 use crate::assets::GameAssets;
 use crate::audio::PlaySfxEvent;
-use crate::data::chapters::{get_chapter_def, ChapterId};
+use crate::data::chapters::{ChapterId, get_chapter_def};
 use crate::data::skills::get_skill_def;
 use crate::localization::Localization;
-use crate::save_data::{SaveData, MAX_SQUAD_SIZE, MIN_SQUAD_SIZE};
+use crate::save_data::{MAX_SQUAD_SIZE, MIN_SQUAD_SIZE, SaveData};
 use crate::state::{AppState, NavigationContext, SceneTransition};
 use crate::theme;
 
 use super::common::{
-    spawn_screen_root, spawn_themed_button, spawn_unit_icon, spawn_unit_stats_container,
-    UiButtonActivated,
+    UiButtonActivated, spawn_screen_root, spawn_themed_button, spawn_unit_icon,
+    spawn_unit_stats_container,
 };
 
 #[derive(Component)]
@@ -154,8 +154,18 @@ fn spawn_pre_battle_menu(
                             ..default()
                         })
                         .with_children(|c1| {
-                            spawn_weapon_count(c1, &assets, assets.sword_icon.clone(), info.sword_enemy_count);
-                            spawn_weapon_count(c1, &assets, assets.spear_icon.clone(), info.spear_enemy_count);
+                            spawn_weapon_count(
+                                c1,
+                                &assets,
+                                assets.sword_icon.clone(),
+                                info.sword_enemy_count,
+                            );
+                            spawn_weapon_count(
+                                c1,
+                                &assets,
+                                assets.spear_icon.clone(),
+                                info.spear_enemy_count,
+                            );
                         });
 
                         row.spawn(Node {
@@ -165,8 +175,18 @@ fn spawn_pre_battle_menu(
                             ..default()
                         })
                         .with_children(|c2| {
-                            spawn_weapon_count(c2, &assets, assets.gun_icon.clone(), info.gun_enemy_count);
-                            spawn_weapon_count(c2, &assets, assets.staff_icon.clone(), info.staff_enemy_count);
+                            spawn_weapon_count(
+                                c2,
+                                &assets,
+                                assets.gun_icon.clone(),
+                                info.gun_enemy_count,
+                            );
+                            spawn_weapon_count(
+                                c2,
+                                &assets,
+                                assets.staff_icon.clone(),
+                                info.staff_enemy_count,
+                            );
                         });
 
                         row.spawn((
@@ -186,7 +206,14 @@ fn spawn_pre_battle_menu(
                 ..default()
             })
             .with_children(|bottom| {
-                spawn_themed_button(bottom, &assets, loc.tr("SQUAD"), 240.0, false, PreBattleButton::Squad);
+                spawn_themed_button(
+                    bottom,
+                    &assets,
+                    loc.tr("SQUAD"),
+                    240.0,
+                    false,
+                    PreBattleButton::Squad,
+                );
                 spawn_themed_button(
                     bottom,
                     &assets,
@@ -277,8 +304,7 @@ fn enter_squad_menu(
     squad_state.needs_rebuild = false;
 
     let mut highlight_slot = None;
-    if let (Some(slot), Some(before_char)) =
-        (nav.changed_slot_index, nav.changed_character_before)
+    if let (Some(slot), Some(before_char)) = (nav.changed_slot_index, nav.changed_character_before)
         && save_data.active_units.len() >= nav.squad_count_before_change
         && save_data.active_units.get(slot).copied() != Some(before_char)
     {
@@ -293,7 +319,14 @@ fn enter_squad_menu(
         sfx_writer.write(PlaySfxEvent::new(assets.sfx_ceramic_place.clone()));
     }
 
-    build_squad_ui(&mut commands, &assets, &loc, &save_data, highlight_slot, None);
+    build_squad_ui(
+        &mut commands,
+        &assets,
+        &loc,
+        &save_data,
+        highlight_slot,
+        None,
+    );
 }
 
 fn build_squad_ui(

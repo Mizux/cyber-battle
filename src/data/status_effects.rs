@@ -142,11 +142,7 @@ impl StatusEffectDef {
                 let tmpl = loc.tr("STATUS_EFFECT_RESISTANCE");
                 let pct = format!("{:+.0}%", 100.0 * self.modified_status_effect_vulnerability);
                 let eff = loc.tr(self.modified_status_effect.as_key());
-                out.push_str(
-                    &tmpl
-                        .replacen("%+.0f%%", &pct, 1)
-                        .replacen("%s", eff, 1),
-                );
+                out.push_str(&tmpl.replacen("%+.0f%%", &pct, 1).replacen("%s", eff, 1));
             }
             out
         } else {
@@ -286,7 +282,9 @@ impl ActiveStatusEffect {
             StatusEffectId::Poison | StatusEffectId::Burn => {
                 (inflicting_stats.spiritual_attack as f32 * 1.5) as i32
             }
-            StatusEffectId::Regenerate => -((inflicting_stats.spiritual_attack as f32 * 1.5) as i32),
+            StatusEffectId::Regenerate => {
+                -((inflicting_stats.spiritual_attack as f32 * 1.5) as i32)
+            }
             _ => 0,
         };
         let def = get_status_effect_def(id);
@@ -313,42 +311,37 @@ impl ActiveStatusEffect {
                 modified_stats.attack = 0;
                 modified_stats.skill_activation_rate_modifier = -1.0;
             }
-            _ => {
-                match def.modified_stat {
-                    StatsType::Attack => {
-                        modified_stats.attack +=
-                            (base_stats.attack as f32 * def.modified_stat_percentage) as i32;
-                    }
-                    StatsType::Defense => {
-                        modified_stats.defense +=
-                            (base_stats.defense as f32 * def.modified_stat_percentage) as i32;
-                    }
-                    StatsType::SpiritualAttack => {
-                        modified_stats.spiritual_attack +=
-                            (base_stats.spiritual_attack as f32 * def.modified_stat_percentage)
-                                as i32;
-                    }
-                    StatsType::SpiritualDefense => {
-                        modified_stats.spiritual_defense +=
-                            (base_stats.spiritual_defense as f32 * def.modified_stat_percentage)
-                                as i32;
-                    }
-                    StatsType::SkillActivationRateModifier => {
-                        modified_stats.skill_activation_rate_modifier +=
-                            def.modified_stat_percentage;
-                    }
-                    StatsType::StatusEffectVulnerability => {
-                        let vul = modified_stats.get_vulnerability(def.modified_status_effect);
-                        if vul.abs() > f32::EPSILON {
-                            modified_stats.status_ailment_vulnerabilities.insert(
-                                def.modified_status_effect,
-                                vul + def.modified_status_effect_vulnerability,
-                            );
-                        }
-                    }
-                    StatsType::None => {}
+            _ => match def.modified_stat {
+                StatsType::Attack => {
+                    modified_stats.attack +=
+                        (base_stats.attack as f32 * def.modified_stat_percentage) as i32;
                 }
-            }
+                StatsType::Defense => {
+                    modified_stats.defense +=
+                        (base_stats.defense as f32 * def.modified_stat_percentage) as i32;
+                }
+                StatsType::SpiritualAttack => {
+                    modified_stats.spiritual_attack +=
+                        (base_stats.spiritual_attack as f32 * def.modified_stat_percentage) as i32;
+                }
+                StatsType::SpiritualDefense => {
+                    modified_stats.spiritual_defense +=
+                        (base_stats.spiritual_defense as f32 * def.modified_stat_percentage) as i32;
+                }
+                StatsType::SkillActivationRateModifier => {
+                    modified_stats.skill_activation_rate_modifier += def.modified_stat_percentage;
+                }
+                StatsType::StatusEffectVulnerability => {
+                    let vul = modified_stats.get_vulnerability(def.modified_status_effect);
+                    if vul.abs() > f32::EPSILON {
+                        modified_stats.status_ailment_vulnerabilities.insert(
+                            def.modified_status_effect,
+                            vul + def.modified_status_effect_vulnerability,
+                        );
+                    }
+                }
+                StatsType::None => {}
+            },
         }
     }
 

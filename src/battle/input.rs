@@ -8,8 +8,8 @@ use crate::data::battle::{Direction, DragMode, Faction};
 
 use super::combat::activate_cell_trap;
 use super::grid::{
+    BattleGrid, GRID_PIXEL_HEIGHT, GRID_PIXEL_WIDTH, HALF_TILE, TILE_SIZE, UnitId,
     board_local_to_cell, cell_to_board_local, world_to_board_local, world_to_cell_checked,
-    BattleGrid, UnitId, GRID_PIXEL_HEIGHT, GRID_PIXEL_WIDTH, HALF_TILE, TILE_SIZE,
 };
 use super::logic::{find_chain_preview_endpoints, find_possible_chained_units};
 use super::state::*;
@@ -375,8 +375,7 @@ pub fn handle_battle_input(
                 None => {
                     // Check release conditions (mouse)
                     let click_release = battle.drag_mode == DragMode::Click
-                        && (mouse.just_pressed(MouseButton::Left)
-                            || keys.just_released_accept());
+                        && (mouse.just_pressed(MouseButton::Left) || keys.just_released_accept());
                     let hold_release =
                         battle.drag_mode == DragMode::Hold && !mouse.pressed(MouseButton::Left);
 
@@ -721,14 +720,7 @@ fn try_step_into_cell(
             assets.sfx_ceramic_drag_1.clone(),
             12.0,
         ));
-        activate_cell_trap(
-            battle,
-            commands,
-            assets,
-            sfx_writer,
-            current_cell,
-            occ_id,
-        );
+        activate_cell_trap(battle, commands, assets, sfx_writer, current_cell, occ_id);
     }
 
     // Activate trap on entered cell
@@ -955,18 +947,14 @@ fn choose_orthogonal_bridge(from: IVec2, to: IVec2, battle: &BattleState) -> Opt
     let dy = (to.y - from.y).signum();
     let c1 = IVec2::new(from.x + dx, from.y);
     let c2 = IVec2::new(from.x, from.y + dy);
-    for c in [c1, c2] {
-        if c != from
+    [c1, c2].into_iter().find(|&c| {
+        c != from
             && BattleGrid::in_bounds(c)
             && battle
                 .grid
                 .unit_at(c)
                 .is_none_or(|id| battle.units.get(&id).is_some_and(|u| u.is_player()))
-        {
-            return Some(c);
-        }
-    }
-    None
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -994,14 +982,17 @@ fn trigger_fleer_if_fast(
         let Some(nu) = battle.units.get(&nid).cloned() else {
             continue;
         };
-        if nu.is_2x2() || nu.faction.is_ally(mover.faction) || !nu.can_flee_when_enemy_enters_nearby_cell {
+        if nu.is_2x2()
+            || nu.faction.is_ally(mover.faction)
+            || !nu.can_flee_when_enemy_enters_nearby_cell
+        {
             continue;
         }
         let delta = nu.board_pos - mover.board_pos;
         let initial_dir = Direction::from_grid_delta(delta.x, delta.y);
         let mut dir = initial_dir;
-        let mut dest = BattleGrid::neighbor(neighbor_cell, dir)
-            .filter(|&c| battle.grid.unit_at(c).is_none());
+        let mut dest =
+            BattleGrid::neighbor(neighbor_cell, dir).filter(|&c| battle.grid.unit_at(c).is_none());
         while dest.is_none() {
             dir = dir.next_clockwise();
             if dir == initial_dir {

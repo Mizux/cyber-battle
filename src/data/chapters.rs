@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::ai::{AiBehavior, AiMode, AiPreference, MovementPreference};
 use super::battle::UnitSize;
-use super::characters::{get_character_def, CharacterId};
+use super::characters::{CharacterId, get_character_def};
 use super::skills::SkillId;
 use super::weapons::WeaponType;
 
@@ -404,8 +404,7 @@ struct EnemySpawnToml {
 }
 
 pub fn parse_chapters_toml(content: &str) -> Result<HashMap<ChapterId, BattleDef>, String> {
-    let raw: HashMap<String, ChapterToml> =
-        toml::from_str(content).map_err(|e| e.to_string())?;
+    let raw: HashMap<String, ChapterToml> = toml::from_str(content).map_err(|e| e.to_string())?;
     let mut defs = HashMap::new();
 
     for (key, ch) in raw {

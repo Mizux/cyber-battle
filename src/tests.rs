@@ -2,23 +2,23 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use bevy::prelude::*;
-use rand::rngs::StdRng;
 use rand::SeedableRng;
+use rand::rngs::StdRng;
 
-use crate::battle::ai::{decide_enemy_action, EnemyAiState, EnemyDecision};
+use crate::battle::ai::{EnemyAiState, EnemyDecision, decide_enemy_action};
 use crate::battle::grid::{
-    board_local_to_cell, board_local_to_world, cell_to_board_local, cell_to_world,
-    world_to_board_local, BattleGrid, UnitId,
+    BattleGrid, UnitId, board_local_to_cell, board_local_to_world, cell_to_board_local,
+    cell_to_world, world_to_board_local,
 };
 use crate::battle::logic::{
-    apply_skill_to_unit, build_navigation_graph, find_aoe_target_cells, find_path, find_pincers,
-    inflict_status_effect_type, populate_chains, push_unit_from_cell, UnitData,
+    UnitData, apply_skill_to_unit, build_navigation_graph, find_aoe_target_cells, find_path,
+    find_pincers, inflict_status_effect_type, populate_chains, push_unit_from_cell,
 };
 use crate::data::battle::{Direction, PincerOrientation};
-use crate::data::chapters::{get_battle_def, ChapterId, EnemyArchetype};
-use crate::data::characters::{get_character_def, CharacterId};
-use crate::data::skills::{get_skill_def, SkillId};
-use crate::data::stats::{calculate_damage, get_weapon_type_advantage, Attribute, Stats};
+use crate::data::chapters::{ChapterId, EnemyArchetype, get_battle_def};
+use crate::data::characters::{CharacterId, get_character_def};
+use crate::data::skills::{SkillId, get_skill_def};
+use crate::data::stats::{Attribute, Stats, calculate_damage, get_weapon_type_advantage};
 use crate::data::status_effects::{StatusEffectId, StatusEffectType};
 use crate::data::weapons::WeaponType;
 use crate::localization::{Locale, Localization};
@@ -55,12 +55,30 @@ fn stats_match_godot_formulas_exactly() {
 
 #[test]
 fn weapon_triangle_and_damage_formula() {
-    assert_eq!(get_weapon_type_advantage(WeaponType::Sword, WeaponType::Gun), 2.0);
-    assert_eq!(get_weapon_type_advantage(WeaponType::Gun, WeaponType::Spear), 2.0);
-    assert_eq!(get_weapon_type_advantage(WeaponType::Spear, WeaponType::Sword), 2.0);
-    assert_eq!(get_weapon_type_advantage(WeaponType::Sword, WeaponType::Spear), 0.8);
-    assert_eq!(get_weapon_type_advantage(WeaponType::Sword, WeaponType::Sword), 1.0);
-    assert_eq!(get_weapon_type_advantage(WeaponType::Staff, WeaponType::Sword), 1.0);
+    assert_eq!(
+        get_weapon_type_advantage(WeaponType::Sword, WeaponType::Gun),
+        2.0
+    );
+    assert_eq!(
+        get_weapon_type_advantage(WeaponType::Gun, WeaponType::Spear),
+        2.0
+    );
+    assert_eq!(
+        get_weapon_type_advantage(WeaponType::Spear, WeaponType::Sword),
+        2.0
+    );
+    assert_eq!(
+        get_weapon_type_advantage(WeaponType::Sword, WeaponType::Spear),
+        0.8
+    );
+    assert_eq!(
+        get_weapon_type_advantage(WeaponType::Sword, WeaponType::Sword),
+        1.0
+    );
+    assert_eq!(
+        get_weapon_type_advantage(WeaponType::Staff, WeaponType::Sword),
+        1.0
+    );
 
     let saki = Stats::from_character(get_character_def(CharacterId::Saki), 10); // Gun, ATK=70
     let dracorin = Stats::from_character(get_character_def(CharacterId::Dracorin), 10); // Spear, DEF=46
@@ -117,8 +135,22 @@ fn horizontal_vertical_corner_and_2x2_pincers_with_chains() {
     let u_p2 = UnitData::new_player(p2, CharacterId::Saki, 10, IVec2::new(4, 3));
     let u_p3 = UnitData::new_player(p3, CharacterId::OtterSpirit, 10, IVec2::new(4, 1));
     let ai_spec = EnemyArchetype::HaniwaOrbling.ai_spec();
-    let u_e1 = UnitData::new_enemy(e1, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(2, 3), 1, &ai_spec);
-    let u_e2 = UnitData::new_enemy(e2, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(3, 3), 1, &ai_spec);
+    let u_e1 = UnitData::new_enemy(
+        e1,
+        EnemyArchetype::HaniwaOrbling,
+        10,
+        IVec2::new(2, 3),
+        1,
+        &ai_spec,
+    );
+    let u_e2 = UnitData::new_enemy(
+        e2,
+        EnemyArchetype::HaniwaOrbling,
+        10,
+        IVec2::new(3, 3),
+        1,
+        &ai_spec,
+    );
 
     for u in [&u_p1, &u_p2, &u_p3, &u_e1, &u_e2] {
         grid.set_unit(u.cell, Some(u.id));
@@ -134,7 +166,10 @@ fn horizontal_vertical_corner_and_2x2_pincers_with_chains() {
 
     populate_chains(&grid, &units, &mut pincers[0]);
     let chains = pincers[0].complete_chains();
-    assert!(chains[1].contains(&p3), "P3 at (4,1) should chain vertically with P2 at (4,3)");
+    assert!(
+        chains[1].contains(&p3),
+        "P3 at (4,1) should chain vertically with P2 at (4,3)"
+    );
 
     // Bottom-left corner pincer: E3 at (0,0), P4 at (1,0), P5 at (0,1)
     let p4 = UnitId(4);
@@ -143,7 +178,14 @@ fn horizontal_vertical_corner_and_2x2_pincers_with_chains() {
     for u in [
         UnitData::new_player(p4, CharacterId::Yuuma, 10, IVec2::new(1, 0)),
         UnitData::new_player(p5, CharacterId::WolfSpirit, 10, IVec2::new(0, 1)),
-        UnitData::new_enemy(e3, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(0, 0), 1, &ai_spec),
+        UnitData::new_enemy(
+            e3,
+            EnemyArchetype::HaniwaOrbling,
+            10,
+            IVec2::new(0, 0),
+            1,
+            &ai_spec,
+        ),
     ] {
         grid.set_unit(u.cell, Some(u.id));
         units.insert(u.id, u);
@@ -152,7 +194,10 @@ fn horizontal_vertical_corner_and_2x2_pincers_with_chains() {
     let corner_pincers = find_pincers(&grid, &units, p4);
     assert_eq!(corner_pincers.len(), 2);
     // Leading pincer (containing active_unit p4) must come FIRST!
-    assert_eq!(corner_pincers[0].orientation, PincerOrientation::BottomLeftCorner);
+    assert_eq!(
+        corner_pincers[0].orientation,
+        PincerOrientation::BottomLeftCorner
+    );
     assert_eq!(corner_pincers[0].pincered_units, vec![e3]);
 
     // Vertical pincer (bottom to top) and top-left corner pincer at (0,7)
@@ -166,9 +211,23 @@ fn horizontal_vertical_corner_and_2x2_pincers_with_chains() {
     let te1 = UnitId(26);
     for u in [
         UnitData::new_player(vp1, CharacterId::Yachie, 10, IVec2::new(2, 1)),
-        UnitData::new_enemy(ve1, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(2, 2), 1, &ai_spec),
+        UnitData::new_enemy(
+            ve1,
+            EnemyArchetype::HaniwaOrbling,
+            10,
+            IVec2::new(2, 2),
+            1,
+            &ai_spec,
+        ),
         UnitData::new_player(vp2, CharacterId::Saki, 10, IVec2::new(2, 3)),
-        UnitData::new_enemy(te1, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(0, 7), 1, &ai_spec),
+        UnitData::new_enemy(
+            te1,
+            EnemyArchetype::HaniwaOrbling,
+            10,
+            IVec2::new(0, 7),
+            1,
+            &ai_spec,
+        ),
         UnitData::new_player(tp1, CharacterId::Yuuma, 10, IVec2::new(1, 7)),
         UnitData::new_player(tp2, CharacterId::WolfSpirit, 10, IVec2::new(0, 6)),
     ] {
@@ -192,7 +251,14 @@ fn horizontal_vertical_corner_and_2x2_pincers_with_chains() {
     let bp2 = UnitId(2);
     let boss_id = UnitId(99);
     let boss_ai = EnemyArchetype::TestBoss.ai_spec();
-    let boss = UnitData::new_enemy(boss_id, EnemyArchetype::TestBoss, 10, IVec2::new(2, 5), 1, &boss_ai);
+    let boss = UnitData::new_enemy(
+        boss_id,
+        EnemyArchetype::TestBoss,
+        10,
+        IVec2::new(2, 5),
+        1,
+        &boss_ai,
+    );
     for c in BattleGrid::cells_in_2x2_area(boss.cell) {
         bgrid.set_unit(c, Some(boss_id));
     }
@@ -275,35 +341,56 @@ fn status_effects_buffs_poison_sleep_and_cure() {
     let base_def = target.base_stats.defense;
 
     // Apply Morale (+20% ATK & +20% DEF for 3 turns)
-    let res = apply_skill_to_unit(&caster.current_stats, &mut target, get_skill_def(SkillId::Morale), &mut rng);
+    let res = apply_skill_to_unit(
+        &caster.current_stats,
+        &mut target,
+        get_skill_def(SkillId::Morale),
+        &mut rng,
+    );
     assert_eq!(res.added_status_effects.len(), 2);
-    assert_eq!(target.current_stats.attack, base_atk + (base_atk as f32 * 0.2) as i32);
-    assert_eq!(target.current_stats.defense, base_def + (base_def as f32 * 0.2) as i32);
+    assert_eq!(
+        target.current_stats.attack,
+        base_atk + (base_atk as f32 * 0.2) as i32
+    );
+    assert_eq!(
+        target.current_stats.defense,
+        base_def + (base_def as f32 * 0.2) as i32
+    );
 
     // Apply Sleep directly -> cannot act -> attacked -> wakes up!
-    target.status_effects.push(crate::data::status_effects::ActiveStatusEffect::new(
-        StatusEffectId::Sleep,
-        &caster.current_stats,
-        false,
-    ));
+    target
+        .status_effects
+        .push(crate::data::status_effects::ActiveStatusEffect::new(
+            StatusEffectId::Sleep,
+            &caster.current_stats,
+            false,
+        ));
     assert!(!target.can_act());
     target.on_attacked();
     assert!(target.can_act());
 
     // Poison ticks for 3 turns and expires
-    target.status_effects.push(crate::data::status_effects::ActiveStatusEffect::new(
-        StatusEffectId::Poison,
-        &caster.current_stats,
-        false,
-    ));
+    target
+        .status_effects
+        .push(crate::data::status_effects::ActiveStatusEffect::new(
+            StatusEffectId::Poison,
+            &caster.current_stats,
+            false,
+        ));
     let hp_before = target.current_stats.health;
-    let (dmg, expired) = inflict_status_effect_type(&mut target, StatusEffectType::Poison, &mut rng);
+    let (dmg, expired) =
+        inflict_status_effect_type(&mut target, StatusEffectType::Poison, &mut rng);
     assert!(dmg > 0);
     assert!(!expired);
     assert_eq!(target.current_stats.health, hp_before - dmg);
 
     // Antidote cures Poison immediately
-    let cure = apply_skill_to_unit(&caster.current_stats, &mut target, get_skill_def(SkillId::Antidote), &mut rng);
+    let cure = apply_skill_to_unit(
+        &caster.current_stats,
+        &mut target,
+        get_skill_def(SkillId::Antidote),
+        &mut rng,
+    );
     assert_eq!(cure.removed_status_types, vec![StatusEffectType::Poison]);
     assert!(!target.has_status_effect(StatusEffectType::Poison));
 
@@ -322,7 +409,12 @@ fn status_effects_buffs_poison_sleep_and_cure() {
     assert!(burn_effect.description(&loc).starts_with("Quemadura"));
 
     target.status_effects.push(burn_effect);
-    let cure_burn = apply_skill_to_unit(&caster.current_stats, &mut target, get_skill_def(SkillId::Antidote), &mut rng);
+    let cure_burn = apply_skill_to_unit(
+        &caster.current_stats,
+        &mut target,
+        get_skill_def(SkillId::Antidote),
+        &mut rng,
+    );
     assert!(cure_burn.removed_status_types.is_empty());
     assert!(target.has_status_effect(StatusEffectType::Burn));
 
@@ -351,8 +443,22 @@ fn ai_pathfinding_and_coordinated_pincer() {
     let ai_spec = EnemyArchetype::HaniwaOrbling.ai_spec();
 
     let up1 = UnitData::new_player(p1, CharacterId::Yachie, 10, IVec2::new(2, 3));
-    let ue1 = UnitData::new_enemy(e1, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(1, 3), 2, &ai_spec);
-    let ue2 = UnitData::new_enemy(e2, EnemyArchetype::HaniwaOrbling, 10, IVec2::new(4, 2), 0, &ai_spec);
+    let ue1 = UnitData::new_enemy(
+        e1,
+        EnemyArchetype::HaniwaOrbling,
+        10,
+        IVec2::new(1, 3),
+        2,
+        &ai_spec,
+    );
+    let ue2 = UnitData::new_enemy(
+        e2,
+        EnemyArchetype::HaniwaOrbling,
+        10,
+        IVec2::new(4, 2),
+        0,
+        &ai_spec,
+    );
 
     for u in [&up1, &ue1, &ue2] {
         grid.set_unit(u.cell, Some(u.id));
@@ -451,7 +557,14 @@ fn fleer_flee_flag_and_escape_ai() {
     let ai_spec = EnemyArchetype::Fleer.ai_spec();
 
     let player = UnitData::new_player(p1, CharacterId::Yachie, 10, IVec2::new(3, 5));
-    let fleer = UnitData::new_enemy(fleer_id, EnemyArchetype::Fleer, 10, IVec2::new(2, 2), 0, &ai_spec);
+    let fleer = UnitData::new_enemy(
+        fleer_id,
+        EnemyArchetype::Fleer,
+        10,
+        IVec2::new(2, 2),
+        0,
+        &ai_spec,
+    );
     assert!(fleer.can_flee_when_enemy_enters_nearby_cell);
 
     grid.set_unit(player.cell, Some(p1));
@@ -473,7 +586,12 @@ fn fleer_flee_flag_and_escape_ai() {
         &mut rng,
     );
     match decision {
-        EnemyDecision::UseSkill { skill, target_cells, path, .. } => {
+        EnemyDecision::UseSkill {
+            skill,
+            target_cells,
+            path,
+            ..
+        } => {
             assert_eq!(skill, SkillId::Escape);
             assert_eq!(target_cells.len(), 1);
             assert!(BattleGrid::is_border(target_cells[0]));
@@ -575,7 +693,9 @@ fn weapons_toml_loads_all_weapons_assets_and_handles_errors() {
 
 #[test]
 fn skills_toml_loads_all_skills_and_handles_errors() {
-    use crate::data::skills::{parse_skills_toml, AreaOfEffect, SkillEffectKind, SkillType, SummonEnemyKind};
+    use crate::data::skills::{
+        AreaOfEffect, SkillEffectKind, SkillType, SummonEnemyKind, parse_skills_toml,
+    };
 
     for skill_id in SkillId::ALL {
         let def = get_skill_def(skill_id);
@@ -599,7 +719,10 @@ fn skills_toml_loads_all_skills_and_handles_errors() {
     assert!((morale.status_effect_infliction_rate - 1.0).abs() < 1e-5);
 
     let antidote = get_skill_def(SkillId::Antidote);
-    assert_eq!(antidote.cured_status_effects, vec![StatusEffectType::Poison]);
+    assert_eq!(
+        antidote.cured_status_effects,
+        vec![StatusEffectType::Poison]
+    );
 
     let summon = get_skill_def(SkillId::Summon);
     assert_eq!(summon.summon_enemy, Some(SummonEnemyKind::HaniwaOrbling));
@@ -662,16 +785,25 @@ fn toml_localization_files_key_parity() {
 
     let menu_en_keys = extract_keys(&menu_en);
     let menu_es_keys = extract_keys(&menu_es);
-    assert_eq!(menu_en_keys, menu_es_keys, "Discrepancy between en/menu.toml and es/menu.toml");
+    assert_eq!(
+        menu_en_keys, menu_es_keys,
+        "Discrepancy between en/menu.toml and es/menu.toml"
+    );
 
     let assets_en_keys = extract_keys(&assets_en);
     let assets_es_keys = extract_keys(&assets_es);
-    assert_eq!(assets_en_keys, assets_es_keys, "Discrepancy between en/assets.toml and es/assets.toml");
+    assert_eq!(
+        assets_en_keys, assets_es_keys,
+        "Discrepancy between en/assets.toml and es/assets.toml"
+    );
 
     let loc = Localization::new(Locale::En);
     let en_keys: HashSet<_> = loc.keys(Locale::En).cloned().collect();
     let es_keys: HashSet<_> = loc.keys(Locale::Es).cloned().collect();
-    assert_eq!(en_keys, es_keys, "Runtime Localization has mismatched keys between English and Spanish");
+    assert_eq!(
+        en_keys, es_keys,
+        "Runtime Localization has mismatched keys between English and Spanish"
+    );
 }
 
 #[test]
@@ -739,8 +871,8 @@ fn build_headless_test_app(
     use bevy::image::{CompressedImageFormats, ImageLoader};
     use bevy::log::LogPlugin;
     use bevy::post_process::PostProcessPlugin;
-    use bevy::render::pipelined_rendering::PipelinedRenderingPlugin;
     use bevy::render::RenderPlugin;
+    use bevy::render::pipelined_rendering::PipelinedRenderingPlugin;
     use bevy::sprite_render::SpriteRenderPlugin;
     use bevy::time::TimeUpdateStrategy;
     use bevy::ui_render::UiRenderPlugin;
@@ -1013,7 +1145,11 @@ fn tutorial_swap_prompt_and_all_ui_keys_are_localized() {
         .single(app.world())
         .expect("TutorialSwapPromptText entity should be spawned in battle HUD");
     assert_ne!(prompt_text.0, "TUTORIAL_SWAP_PROMPT");
-    assert!(prompt_text.0.contains("All but one units have been disabled."));
+    assert!(
+        prompt_text
+            .0
+            .contains("All but one units have been disabled.")
+    );
 }
 
 #[test]
@@ -1245,7 +1381,10 @@ fn touch_input_cancel_long_press_and_enemy_double_tap() {
     app.update();
     assert!(matches!(
         app.world().resource::<BattleState>().phase,
-        BattlePhase::PlayerDragging { active_touch: Some(10), .. }
+        BattlePhase::PlayerDragging {
+            active_touch: Some(10),
+            ..
+        }
     ));
 
     app.world_mut().write_message(TouchInput {
@@ -1559,8 +1698,8 @@ fn touch_direct_swept_drag_tracks_1to1_without_tunneling_and_disables_msaa() {
 fn mouse_click_and_hold_drag_modes_still_work() {
     use std::time::Duration;
 
-    use bevy::input::mouse::MouseButtonInput;
     use bevy::input::ButtonState;
+    use bevy::input::mouse::MouseButtonInput;
     use bevy::window::{PrimaryWindow, WindowResolution};
 
     use crate::battle::state::{BattlePhase, BattleState};
@@ -1641,7 +1780,10 @@ fn mouse_click_and_hold_drag_modes_still_work() {
         set_cursor(&mut app, start_pos.lerp(next_pos, step as f32 / 10.0));
         app.update();
     }
-    assert_eq!(app.world().resource::<BattleState>().units[&p0_id].cell, next_cell);
+    assert_eq!(
+        app.world().resource::<BattleState>().units[&p0_id].cell,
+        next_cell
+    );
 
     // Second click drops the unit in Click mode.
     app.world_mut().write_message(MouseButtonInput {
@@ -1693,7 +1835,10 @@ fn mouse_click_and_hold_drag_modes_still_work() {
         set_cursor(&mut app, next_pos.lerp(start_pos, step as f32 / 10.0));
         app.update();
     }
-    assert_eq!(app.world().resource::<BattleState>().units[&p0_id].cell, p0_cell);
+    assert_eq!(
+        app.world().resource::<BattleState>().units[&p0_id].cell,
+        p0_cell
+    );
 
     app.world_mut().write_message(MouseButtonInput {
         button: MouseButton::Left,
@@ -1739,7 +1884,9 @@ fn headless_app_boots_and_runs_all_states_without_panic() {
         AppState::SupportDialogueCutscene,
         AppState::Title,
     ] {
-        app.world_mut().resource_mut::<NextState<AppState>>().set(target);
+        app.world_mut()
+            .resource_mut::<NextState<AppState>>()
+            .set(target);
         for _ in 0..5 {
             app.update();
         }
@@ -1747,11 +1894,15 @@ fn headless_app_boots_and_runs_all_states_without_panic() {
 
     // Also enter Battle with GreavesOfClay and TestBattle
     for chapter in [ChapterId::GreavesOfClay, ChapterId::TestBattle] {
-        app.world_mut().resource_mut::<NextState<AppState>>().set(AppState::PreBattle);
+        app.world_mut()
+            .resource_mut::<NextState<AppState>>()
+            .set(AppState::PreBattle);
         for _ in 0..2 {
             app.update();
         }
-        app.world_mut().resource_mut::<NavigationContext>().selected_chapter = chapter;
+        app.world_mut()
+            .resource_mut::<NavigationContext>()
+            .selected_chapter = chapter;
         app.world_mut()
             .resource_mut::<NextState<AppState>>()
             .set(AppState::Battle);
@@ -1810,11 +1961,8 @@ fn cutscenes_toml_loads_and_renders_all_four_cutscene_states() {
     assert!(!goc.post_battle_script.is_empty());
     assert!(!goc.post_battle_dialogue.is_empty());
 
-    let mut app = build_headless_test_app(
-        SaveData::default(),
-        None,
-        Some(Duration::from_millis(25)),
-    );
+    let mut app =
+        build_headless_test_app(SaveData::default(), None, Some(Duration::from_millis(25)));
     app.world_mut()
         .resource_mut::<NavigationContext>()
         .selected_chapter = ChapterId::GreavesOfClay;
@@ -1822,10 +1970,18 @@ fn cutscenes_toml_loads_and_renders_all_four_cutscene_states() {
     for (target, expected_tag) in [
         (AppState::ScriptCutscene, "[ScriptCutscene]"),
         (AppState::DialogueCutscene, "[DialogueCutscene]"),
-        (AppState::PostBattleScriptCutscene, "[PostBattleScriptCutscene]"),
-        (AppState::PostBattleDialogueCutscene, "[PostBattleDialogueCutscene]"),
+        (
+            AppState::PostBattleScriptCutscene,
+            "[PostBattleScriptCutscene]",
+        ),
+        (
+            AppState::PostBattleDialogueCutscene,
+            "[PostBattleDialogueCutscene]",
+        ),
     ] {
-        app.world_mut().resource_mut::<NextState<AppState>>().set(target);
+        app.world_mut()
+            .resource_mut::<NextState<AppState>>()
+            .set(target);
         // Run enough ticks for the typewriter effect to reveal the state tag + Lorem ipsum
         for _ in 0..80 {
             app.update();
@@ -1853,34 +2009,26 @@ fn cutscenes_toml_loads_and_renders_all_four_cutscene_states() {
 fn supports_toml_loads_and_renders_all_three_pairs() {
     use std::time::Duration;
 
-    use crate::data::support::{get_support_dialogue, parse_supports_toml, SupportPair};
+    use crate::data::support::{SupportPair, get_support_dialogue, parse_supports_toml};
     use crate::state::{AppState, NavigationContext};
 
     // Error handling: invalid TOML, unknown pair key, and invalid support level keys
     assert!(parse_supports_toml("not [valid toml").is_err());
     assert!(
-        parse_supports_toml(
-            "[[unknown_pair.level_1]]\nspeaker = \"YACHIE\"\nline = \"hi\"\n"
-        )
-        .is_err()
+        parse_supports_toml("[[unknown_pair.level_1]]\nspeaker = \"YACHIE\"\nline = \"hi\"\n")
+            .is_err()
     );
     assert!(
-        parse_supports_toml(
-            "[[yachie_and_saki.level_0]]\nspeaker = \"YACHIE\"\nline = \"hi\"\n"
-        )
-        .is_err()
+        parse_supports_toml("[[yachie_and_saki.level_0]]\nspeaker = \"YACHIE\"\nline = \"hi\"\n")
+            .is_err()
     );
     assert!(
-        parse_supports_toml(
-            "[[yachie_and_saki.level_01]]\nspeaker = \"YACHIE\"\nline = \"hi\"\n"
-        )
-        .is_err()
+        parse_supports_toml("[[yachie_and_saki.level_01]]\nspeaker = \"YACHIE\"\nline = \"hi\"\n")
+            .is_err()
     );
     assert!(
-        parse_supports_toml(
-            "[[yachie_and_saki.bad_level]]\nspeaker = \"YACHIE\"\nline = \"hi\"\n"
-        )
-        .is_err()
+        parse_supports_toml("[[yachie_and_saki.bad_level]]\nspeaker = \"YACHIE\"\nline = \"hi\"\n")
+            .is_err()
     );
 
     // All 3 pairs define level 1 dummy support dialogue
@@ -1890,11 +2038,8 @@ fn supports_toml_loads_and_renders_all_three_pairs() {
         assert!(!lines.is_empty());
     }
 
-    let mut app = build_headless_test_app(
-        SaveData::default(),
-        None,
-        Some(Duration::from_millis(25)),
-    );
+    let mut app =
+        build_headless_test_app(SaveData::default(), None, Some(Duration::from_millis(25)));
 
     for (pair, expected_tag) in [
         (
@@ -2184,14 +2329,16 @@ fn settings_reset_data_confirmation_popup_cancel_and_confirm() {
     use crate::ui::common::UiButtonActivated;
     use crate::ui::main_menu::{ResetConfirmPopup, SettingsButton};
 
-    let mut modified_save = SaveData::default();
-    modified_save.music_volume = 0.25;
-    modified_save.sound_effects_volume = 0.4;
-    modified_save.locale = Locale::Es;
-    modified_save.dissolve_animation_enabled = false;
-    modified_save.unit_dissolve_duration = 4.25;
-    modified_save.boss_dissolve_duration = 5.0;
-    modified_save.active_units = vec![0, 1];
+    let mut modified_save = SaveData {
+        music_volume: 0.25,
+        sound_effects_volume: 0.4,
+        locale: Locale::Es,
+        dissolve_animation_enabled: false,
+        unit_dissolve_duration: 4.25,
+        boss_dissolve_duration: 5.0,
+        active_units: vec![0, 1],
+        ..SaveData::default()
+    };
     modified_save.mark_chapter_cleared(ChapterId::GreavesOfClay);
 
     let mut app = build_headless_test_app(modified_save, None, None);
@@ -2221,8 +2368,7 @@ fn settings_reset_data_confirmation_popup_cancel_and_confirm() {
 
     // 1. Click ResetData -> spawns popup
     let reset_btn = find_button(&mut app, |b| matches!(b, SettingsButton::ResetData));
-    app.world_mut()
-        .write_message(UiButtonActivated(reset_btn));
+    app.world_mut().write_message(UiButtonActivated(reset_btn));
     for _ in 0..2 {
         app.update();
     }
@@ -2236,8 +2382,7 @@ fn settings_reset_data_confirmation_popup_cancel_and_confirm() {
 
     // 2. Click CancelReset -> closes popup without modifying SaveData
     let cancel_btn = find_button(&mut app, |b| matches!(b, SettingsButton::CancelReset));
-    app.world_mut()
-        .write_message(UiButtonActivated(cancel_btn));
+    app.world_mut().write_message(UiButtonActivated(cancel_btn));
     for _ in 0..2 {
         app.update();
     }
@@ -2257,8 +2402,7 @@ fn settings_reset_data_confirmation_popup_cancel_and_confirm() {
 
     // 3. Re-open popup and click ConfirmReset -> closes popup and resets SaveData + Localization
     let reset_btn = find_button(&mut app, |b| matches!(b, SettingsButton::ResetData));
-    app.world_mut()
-        .write_message(UiButtonActivated(reset_btn));
+    app.world_mut().write_message(UiButtonActivated(reset_btn));
     for _ in 0..2 {
         app.update();
     }
@@ -2340,7 +2484,11 @@ fn diagonal_movement_setting_and_drag_behavior() {
     for _ in 0..3 {
         app.update();
     }
-    assert!(!app.world().resource::<BattleState>().allow_diagonal_movement);
+    assert!(
+        !app.world()
+            .resource::<BattleState>()
+            .allow_diagonal_movement
+    );
 
     // Set up a clean diagonal test scenario:
     //   p0 at (1, 1), allies p1 at (2, 1) and p2 at (1, 2), empty (2, 2).
@@ -2454,7 +2602,8 @@ fn diagonal_movement_setting_and_drag_behavior() {
         assert_eq!(battle.units[&p0].cell, IVec2::new(2, 2));
         // Because movement was strictly orthogonal, either p1 or p2 had to be swapped into (1, 1)!
         assert!(
-            battle.units[&p1].cell == IVec2::new(1, 1) || battle.units[&p2].cell == IVec2::new(1, 1),
+            battle.units[&p1].cell == IVec2::new(1, 1)
+                || battle.units[&p2].cell == IVec2::new(1, 1),
             "Orthogonal-only drag must bridge through an orthogonal ally, got p1={:?}, p2={:?}",
             battle.units[&p1].cell,
             battle.units[&p2].cell
@@ -2572,7 +2721,7 @@ fn killed_characters_spawn_full_portrait_dissolve_and_escaped_units_do_not() {
     use crate::assets::GameAssets;
     use crate::battle::combat::start_dead_check;
     use crate::battle::dissolve::{
-        PortraitDissolveMaterial, PortraitDissolveVfx, PORTRAIT_DISSOLVE_SHADER_PATH,
+        PORTRAIT_DISSOLVE_SHADER_PATH, PortraitDissolveMaterial, PortraitDissolveVfx,
     };
     use crate::battle::state::{BattlePhase, BattleState, PostDeadNext};
     use crate::battle::vfx::SimpleParticle;
@@ -2644,11 +2793,8 @@ fn killed_characters_spawn_full_portrait_dissolve_and_escaped_units_do_not() {
     }
 
     // 2. Boot headless battle app with fixed 50ms ticks.
-    let mut app = build_headless_test_app(
-        SaveData::default(),
-        None,
-        Some(Duration::from_millis(50)),
-    );
+    let mut app =
+        build_headless_test_app(SaveData::default(), None, Some(Duration::from_millis(50)));
     app.world_mut()
         .resource_mut::<NavigationContext>()
         .selected_chapter = ChapterId::GreavesOfClay;
@@ -2777,8 +2923,8 @@ fn killed_characters_spawn_full_portrait_dissolve_and_escaped_units_do_not() {
         app.update();
     }
     {
-        let escaped_started = app.world().resource::<BattleState>().units[&escaped_enemy]
-            .death_animation_started;
+        let escaped_started =
+            app.world().resource::<BattleState>().units[&escaped_enemy].death_animation_started;
         assert!(
             escaped_started,
             "Escaped enemy should have been processed in DeadCheck"
@@ -2824,20 +2970,16 @@ fn settings_three_tabs_and_dissolve_duration_with_pop_in_hold() {
 
     use crate::battle::combat::start_dead_check;
     use crate::battle::dissolve::{
-        pop_in_hold_seconds, PortraitDissolveMaterial, PortraitDissolveVfx,
         DEFAULT_BOSS_DISSOLVE_DURATION, DEFAULT_UNIT_DISSOLVE_DURATION, MAX_DISSOLVE_DURATION,
-        MIN_DISSOLVE_DURATION,
+        MIN_DISSOLVE_DURATION, PortraitDissolveMaterial, PortraitDissolveVfx, pop_in_hold_seconds,
     };
     use crate::battle::state::{BattlePhase, BattleState, PostDeadNext};
     use crate::state::{AppState, NavigationContext};
     use crate::ui::common::UiButtonActivated;
     use crate::ui::main_menu::{SettingsButton, SettingsMenuState, SettingsTab, SettingsTabPanel};
 
-    let mut app = build_headless_test_app(
-        SaveData::default(),
-        None,
-        Some(Duration::from_millis(50)),
-    );
+    let mut app =
+        build_headless_test_app(SaveData::default(), None, Some(Duration::from_millis(50)));
     app.world_mut()
         .resource_mut::<NextState<AppState>>()
         .set(AppState::Settings);
@@ -2884,7 +3026,8 @@ fn settings_three_tabs_and_dissolve_duration_with_pop_in_hold() {
     assert_eq!(visible_tabs(&mut app), vec![SettingsTab::Gameplay]);
 
     for pred in [
-        (|b: &SettingsButton| matches!(b, SettingsButton::ToggleLanguage)) as fn(&SettingsButton) -> bool,
+        (|b: &SettingsButton| matches!(b, SettingsButton::ToggleLanguage))
+            as fn(&SettingsButton) -> bool,
         |b| matches!(b, SettingsButton::ToggleDiagonalMovement),
         |b| matches!(b, SettingsButton::ToggleDissolveAnimation),
         |b| matches!(b, SettingsButton::ResetData),
@@ -2893,7 +3036,8 @@ fn settings_three_tabs_and_dissolve_duration_with_pop_in_hold() {
         assert!(is_descendant_of_tab(&mut app, btn, SettingsTab::Gameplay));
     }
     for pred in [
-        (|b: &SettingsButton| matches!(b, SettingsButton::MusicDown)) as fn(&SettingsButton) -> bool,
+        (|b: &SettingsButton| matches!(b, SettingsButton::MusicDown))
+            as fn(&SettingsButton) -> bool,
         |b| matches!(b, SettingsButton::MusicUp),
         |b| matches!(b, SettingsButton::SfxDown),
         |b| matches!(b, SettingsButton::SfxUp),
@@ -2902,7 +3046,8 @@ fn settings_three_tabs_and_dissolve_duration_with_pop_in_hold() {
         assert!(is_descendant_of_tab(&mut app, btn, SettingsTab::Sound));
     }
     for pred in [
-        (|b: &SettingsButton| matches!(b, SettingsButton::UnitDissolveDown)) as fn(&SettingsButton) -> bool,
+        (|b: &SettingsButton| matches!(b, SettingsButton::UnitDissolveDown))
+            as fn(&SettingsButton) -> bool,
         |b| matches!(b, SettingsButton::UnitDissolveUp),
         |b| matches!(b, SettingsButton::BossDissolveDown),
         |b| matches!(b, SettingsButton::BossDissolveUp),
@@ -2930,12 +3075,14 @@ fn settings_three_tabs_and_dissolve_duration_with_pop_in_hold() {
 
     // 3. Test 0.25s stepping and [1.0, 5.0] clamping for unit & boss dissolve duration.
     assert!(
-        (app.world().resource::<SaveData>().unit_dissolve_duration - DEFAULT_UNIT_DISSOLVE_DURATION)
+        (app.world().resource::<SaveData>().unit_dissolve_duration
+            - DEFAULT_UNIT_DISSOLVE_DURATION)
             .abs()
             < 1e-5
     );
     assert!(
-        (app.world().resource::<SaveData>().boss_dissolve_duration - DEFAULT_BOSS_DISSOLVE_DURATION)
+        (app.world().resource::<SaveData>().boss_dissolve_duration
+            - DEFAULT_BOSS_DISSOLVE_DURATION)
             .abs()
             < 1e-5
     );
@@ -3005,7 +3152,9 @@ fn settings_three_tabs_and_dissolve_duration_with_pop_in_hold() {
     }
     {
         let mut q = app.world_mut().query::<&PortraitDissolveVfx>();
-        let vfx = q.single(app.world()).expect("Unit dissolve should be active");
+        let vfx = q
+            .single(app.world())
+            .expect("Unit dissolve should be active");
         assert!((vfx.duration - 4.0).abs() < 1e-5);
         let mat = app
             .world()
@@ -3026,7 +3175,9 @@ fn settings_three_tabs_and_dissolve_duration_with_pop_in_hold() {
     }
     {
         let mut q = app.world_mut().query::<&PortraitDissolveVfx>();
-        let vfx = q.single(app.world()).expect("Unit dissolve should still be active");
+        let vfx = q
+            .single(app.world())
+            .expect("Unit dissolve should still be active");
         let mat = app
             .world()
             .resource::<Assets<PortraitDissolveMaterial>>()
@@ -3054,7 +3205,11 @@ fn settings_three_tabs_and_dissolve_duration_with_pop_in_hold() {
     app.world_mut()
         .write_message(UiButtonActivated(toggle_dissolve));
     app.update();
-    assert!(!app.world().resource::<SaveData>().dissolve_animation_enabled);
+    assert!(
+        !app.world()
+            .resource::<SaveData>()
+            .dissolve_animation_enabled
+    );
 
     app.world_mut()
         .resource_mut::<NextState<AppState>>()
