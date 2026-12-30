@@ -32,3 +32,12 @@ To build and test the web bundle locally (matching [`.github/workflows/pages.yml
 
 - Formatting and editor defaults: [`.editorconfig`](../.editorconfig) and `cargo fmt`.
 - Clippy & Bevy lints: [`clippy.toml`](../clippy.toml), `[lints.rust]`, `[lints.clippy]`, and `[package.metadata.bevy_lint]` in [`Cargo.toml`](../Cargo.toml).
+
+## VS Code
+
+This repository includes `bevy_new_2d`'s VS Code configuration under [`.vscode/`](../.vscode):
+
+- [`.vscode/settings.json`](../.vscode/settings.json): separate `rust-analyzer` target directory (`rust-analyzer.cargo.targetDir`) and `dirname/mod.rs` tab labels.
+- [`.vscode/extensions.json`](../.vscode/extensions.json): recommended Rust, TOML, Dependi, and EditorConfig extensions.
+- [`.vscode/tasks.json`](../.vscode/tasks.json): tasks for native/web dev & release builds (via `bevy_cli`) and `cargo test`.
+- [`.vscode/bevy.code-snippets`](../.vscode/bevy.code-snippets): snippets for Bevy plugins, components, resources, events, system sets, schedules, and states.
