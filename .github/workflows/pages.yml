@@ -7,8 +7,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -21,7 +19,7 @@ jobs:
   build:
     name: Build WebAssembly bundle
     runs-on: ubuntu-latest
-
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -31,10 +29,11 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
 
-      - name: Cache Cargo dependencies
+      - name: Restore Rust cache
         uses: Swatinem/rust-cache@v2
         with:
-          key: web-release
+          shared-key: web-release
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Resolve wasm-bindgen version from Cargo.lock
         id: wasm-bindgen-version
@@ -75,9 +74,6 @@ jobs:
           cp -r assets dist/assets
           touch dist/.nojekyll
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v6
-
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
@@ -87,10 +83,13 @@ jobs:
     name: Deploy to GitHub Pages
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
