@@ -801,7 +801,7 @@ pub fn step_battle_state_machine(
                     unit.is_player(),
                     z_counter as f32,
                 );
-                sfx_writer.write(PlaySfxEvent::new(assets.sfx_casino_place10.clone()));
+                sfx_writer.write(PlaySfxEvent::new(assets.sfx_place10.clone()));
                 if !battle.possible_chained_units.contains(&uid) {
                     battle.possible_chained_units.push(uid);
                 }
@@ -2102,7 +2102,7 @@ fn trigger_enemy_skill_or_delay(
         false,
         2.0,
     );
-    sfx_writer.write(PlaySfxEvent::new(assets.sfx_casino_place10.clone()));
+    sfx_writer.write(PlaySfxEvent::new(assets.sfx_place10.clone()));
 
     if skill.is_delayed && !enemy.has_active_delayed_skill {
         if let Some(u) = battle.units.get_mut(&enemy_id) {

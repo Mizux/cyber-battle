@@ -491,7 +491,7 @@ fn update_dialogue_cutscene(
                 transition.goto(state.next_state);
                 return;
             }
-            sfx_writer.write(PlaySfxEvent::new(assets.sfx_casino_place10.clone()));
+            sfx_writer.write(PlaySfxEvent::new(assets.sfx_place10.clone()));
         }
     }
 

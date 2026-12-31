@@ -1018,7 +1018,7 @@ fn trigger_fleer_if_fast(
         {
             anim.start_move_tween(from, to, ENEMY_MOVE_VELOCITY, false);
         }
-        sfx_writer.write(PlaySfxEvent::new(assets.sfx_casino_shove1.clone()));
+        sfx_writer.write(PlaySfxEvent::new(assets.sfx_shove1.clone()));
         activate_cell_trap(battle, commands, assets, sfx_writer, target_c, nid);
     }
 }

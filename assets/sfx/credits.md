@@ -6,7 +6,7 @@
 
 ## Kenney Casino Audio
 
-- `casino/` (`place10.wav`, `shove1.wav`, `shove2.wav`): [Kenney Casino Audio](https://kenney.nl/assets/casino-audio).
+- `place10.wav`, `shove1.wav`, `shove2.wav`: [Kenney Casino Audio](https://kenney.nl/assets/casino-audio).
 
 ## freesound.org
 
