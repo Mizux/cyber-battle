@@ -128,11 +128,11 @@ pub fn spawn_unit_entity(
     let body_offset = unit_visual_offset_world(is_2x2);
 
     let bg_img = if is_2x2 {
-        assets.unit_square_bg_2x2.clone()
+        assets.unit_bg_2x2.clone()
     } else if is_player {
-        assets.unit_square_bg_player.clone()
+        assets.unit_bg_player.clone()
     } else {
-        assets.unit_square_bg_enemy.clone()
+        assets.unit_bg_enemy.clone()
     };
 
     let border_img = if is_2x2 {

@@ -843,7 +843,7 @@ fn characters_toml_loads_all_characters_and_handles_errors() {
     }
 
     for unit_1x1 in [
-        "assets/enemies/unit_square_bg.png",
+        "assets/ui/unit_bg_enemy.png",
         "assets/ui/unit_bg_player.png",
         "assets/ui/unit_border_player.png",
         "assets/ui/unit_border_enemy.png",
@@ -902,7 +902,7 @@ fn characters_toml_loads_all_characters_and_handles_errors() {
     );
     assert!(
         parse_characters_toml(
-            "[saki]\nname = \"SAKI\"\nunit_type = \"ANIMAL_SPIRIT\"\nportrait = \"players/saki.png\"\nfull_portrait = \"players/saki_full.png\"\nweapon_type = \"Gun\"\nhealth_percentage = 1.0\nattack_percentage = 1.4\ndefense_percentage = 0.9\nspiritual_attack_percentage = 0.8\nspiritual_defense_percentage = 0.9\n"
+            "[saki]\nname = \"SAKI\"\nunit_type = \"ANIMAL_SPIRIT\"\nportrait = \"characters/saki_portrait.png\"\nfull_portrait = \"characters/saki_full.png\"\nweapon_type = \"Gun\"\nhealth_percentage = 1.0\nattack_percentage = 1.4\ndefense_percentage = 0.9\nspiritual_attack_percentage = 0.8\nspiritual_defense_percentage = 0.9\n"
         )
         .is_err()
     );

@@ -3,8 +3,8 @@
 [eagle_spirit]
 name = "EAGLE_SPIRIT"
 unit_type = "ANIMAL_SPIRIT"
-portrait = "players/eagle_1.png"
-full_portrait = "players/eagle_1_full.png"
+portrait = "characters/eagle_spirit_portrait.png"
+full_portrait = "characters/eagle_spirit_full.png"
 skills = ["CircleSlash"]
 weapon_type = "Sword"
 health_percentage = 0.88
@@ -16,8 +16,8 @@ spiritual_defense_percentage = 0.8
 [otter_spirit]
 name = "OTTER_SPIRIT"
 unit_type = "ANIMAL_SPIRIT"
-portrait = "players/otter_1.png"
-full_portrait = "players/otter_1_full.png"
+portrait = "characters/otter_spirit_portrait.png"
+full_portrait = "characters/otter_spirit_full.png"
 skills = ["HealChain"]
 weapon_type = "Staff"
 health_percentage = 0.64
@@ -29,8 +29,8 @@ spiritual_defense_percentage = 1.15
 [saki]
 name = "SAKI"
 unit_type = "ANIMAL_SPIRIT"
-portrait = "players/saki.png"
-full_portrait = "players/saki_full.png"
+portrait = "characters/saki_portrait.png"
+full_portrait = "characters/saki_full.png"
 skills = ["Shoot"]
 weapon_type = "Gun"
 health_percentage = 1.0
@@ -42,8 +42,8 @@ spiritual_defense_percentage = 0.9
 [wolf_spirit]
 name = "WOLF_SPIRIT"
 unit_type = "ANIMAL_SPIRIT"
-portrait = "players/wolf_1.png"
-full_portrait = "players/wolf_1_full.png"
+portrait = "characters/wolf_spirit_portrait.png"
+full_portrait = "characters/wolf_spirit_full.png"
 skills = ["WideBite"]
 weapon_type = "Spear"
 health_percentage = 0.95
@@ -55,8 +55,8 @@ spiritual_defense_percentage = 0.5
 [yachie]
 name = "YACHIE"
 unit_type = "ANIMAL_SPIRIT"
-portrait = "players/yachie.png"
-full_portrait = "players/yachie_full.png"
+portrait = "characters/yachie_portrait.png"
+full_portrait = "characters/yachie_full.png"
 skills = ["TailSweep"]
 weapon_type = "Sword"
 health_percentage = 0.9
@@ -68,8 +68,8 @@ spiritual_defense_percentage = 0.85
 [yuuma]
 name = "YUUMA"
 unit_type = "ANIMAL_SPIRIT"
-portrait = "players/yuuma.png"
-full_portrait = "players/yuuma_full.png"
+portrait = "characters/yuuma_portrait.png"
+full_portrait = "characters/yuuma_full.png"
 skills = ["Chomp"]
 weapon_type = "Spear"
 health_percentage = 1.2
@@ -83,8 +83,8 @@ spiritual_defense_percentage = 0.7
 [dracorin]
 name = "DRACORIN"
 unit_type = "HANIWA"
-portrait = "enemies/orbling_dracorin.png"
-full_portrait = "enemies/orbling_dracorin_full.png"
+portrait = "characters/dracorin_portrait.png"
+full_portrait = "characters/dracorin_full.png"
 weapon_type = "Spear"
 health_percentage = 1.08
 attack_percentage = 1.44551
@@ -97,8 +97,8 @@ movement_range = 4
 [haniwa_orbling]
 name = "HANIWA_ORBLING"
 unit_type = "HANIWA"
-portrait = "enemies/orbling_haniwa.png"
-full_portrait = "enemies/orbling_haniwa_full.png"
+portrait = "characters/haniwa_orbling_portrait.png"
+full_portrait = "characters/haniwa_orbling_full.png"
 weapon_type = "Sword"
 health_percentage = 0.792
 attack_percentage = 1.18025
@@ -112,8 +112,8 @@ max_turn_counter = 2
 [training_boss]
 name = "TRAINING_BOSS"
 unit_type = "HANIWA"
-portrait = "enemies/big_mayumi.png"
-full_portrait = "enemies/big_mayumi.png"
+portrait = "characters/training_boss_portrait.png"
+full_portrait = "characters/training_boss_portrait.png"
 weapon_type = "Sword"
 health_percentage = 10.0
 attack_percentage = 1.0
@@ -125,8 +125,8 @@ movement_range = 6
 [training_orbling]
 name = "TRAINING_ORBLING"
 unit_type = "HANIWA"
-portrait = "enemies/orbling_haniwa.png"
-full_portrait = "enemies/orbling_haniwa_full.png"
+portrait = "characters/haniwa_orbling_portrait.png"
+full_portrait = "characters/haniwa_orbling_full.png"
 weapon_type = "Sword"
 health_percentage = 0.2
 attack_percentage = 0.2

@@ -166,7 +166,7 @@ pub fn unit_icon<M: Component>(
         .with_children(|icon_root| {
             // Square BG
             icon_root.spawn((
-                ImageNode::new(assets.unit_square_bg_player.clone()),
+                ImageNode::new(assets.unit_bg_player.clone()),
                 Node {
                     position_type: PositionType::Absolute,
                     width: Val::Px(96.0),
