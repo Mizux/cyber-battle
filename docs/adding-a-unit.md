@@ -10,9 +10,9 @@ Every unit requires two PNG images referenced from [`assets/data/characters.toml
 
 | Asset | TOML Field | Path Convention | Required / Recommended Size | Format | Enforced by `cargo test`? |
 | --- | --- | --- | --- | --- | --- |
-| **1×1 Tile Portrait** (player or standard enemy) | `portrait` | `assets/players/<id>.png` or `assets/enemies/<id>.png` | **Exact `128×128 px`** | PNG (RGBA) | Yes |
-| **2×2 Boss Tile Portrait** | `portrait` | `assets/enemies/<id>.png` | **Exact `256×256 px`** | PNG (RGBA) | Yes |
-| **Full Portrait** (details panel & death dissolve) | `full_portrait` | `assets/players/<id>_full.png` or `assets/enemies/<id>_full.png` | **~`600–750 px` wide × `550–970 px` tall** (existing range: `625×966` to `706×822`; ~`660×660` square also works well) | PNG (RGBA, transparent background) | Existence only |
+| **1×1 Tile Portrait** (player or standard enemy) | `portrait` | `assets/characters/<id>_portrait.png` | **Exact `128×128 px`** | PNG (RGBA) | Yes |
+| **2×2 Boss Tile Portrait** | `portrait` | `assets/characters/<id>_portrait.png` | **Exact `256×256 px`** | PNG (RGBA) | Yes |
+| **Full Portrait** (details panel & death dissolve) | `full_portrait` | `assets/characters/<id>_full.png` | **~`600–750 px` wide × `550–970 px` tall** (existing range: `625×966` to `706×822`; ~`660×660` square also works well) | PNG (RGBA, transparent background) | Existence only |
 
 ### Framing & Transparency Guidelines
 
@@ -32,13 +32,13 @@ Every unit requires two PNG images referenced from [`assets/data/characters.toml
 
 The following are automatically selected from faction, unit size, and `weapon_type`:
 
-- Unit tile backgrounds & borders (`assets/ui/unit_bg_*.png`, `assets/ui/unit_border_*.png`, `assets/enemies/unit_square_bg.png`)
+- Unit tile backgrounds & borders (`assets/ui/unit_bg_*.png`, `assets/ui/unit_border_*.png`)
 - Selection/pincer glow halo (`assets/ui/unit_glow.png`)
 - HP bars (`assets/ui/bar_hp_bg.png`, `bar_hp_player.png`, `bar_hp_enemy.png`)
 - Weapon icons (`assets/ui/icon_weapon_{sword,gun,spear,staff}.png`) and weapon hit SFX (`assets/data/weapons.toml`)
 
 > [!NOTE]
-> Remember to record author and license attribution for new art in [`assets/players/credits.md`](../assets/players/credits.md) or [`assets/enemies/credits.md`](../assets/enemies/credits.md) (and [`assets/credits.md`](../assets/credits.md) / [`src/menus/credits.rs`](../src/menus/credits.rs) if adding a new contributor).
+> Remember to record author and license attribution for new art in [`assets/characters/credits.md`](../assets/characters/credits.md) (and [`assets/credits.md`](../assets/credits.md) / [`src/menus/credits.rs`](../src/menus/credits.rs) if adding a new contributor).
 
 ---
 
@@ -84,8 +84,8 @@ Add a `[<snake_case_key>]` table in [`assets/data/characters.toml`](../assets/da
 [cyber_fox]
 name = "CYBER_FOX"
 unit_type = "ANIMAL_SPIRIT"
-portrait = "players/cyber_fox.png"
-full_portrait = "players/cyber_fox_full.png"
+portrait = "characters/cyber_fox_portrait.png"
+full_portrait = "characters/cyber_fox_full.png"
 skills = ["QuickShot"]
 weapon_type = "Gun"
 health_percentage = 0.95
