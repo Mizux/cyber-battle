@@ -1,3 +1,3 @@
 # Pincer Highlight Graphics Credits
 
-All original graphics in this directory are licensed under the [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) license.
+All original graphics in this directory are licensed under the [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0) license.
