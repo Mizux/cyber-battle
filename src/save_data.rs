@@ -30,6 +30,14 @@ fn default_allow_diagonal_movement() -> bool {
     true
 }
 
+fn default_music_enabled() -> bool {
+    true
+}
+
+fn default_sound_effects_enabled() -> bool {
+    true
+}
+
 fn default_dissolve_animation_enabled() -> bool {
     true
 }
@@ -49,7 +57,11 @@ pub struct SaveData {
     pub characters: Vec<OwnedCharacter>,
     pub active_units: Vec<usize>,
     pub music_volume: f32,
+    #[serde(default = "default_music_enabled")]
+    pub music_enabled: bool,
     pub sound_effects_volume: f32,
+    #[serde(default = "default_sound_effects_enabled")]
+    pub sound_effects_enabled: bool,
     pub locale: Locale,
     pub drag_mode: DragMode,
     #[serde(default = "default_allow_diagonal_movement")]
@@ -83,7 +95,9 @@ impl Default for SaveData {
             ],
             active_units: vec![0, 1, 2, 3, 4, 5],
             music_volume: 1.0,
+            music_enabled: true,
             sound_effects_volume: 1.0,
+            sound_effects_enabled: true,
             locale: Locale::En,
             drag_mode: DragMode::Click,
             allow_diagonal_movement: true,
@@ -178,6 +192,22 @@ impl SaveData {
     pub fn reset_to_default(&mut self) {
         *self = Self::default();
         Self::delete_raw();
+    }
+
+    pub fn effective_music_volume(&self) -> f32 {
+        if self.music_enabled {
+            self.music_volume.clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+
+    pub fn effective_sfx_volume(&self) -> f32 {
+        if self.sound_effects_enabled {
+            self.sound_effects_volume.clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
     }
 
     pub fn unlock_chapter(&mut self, chapter_id: ChapterId) {

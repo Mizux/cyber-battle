@@ -1090,7 +1090,9 @@ fn tutorial_swap_prompt_and_all_ui_keys_are_localized() {
         "SETTINGS_TAB_GAMEPLAY",
         "SETTINGS_TAB_SOUND",
         "SETTINGS_TAB_GRAPHIC",
+        "MUSIC",
         "MUSIC_VOLUME",
+        "SFX_VOLUME",
         "SOUND_EFFECTS",
         "LANGUAGE",
         "DIAGONAL_MOVEMENT",
@@ -2401,7 +2403,9 @@ fn settings_reset_data_confirmation_popup_cancel_and_confirm() {
 
     let mut modified_save = SaveData {
         music_volume: 0.25,
+        music_enabled: false,
         sound_effects_volume: 0.4,
+        sound_effects_enabled: false,
         locale: Locale::Es,
         dissolve_animation_enabled: false,
         unit_dissolve_duration: 4.25,
@@ -2464,6 +2468,8 @@ fn settings_reset_data_confirmation_popup_cancel_and_confirm() {
         0
     );
     assert!((app.world().resource::<SaveData>().music_volume - 0.25).abs() < 1e-5);
+    assert!(!app.world().resource::<SaveData>().music_enabled);
+    assert!(!app.world().resource::<SaveData>().sound_effects_enabled);
     assert!(
         app.world()
             .resource::<SaveData>()
@@ -2492,7 +2498,9 @@ fn settings_reset_data_confirmation_popup_cancel_and_confirm() {
 
     let save = app.world().resource::<SaveData>();
     assert!((save.music_volume - 1.0).abs() < 1e-5);
+    assert!(save.music_enabled);
     assert!((save.sound_effects_volume - 1.0).abs() < 1e-5);
+    assert!(save.sound_effects_enabled);
     assert_eq!(save.locale, Locale::En);
     assert!(save.allow_diagonal_movement);
     assert!(save.dissolve_animation_enabled);
@@ -3110,9 +3118,11 @@ fn settings_three_tabs_and_dissolve_duration_with_pop_in_hold() {
         assert!(is_descendant_of_tab(&mut app, btn, SettingsTab::Gameplay));
     }
     for pred in [
-        (|b: &SettingsButton| matches!(b, SettingsButton::MusicDown))
+        (|b: &SettingsButton| matches!(b, SettingsButton::ToggleMusic))
             as fn(&SettingsButton) -> bool,
+        |b| matches!(b, SettingsButton::MusicDown),
         |b| matches!(b, SettingsButton::MusicUp),
+        |b| matches!(b, SettingsButton::ToggleSfx),
         |b| matches!(b, SettingsButton::SfxDown),
         |b| matches!(b, SettingsButton::SfxUp),
     ] {
@@ -3527,4 +3537,279 @@ fn gameplay_pause_menu_freezes_pausable_systems_and_reuses_settings_menu() {
             .count(),
         0
     );
+}
+
+#[test]
+fn settings_sound_toggles_mute_audio_and_disable_steppers() {
+    use bevy::audio::Volume;
+    use bevy::ui::InteractionDisabled;
+
+    use crate::assets::GameAssets;
+    use crate::audio::{MUSIC_BUS_BASE_GAIN, MusicCommand, MusicTrack, PlaySfxEvent, SfxTrack};
+    use crate::menus::Menu;
+    use crate::menus::settings::SettingsButton;
+    use crate::theme::interaction::{StyledButton, UiButtonActivated};
+
+    // 1. Legacy SaveData JSON without music_enabled / sound_effects_enabled defaults both to true.
+    let mut legacy_json = serde_json::to_value(SaveData::default()).unwrap();
+    let obj = legacy_json.as_object_mut().unwrap();
+    obj.remove("music_enabled");
+    obj.remove("sound_effects_enabled");
+    let parsed: SaveData = serde_json::from_value(legacy_json).unwrap();
+    assert!(parsed.music_enabled);
+    assert!(parsed.sound_effects_enabled);
+
+    // 2. Open Settings with custom non-default volumes.
+    let initial_save = SaveData {
+        music_volume: 0.65,
+        sound_effects_volume: 0.55,
+        ..SaveData::default()
+    };
+    let mut app = build_headless_test_app(initial_save, None, None);
+    app.world_mut()
+        .resource_mut::<NextState<Menu>>()
+        .set(Menu::Settings);
+    for _ in 0..3 {
+        app.update();
+    }
+
+    let find_btn = |app: &mut App, pred: fn(&SettingsButton) -> bool| -> Entity {
+        app.world_mut()
+            .query::<(Entity, &SettingsButton)>()
+            .iter(app.world())
+            .find_map(|(e, b)| pred(b).then_some(e))
+            .expect("Expected matching SettingsButton")
+    };
+
+    let assert_stepper_disabled = |app: &mut App, entity: Entity, expected: bool| {
+        let styled = app
+            .world()
+            .entity(entity)
+            .get::<StyledButton>()
+            .expect("Stepper button should have StyledButton");
+        assert_eq!(styled.disabled, expected);
+        assert_eq!(
+            app.world().entity(entity).contains::<InteractionDisabled>(),
+            expected
+        );
+    };
+
+    let toggle_music = find_btn(&mut app, |b| matches!(b, SettingsButton::ToggleMusic));
+    let music_down = find_btn(&mut app, |b| matches!(b, SettingsButton::MusicDown));
+    let music_up = find_btn(&mut app, |b| matches!(b, SettingsButton::MusicUp));
+    let toggle_sfx = find_btn(&mut app, |b| matches!(b, SettingsButton::ToggleSfx));
+    let sfx_down = find_btn(&mut app, |b| matches!(b, SettingsButton::SfxDown));
+    let sfx_up = find_btn(&mut app, |b| matches!(b, SettingsButton::SfxUp));
+    let toggle_dissolve = find_btn(&mut app, |b| {
+        matches!(b, SettingsButton::ToggleDissolveAnimation)
+    });
+    let unit_down = find_btn(&mut app, |b| matches!(b, SettingsButton::UnitDissolveDown));
+    let unit_up = find_btn(&mut app, |b| matches!(b, SettingsButton::UnitDissolveUp));
+    let boss_down = find_btn(&mut app, |b| matches!(b, SettingsButton::BossDissolveDown));
+    let boss_up = find_btn(&mut app, |b| matches!(b, SettingsButton::BossDissolveUp));
+
+    // All steppers start enabled.
+    for btn in [
+        music_down, music_up, sfx_down, sfx_up, unit_down, unit_up, boss_down, boss_up,
+    ] {
+        assert_stepper_disabled(&mut app, btn, false);
+    }
+
+    // Start a music track so we can verify toggling Music off keeps the MusicTrack alive.
+    let bgm_handle = app.world().resource::<GameAssets>().music_battle.clone();
+    let sfx_handle = app.world().resource::<GameAssets>().sfx_button.clone();
+    app.world_mut().write_message(MusicCommand::Play {
+        source: bgm_handle,
+        volume_db: 0.0,
+    });
+    app.update();
+    {
+        let mut q = app.world_mut().query::<(&MusicTrack, &PlaybackSettings)>();
+        let (_, settings) = q.single(app.world()).expect("MusicTrack should exist");
+        assert_eq!(settings.volume, Volume::Linear(MUSIC_BUS_BASE_GAIN * 0.65));
+    }
+
+    // 3. Disable Music -> preserves music_volume, zeroes effective volume, keeps MusicTrack alive,
+    //    and disables MusicDown / MusicUp steppers.
+    app.world_mut()
+        .write_message(UiButtonActivated(toggle_music));
+    for _ in 0..2 {
+        app.update();
+    }
+    {
+        let save = app.world().resource::<SaveData>();
+        assert!(!save.music_enabled);
+        assert!((save.music_volume - 0.65).abs() < 1e-5);
+        assert!(save.effective_music_volume().abs() < 1e-6);
+    }
+    assert_eq!(
+        app.world_mut()
+            .query::<&MusicTrack>()
+            .iter(app.world())
+            .count(),
+        1,
+        "Disabling music should keep active MusicTrack alive for seamless resume"
+    );
+    assert_stepper_disabled(&mut app, music_down, true);
+    assert_stepper_disabled(&mut app, music_up, true);
+    // Activating disabled Music stepper buttons must be ignored.
+    app.world_mut().write_message(UiButtonActivated(music_down));
+    app.world_mut().write_message(UiButtonActivated(music_up));
+    app.update();
+    assert!((app.world().resource::<SaveData>().music_volume - 0.65).abs() < 1e-5);
+
+    // Re-enable Music -> restores effective volume and re-enables steppers.
+    app.world_mut()
+        .write_message(UiButtonActivated(toggle_music));
+    for _ in 0..2 {
+        app.update();
+    }
+    {
+        let save = app.world().resource::<SaveData>();
+        assert!(save.music_enabled);
+        assert!((save.effective_music_volume() - 0.65).abs() < 1e-5);
+    }
+    assert_stepper_disabled(&mut app, music_down, false);
+    assert_stepper_disabled(&mut app, music_up, false);
+
+    // 4. Lowering music volume to 0% stays independent of music_enabled.
+    for _ in 0..15 {
+        app.world_mut().write_message(UiButtonActivated(music_down));
+        app.update();
+    }
+    {
+        let save = app.world().resource::<SaveData>();
+        assert!(save.music_enabled);
+        assert!(save.music_volume.abs() < 1e-5);
+        assert!(save.effective_music_volume().abs() < 1e-5);
+    }
+
+    // 5. Disable Sound Effects -> preserves sound_effects_volume, disables SfxDown/SfxUp,
+    //    and prevents PlaySfxEvent from spawning new SfxTrack entities.
+    let existing_sfx: Vec<Entity> = app
+        .world_mut()
+        .query_filtered::<Entity, With<SfxTrack>>()
+        .iter(app.world())
+        .collect();
+    for e in existing_sfx {
+        app.world_mut().despawn(e);
+    }
+
+    app.world_mut().write_message(UiButtonActivated(toggle_sfx));
+    for _ in 0..2 {
+        app.update();
+    }
+    {
+        let save = app.world().resource::<SaveData>();
+        assert!(!save.sound_effects_enabled);
+        assert!((save.sound_effects_volume - 0.55).abs() < 1e-5);
+        assert!(save.effective_sfx_volume().abs() < 1e-6);
+    }
+    assert_stepper_disabled(&mut app, sfx_down, true);
+    assert_stepper_disabled(&mut app, sfx_up, true);
+    assert_eq!(
+        app.world_mut()
+            .query::<&SfxTrack>()
+            .iter(app.world())
+            .count(),
+        0,
+        "Disabling SFX must not spawn a click SfxTrack"
+    );
+
+    // Sending PlaySfxEvent while disabled spawns nothing, and disabled SFX steppers are ignored.
+    app.world_mut()
+        .write_message(PlaySfxEvent::new(sfx_handle.clone()));
+    app.world_mut().write_message(UiButtonActivated(sfx_down));
+    app.world_mut().write_message(UiButtonActivated(sfx_up));
+    for _ in 0..2 {
+        app.update();
+    }
+    assert_eq!(
+        app.world_mut()
+            .query::<&SfxTrack>()
+            .iter(app.world())
+            .count(),
+        0
+    );
+    assert!((app.world().resource::<SaveData>().sound_effects_volume - 0.55).abs() < 1e-5);
+
+    // Re-enable Sound Effects -> re-enables steppers and allows PlaySfxEvent to spawn again.
+    app.world_mut().write_message(UiButtonActivated(toggle_sfx));
+    for _ in 0..2 {
+        app.update();
+    }
+    {
+        let save = app.world().resource::<SaveData>();
+        assert!(save.sound_effects_enabled);
+        assert!((save.effective_sfx_volume() - 0.55).abs() < 1e-5);
+    }
+    assert_stepper_disabled(&mut app, sfx_down, false);
+    assert_stepper_disabled(&mut app, sfx_up, false);
+    {
+        let mut q = app.world_mut().query::<(&SfxTrack, &PlaybackSettings)>();
+        let tracks: Vec<_> = q.iter(app.world()).collect();
+        assert!(
+            !tracks.is_empty(),
+            "Re-enabling SFX should allow PlaySfxEvent to spawn an SfxTrack"
+        );
+        assert!(
+            tracks.iter().all(|(_, s)| s.volume == Volume::Linear(0.55)),
+            "Spawned SfxTrack should use saved SFX volume"
+        );
+    }
+
+    // 6. Disable Dissolve Animation -> disables Unit/Boss Dissolve steppers in Graphics tab.
+    let orig_unit_dur = app.world().resource::<SaveData>().unit_dissolve_duration;
+    let orig_boss_dur = app.world().resource::<SaveData>().boss_dissolve_duration;
+    app.world_mut()
+        .write_message(UiButtonActivated(toggle_dissolve));
+    for _ in 0..2 {
+        app.update();
+    }
+    for btn in [unit_down, unit_up, boss_down, boss_up] {
+        assert_stepper_disabled(&mut app, btn, true);
+    }
+    app.world_mut().write_message(UiButtonActivated(unit_up));
+    app.world_mut().write_message(UiButtonActivated(boss_up));
+    app.update();
+    assert!(
+        (app.world().resource::<SaveData>().unit_dissolve_duration - orig_unit_dur).abs() < 1e-5
+    );
+    assert!(
+        (app.world().resource::<SaveData>().boss_dissolve_duration - orig_boss_dur).abs() < 1e-5
+    );
+
+    // 7. Reopening Settings while toggles are disabled spawns all corresponding steppers disabled.
+    app.world_mut()
+        .write_message(UiButtonActivated(toggle_music));
+    app.world_mut().write_message(UiButtonActivated(toggle_sfx));
+    for _ in 0..2 {
+        app.update();
+    }
+    app.world_mut()
+        .resource_mut::<NextState<Menu>>()
+        .set(Menu::Main);
+    for _ in 0..2 {
+        app.update();
+    }
+    app.world_mut()
+        .resource_mut::<NextState<Menu>>()
+        .set(Menu::Settings);
+    for _ in 0..3 {
+        app.update();
+    }
+    for pred in [
+        (|b: &SettingsButton| matches!(b, SettingsButton::MusicDown))
+            as fn(&SettingsButton) -> bool,
+        |b| matches!(b, SettingsButton::MusicUp),
+        |b| matches!(b, SettingsButton::SfxDown),
+        |b| matches!(b, SettingsButton::SfxUp),
+        |b| matches!(b, SettingsButton::UnitDissolveDown),
+        |b| matches!(b, SettingsButton::UnitDissolveUp),
+        |b| matches!(b, SettingsButton::BossDissolveDown),
+        |b| matches!(b, SettingsButton::BossDissolveUp),
+    ] {
+        let btn = find_btn(&mut app, pred);
+        assert_stepper_disabled(&mut app, btn, true);
+    }
 }

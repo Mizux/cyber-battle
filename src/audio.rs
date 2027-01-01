@@ -8,7 +8,7 @@ pub(super) fn plugin(app: &mut App) {
         .add_message::<MusicCommand>()
         .add_systems(
             Update,
-            (handle_play_sfx, handle_music_commands, sync_audio_volumes).in_set(AppSystems::Update),
+            (handle_play_sfx, handle_music_commands, sync_audio_volumes).after(AppSystems::Update),
         );
 }
 
@@ -76,9 +76,13 @@ fn handle_play_sfx(
     mut events: MessageReader<PlaySfxEvent>,
     save_data: Res<SaveData>,
 ) {
+    let sfx_volume = save_data.effective_sfx_volume();
     for ev in events.read() {
+        if !save_data.sound_effects_enabled {
+            continue;
+        }
         let base_gain = db_to_linear(ev.volume_db).min(2.5);
-        let gain = (base_gain * save_data.sound_effects_volume).max(0.0);
+        let gain = (base_gain * sfx_volume).max(0.0);
         commands.spawn((
             AudioPlayer::new(ev.source.clone()),
             PlaybackSettings {
@@ -105,7 +109,7 @@ fn handle_music_commands(
                     commands.entity(entity).despawn();
                 }
                 let base_gain = db_to_linear(*volume_db) * MUSIC_BUS_BASE_GAIN;
-                let gain = (base_gain * save_data.music_volume).max(0.0);
+                let gain = (base_gain * save_data.effective_music_volume()).max(0.0);
                 commands.spawn((
                     AudioPlayer::new(source.clone()),
                     PlaybackSettings {
@@ -156,13 +160,14 @@ fn sync_audio_volumes(
                 continue;
             }
         }
-        let gain = (track.base_gain * save_data.music_volume * factor).max(0.0);
+        let gain = (track.base_gain * save_data.effective_music_volume() * factor).max(0.0);
         sink.set_volume(Volume::Linear(gain));
     }
 
     if save_data.is_changed() {
+        let sfx_volume = save_data.effective_sfx_volume();
         for (track, mut sink) in &mut sfx_q {
-            let gain = (track.base_gain * save_data.sound_effects_volume).max(0.0);
+            let gain = (track.base_gain * sfx_volume).max(0.0);
             sink.set_volume(Volume::Linear(gain));
         }
     }
